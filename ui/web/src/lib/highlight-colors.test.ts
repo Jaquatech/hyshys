@@ -1,10 +1,8 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import css from "../index.css?raw";
 import { contrastRatio } from "./contrast";
 import { HIGHLIGHT_COLORS } from "./highlight-colors";
 import { HIGHLIGHT_CLASSES } from "./tester";
-
-const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
 
 // The declarations of one .hl-N rule in index.css.
 function cssRule(index: number): string {
