@@ -18,12 +18,28 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`; also `GET /rules/status` and `POST /rules/test` (`tester.go`: runs rules on text, stores and logs nothing). `Options.RuleSource` gives the rules per request when set. |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
 | `db/embed.go` | Embeds `schema.sql` as `db.Schema` for the Go side. |
-| `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. React + Vite frontend arrives in Phase 2. |
-| `ui/src/app.ts` | `buildApp({db, debugUrl, fetch?})`: Fastify instance with the error shape and all routes; no listen. |
+| `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. Serves the built frontend from `ui/web/dist`. |
+| `ui/src/app.ts` | `buildApp({db, debugUrl, fetch?}, {webDir?})`: Fastify instance with the error shape, all routes and, when `ui/web/dist` exists, the frontend with SPA fallback; no listen. |
 | `ui/src/server.ts` | Opens the DB (`busy_timeout`), applies `db/schema.sql`, listens on `HYSHYS_UI_PORT`. |
 | `ui/src/routes/` | `rules.ts` (CRUD + RE2 pattern check), `debug.ts`, `events.ts` (events + stats), `test.ts` (relay to the proxy's `/rules/test`). |
 | `ui/src/http.ts` | `ApiError`, id and paging parsing, page shape. |
 | `ui/src/app.test.ts` | `node:test` tests with `app.inject`, one temp SQLite file per test. Run: `npm --prefix ui test`. |
+| `ui/web/` | Frontend project (own `package.json`): Vite + React 18 + TypeScript + Tailwind v4, see "Frontend" below. |
+| `ui/web/src/lib/api.ts` | Typed fetch wrapper `api()` and one function per admin route; `ApiError` for non-2xx. Types in `lib/types.ts`. |
+| `ui/web/src/lib/offsets.ts` | `byteToCharOffsets`: the Go engine's UTF-8 byte offsets to JavaScript string indices. |
+| `ui/web/src/index.css` | Aurora dark theme tokens (CSS variables) and the `hl-0`..`hl-5` highlight classes. |
+| `ui/web/src/components/ui/` | shadcn-style components (copy-paste model, hand-written). |
+| `ui/web/src/components/layout/app-shell.tsx` | Sidebar, header and `<Outlet/>`; routes are in `ui/web/src/App.tsx`, pages in `ui/web/src/pages/`. |
+
+## Frontend
+- Stack: Vite, React 18, TypeScript (strict), Tailwind CSS v4 (`@tailwindcss/vite`), react-router-dom v6
+  (`BrowserRouter`), shadcn/ui components, lucide-react icons. Tests: vitest + jsdom + Testing Library.
+- Folders: `ui/web/src/{pages,components,components/ui,lib}`. Path alias `@/` maps to `src/`.
+- Run: `npm --prefix ui/web ci` once, then `npm --prefix ui/web run dev` (Vite on its own port, `/api` proxied to
+  `http://127.0.0.1:8788`; start the admin API with `npm --prefix ui run dev` next to it).
+- Build: `npm --prefix ui/web run build` writes `ui/web/dist`, which the Fastify app serves. Test: `npm --prefix ui/web test`.
+- Rule: no external network at runtime. No CDN fonts, scripts or images; the only request is `/api/...` to our own server.
+- Dark theme only. All colour tokens live in `ui/web/src/index.css`; use the tokens (`bg-card`, `text-primary`), not raw hex.
 
 ## Rules
 - Live listener: anonymize, forward upstream with the client's own `Authorization` header, restore values.

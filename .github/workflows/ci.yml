@@ -24,7 +24,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ui/package-lock.json
+          cache-dependency-path: |
+            ui/package-lock.json
+            ui/web/package-lock.json
       - run: npm --prefix ui ci
       - run: npm --prefix ui run build
       - run: npm --prefix ui test
+      - run: npm --prefix ui/web ci
+      - run: npm --prefix ui/web run build
+      - run: npm --prefix ui/web test

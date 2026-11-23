@@ -1,0 +1,112 @@
+// Shapes of the admin API (ui/src/routes/*.ts). Keep in step with the server.
+
+export interface Page<T> {
+  items: T[];
+  next_before: number | null;
+}
+
+export interface PageParams {
+  limit?: number;
+  before?: number;
+}
+
+export interface Health {
+  status: string;
+  name: string;
+}
+
+export type RuleKind = "builtin" | "regex" | "keyword";
+
+export interface Rule {
+  id: number;
+  name: string;
+  kind: RuleKind;
+  pattern: string;
+  label: string;
+  enabled: boolean;
+}
+
+export interface RuleCreate {
+  name: string;
+  kind: "regex" | "keyword";
+  pattern: string;
+  label: string;
+  enabled?: boolean;
+}
+
+export interface RuleUpdate {
+  name?: string;
+  pattern?: string;
+  label?: string;
+  enabled?: boolean;
+}
+
+// A debug row. original/cleaned/matches are JSON columns, returned parsed (or as the raw string).
+export interface DebugEvent {
+  id: number;
+  ts: string;
+  client: string | null;
+  model: string | null;
+  original: unknown;
+  cleaned: unknown;
+  matches: unknown;
+}
+
+export interface EventRecord {
+  id: number;
+  session_id: string | null;
+  ts: string;
+  client: string | null;
+  model: string | null;
+  hits: number;
+  status: number | null;
+  duration_ms: number | null;
+}
+
+export interface Stats {
+  events_total: number;
+  events_last_hour: number;
+  hits_total: number;
+  debug_total: number;
+  sessions_total: number;
+  top_models: { model: string; count: number }[];
+}
+
+export interface TestRuleInput {
+  name: string;
+  kind: "regex" | "keyword";
+  pattern: string;
+  label: string;
+}
+
+export interface TestRequest {
+  text: string;
+  rules?: TestRuleInput[];
+  include_saved?: boolean;
+}
+
+// start/end are BYTE offsets into the UTF-8 text; use byteToCharOffsets before slicing JS strings.
+export interface TestMatch {
+  rule_name: string;
+  label: string;
+  placeholder: string;
+  start: number;
+  end: number;
+  value: string;
+}
+
+export interface TestRuleStat {
+  name: string;
+  label: string;
+  candidates: number;
+  matches: number;
+  micros: number;
+}
+
+export interface TestResponse {
+  cleaned: string;
+  matches: TestMatch[];
+  rules: TestRuleStat[];
+  errors: string[];
+  total_micros: number;
+}

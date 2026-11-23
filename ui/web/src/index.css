@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+/* Aurora dark theme. Dark only: there is no light palette. All colour tokens live here. */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-violet: var(--violet);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --background: #070b14;
+  --foreground: #e6edf7;
+  --card: #0d1424;
+  --card-foreground: #e6edf7;
+  --popover: #0d1424;
+  --popover-foreground: #e6edf7;
+  --primary: #3ddc97; /* aurora green */
+  --primary-foreground: #04110b;
+  --secondary: #2ec4d6; /* teal */
+  --secondary-foreground: #04161a;
+  --violet: #8b7cf6;
+  --accent: #16213a; /* hover surface */
+  --accent-foreground: #e6edf7;
+  --muted: #121b2e;
+  --muted-foreground: #8ea0bd;
+  --warning: #f5b942; /* amber */
+  --warning-foreground: #1a1204;
+  --destructive: #f2545b;
+  --destructive-foreground: #1a0405;
+  --border: #1c2740;
+  --input: #1c2740;
+  --ring: #3ddc97;
+  --radius: 0.625rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    /* Subtle fixed glow at the top: aurora green on the left, violet on the right. */
+    background-image:
+      radial-gradient(ellipse 60% 40% at 15% -10%, rgb(61 220 151 / 0.12), transparent 70%),
+      radial-gradient(ellipse 50% 35% at 90% -15%, rgb(139 124 246 / 0.10), transparent 70%);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+
+  code,
+  pre,
+  textarea,
+  input[type="text"].mono,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Per-label highlight colours for the tester and rule views: translucent fill, matching underline. */
+.hl-0 {
+  background-color: rgb(61 220 151 / 0.18);
+  text-decoration: underline 2px #3ddc97;
+  text-underline-offset: 3px;
+}
+.hl-1 {
+  background-color: rgb(46 196 214 / 0.18);
+  text-decoration: underline 2px #2ec4d6;
+  text-underline-offset: 3px;
+}
+.hl-2 {
+  background-color: rgb(139 124 246 / 0.20);
+  text-decoration: underline 2px #8b7cf6;
+  text-underline-offset: 3px;
+}
+.hl-3 {
+  background-color: rgb(245 185 66 / 0.18);
+  text-decoration: underline 2px #f5b942;
+  text-underline-offset: 3px;
+}
+.hl-4 {
+  background-color: rgb(242 84 91 / 0.18);
+  text-decoration: underline 2px #f2545b;
+  text-underline-offset: 3px;
+}
+.hl-5 {
+  background-color: rgb(96 165 250 / 0.18);
+  text-decoration: underline 2px #60a5fa;
+  text-underline-offset: 3px;
+}
