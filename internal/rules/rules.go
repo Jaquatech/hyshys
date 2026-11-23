@@ -1,0 +1,94 @@
+// Package rules finds sensitive values (emails, IPv4 addresses, phone numbers)
+// in text so the proxy can replace them with placeholders.
+package rules
+
+import (
+	"regexp"
+	"sort"
+)
+
+// Rule is one detector. Keep is an optional extra filter; nil keeps every match.
+type Rule struct {
+	Name  string         // e.g. "email"
+	Label string         // placeholder label, e.g. "EMAIL"
+	Re    *regexp.Regexp // finds candidate matches
+	Keep  func(match string) bool
+}
+
+// Match is one accepted finding in the text.
+type Match struct {
+	Rule  string // Rule.Name
+	Label string // Rule.Label
+	Start int    // byte offset in the text, inclusive
+	End   int    // byte offset, exclusive
+	Value string // text[Start:End]
+}
+
+var isoDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+
+// Builtin returns the detectors in priority order: earlier rules win overlaps.
+func Builtin() []Rule {
+	return []Rule{
+		{
+			Name:  "email",
+			Label: "EMAIL",
+			Re:    regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`),
+		},
+		{
+			Name:  "ipv4",
+			Label: "IPV4",
+			Re:    regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b`),
+		},
+		{
+			Name:  "phone",
+			Label: "PHONE",
+			Re:    regexp.MustCompile(`\+?\d[\d ().\-]{5,}\d`),
+			Keep: func(match string) bool {
+				digits := 0
+				for i := 0; i < len(match); i++ {
+					if match[i] >= '0' && match[i] <= '9' {
+						digits++
+					}
+				}
+				return digits >= 7 && digits <= 15 && !isoDate.MatchString(match)
+			},
+		},
+	}
+}
+
+// Find applies rules in order and returns the accepted matches sorted by Start.
+// A match is accepted only if it does not overlap an already accepted match.
+func Find(text string, rules []Rule) []Match {
+	matches := make([]Match, 0)
+	for _, r := range rules {
+		for _, loc := range r.Re.FindAllStringIndex(text, -1) {
+			start, end := loc[0], loc[1]
+			value := text[start:end]
+			if r.Keep != nil && !r.Keep(value) {
+				continue
+			}
+			if overlaps(matches, start, end) {
+				continue
+			}
+			matches = append(matches, Match{
+				Rule:  r.Name,
+				Label: r.Label,
+				Start: start,
+				End:   end,
+				Value: value,
+			})
+		}
+	}
+	sort.Slice(matches, func(i, j int) bool { return matches[i].Start < matches[j].Start })
+	return matches
+}
+
+// overlaps reports whether [start, end) shares any byte with a match in accepted.
+func overlaps(accepted []Match, start, end int) bool {
+	for _, m := range accepted {
+		if start < m.End && m.Start < end {
+			return true
+		}
+	}
+	return false
+}
