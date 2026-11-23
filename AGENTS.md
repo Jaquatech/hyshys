@@ -9,7 +9,9 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `cmd/hyshys/main.go` | Entry point. Two listeners: live `HYSHYS_ADDR` (8787) and debug `HYSHYS_DEBUG_ADDR` (8790). |
 | `internal/` | Go packages (config, rules, session, upstream, store). One package per concern. |
 | `internal/version` | Build version (`Version`, set with `-ldflags -X`); `GET /version` on both listeners. |
+| `internal/store` | Opens the shared SQLite file (WAL), applies the schema, writes `events` (metadata) and `debug_events` (payload), purges old debug rows. |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
+| `db/embed.go` | Embeds `schema.sql` as `db.Schema` for the Go side. |
 | `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. React + Vite frontend arrives in Phase 2. |
 
 ## Rules
