@@ -1,0 +1,69 @@
+package rules
+
+import (
+	"reflect"
+	"regexp"
+	"testing"
+)
+
+func TestFind(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want []string // "Rule:Value"
+	}{
+		{name: "email with plus", text: "Mail jan.virtanen+x@example.fi, thanks", want: []string{"email:jan.virtanen+x@example.fi"}},
+		{name: "email trailing dot excluded", text: "Write to a@b.com.", want: []string{"email:a@b.com"}},
+		{name: "ipv4 not also a phone", text: "Host 192.168.1.1 is up", want: []string{"ipv4:192.168.1.1"}},
+		{name: "invalid ipv4 octet", text: "Bad ip 300.1.1.1", want: nil},
+		{name: "international phone", text: "Call +358 40 123 4567 now", want: []string{"phone:+358 40 123 4567"}},
+		{name: "phone with dash and trailing dot", text: "Call 040-1234567.", want: []string{"phone:040-1234567"}},
+		{name: "too few digits", text: "Order 12345 done", want: nil},
+		{name: "iso date", text: "On 2026-11-23 we met", want: nil},
+		{name: "version string", text: "version 1.2.3", want: nil},
+		{name: "email and ipv4 sorted", text: "a@b.com and 10.0.0.1", want: []string{"email:a@b.com", "ipv4:10.0.0.1"}},
+		{name: "empty text", text: "", want: nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Find(tt.text, Builtin())
+			var names []string
+			for _, m := range got {
+				names = append(names, m.Rule+":"+m.Value)
+			}
+			if !reflect.DeepEqual(names, tt.want) {
+				t.Fatalf("Find(%q) = %v, want %v", tt.text, names, tt.want)
+			}
+		})
+	}
+}
+
+func TestFindOffsets(t *testing.T) {
+	text := "a@b.com and 10.0.0.1"
+	want := []Match{
+		{Rule: "email", Label: "EMAIL", Start: 0, End: 7, Value: "a@b.com"},
+		{Rule: "ipv4", Label: "IPV4", Start: 12, End: 20, Value: "10.0.0.1"},
+	}
+	got := Find(text, Builtin())
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Find() = %+v, want %+v", got, want)
+	}
+}
+
+func TestFindNoRules(t *testing.T) {
+	got := Find("a@b.com", nil)
+	if got == nil || len(got) != 0 {
+		t.Fatalf("Find() with no rules = %#v, want empty non-nil slice", got)
+	}
+}
+
+func TestFindEarlierRuleWinsOverlap(t *testing.T) {
+	// Both rules match the same span; the earlier one must win.
+	first := Rule{Name: "first", Label: "FIRST", Re: regexp.MustCompile(`\d+`)}
+	second := Rule{Name: "second", Label: "SECOND", Re: regexp.MustCompile(`\d{2,}`)}
+	got := Find("x 1234 y", []Rule{first, second})
+	if len(got) != 1 || got[0].Rule != "first" {
+		t.Fatalf("Find() = %+v, want single match from rule first", got)
+	}
+}
