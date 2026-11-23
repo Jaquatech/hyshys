@@ -11,10 +11,10 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/version` | Build version (`Version`, set with `-ldflags -X`); `GET /version` on both listeners. |
 | `internal/config` | `Load(getenv)`: settings from `HYSHYS_*` environment variables, with defaults and validation. |
 | `internal/envfile` | Reads a `.env` file, keeps only `HYSHYS_*` keys (other lines are dropped unread), `Getenv` gives real env vars priority. |
-| `internal/rules` | Built-in detectors (email, IPv4, phone), `Build` (rule definitions to compiled rules, bad ones reported as errors), and `Find`, which returns non-overlapping matches sorted by offset. |
+| `internal/rules` | Built-in detectors (email, IPv4, phone), `Build` (rule definitions to compiled rules, bad ones reported as errors), and `Find`, which returns non-overlapping matches sorted by offset. `FindDetailed` (`stats.go`) gives the same matches plus per-rule stats for the tester. |
 | `internal/store` | Opens the shared SQLite file (WAL), applies the schema, seeds the built-in rules, lists `rules`, writes `events` (metadata) and `debug_events` (payload), purges old debug rows. |
 | `internal/session` | In-memory per-session placeholder map (`<EMAIL_1>` ↔ original) with TTL. Imports no other `hyshys` package. |
-| `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`. |
+| `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`; also `GET /rules/status` and `POST /rules/test` (`tester.go`: runs rules on text, stores and logs nothing). `Options.RuleSource` gives the rules per request when set. |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
 | `db/embed.go` | Embeds `schema.sql` as `db.Schema` for the Go side. |
 | `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. React + Vite frontend arrives in Phase 2. |

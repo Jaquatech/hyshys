@@ -26,6 +26,8 @@ const (
 	maxSessionID     = 128
 	chatPath         = "/v1/chat/completions"
 	modelsPath       = "/v1/models"
+	rulesStatusPath  = "/rules/status"
+	rulesTestPath    = "/rules/test"
 )
 
 // forwardedHeaders are the only client headers copied to the upstream.
@@ -42,12 +44,22 @@ type EventLogger interface {
 
 // Options configures both handlers.
 type Options struct {
-	Upstream string           // base URL without trailing slash, e.g. http://localhost:11434
-	Rules    []rules.Rule     // detectors, in priority order
-	Sessions *session.Store   // live only; nil -> a store with a 30 minute TTL
-	Log      EventLogger      // nil -> nothing is logged; debug answers 500
-	Client   *http.Client     // nil -> 5 minute timeout
-	Now      func() time.Time // nil -> time.Now
+	Upstream   string              // base URL without trailing slash, e.g. http://localhost:11434
+	Rules      []rules.Rule        // detectors, in priority order
+	RuleSource func() []rules.Rule // nil -> Rules; when set, called on every request instead
+	RuleStatus func() RuleStatus   // debug only; nil -> computed from the current rules
+	Sessions   *session.Store      // live only; nil -> a store with a 30 minute TTL
+	Log        EventLogger         // nil -> nothing is logged; debug answers 500
+	Client     *http.Client        // nil -> 5 minute timeout
+	Now        func() time.Time    // nil -> time.Now
+}
+
+// rules returns the detectors for one request.
+func (h *handler) rules() []rules.Rule {
+	if h.o.RuleSource != nil {
+		return h.o.RuleSource()
+	}
+	return h.o.Rules
 }
 
 type handler struct {
@@ -68,6 +80,8 @@ func NewDebug(o Options) http.Handler {
 	h := &handler{o: withDefaults(o)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+chatPath, h.debugChat)
+	mux.HandleFunc("GET "+rulesStatusPath, h.rulesStatus)
+	mux.HandleFunc("POST "+rulesTestPath, h.rulesTest)
 	return mux
 }
 
@@ -97,7 +111,7 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	start := h.o.Now()
 	id := sessionID(r)
 	sess := h.o.Sessions.Get(id)
-	sc := newScrubber(h.o.Rules, sess)
+	sc := newScrubber(h.rules(), sess)
 	messages, err := sc.messages(req.messages)
 	if err != nil {
 		writeInvalid(w)
@@ -142,7 +156,7 @@ func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A throw-away session: placeholders always start at 1 and live sessions are untouched.
-	sc := newScrubber(h.o.Rules, session.NewStore(time.Minute, h.o.Now).Get("debug"))
+	sc := newScrubber(h.rules(), session.NewStore(time.Minute, h.o.Now).Get("debug"))
 	cleaned, err := sc.messages(req.messages)
 	if err != nil {
 		writeInvalid(w)
