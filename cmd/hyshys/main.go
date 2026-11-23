@@ -1,18 +1,105 @@
+// Command hyshys runs the HysHys proxy. The live listener anonymizes, forwards
+// upstream and restores; the debug listener anonymizes and records, never forwarding.
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"hyshys/internal/config"
+	"hyshys/internal/envfile"
+	"hyshys/internal/proxy"
+	"hyshys/internal/rules"
+	"hyshys/internal/session"
+	"hyshys/internal/store"
 	"hyshys/internal/version"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 )
 
-func env(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+const (
+	sessionTTL      = 30 * time.Minute
+	purgeInterval   = time.Minute
+	readHeaderLimit = 10 * time.Second
+	shutdownTimeout = 5 * time.Second
+)
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "hyshys:", err)
+		os.Exit(1)
 	}
-	return def
+}
+
+func run() error {
+	file, err := envfile.Load(".env")
+	if err != nil {
+		return err
+	}
+	cfg, err := config.Load(envfile.Getenv(file, nil))
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	sessions := session.NewStore(sessionTTL, nil)
+	live, debug := buildHandlers(cfg, st, sessions)
+	liveSrv := newServer(cfg.LiveAddr, live)
+	debugSrv := newServer(cfg.DebugAddr, debug)
+
+	log.Printf("hyshys live on %s, debug on %s", cfg.LiveAddr, cfg.DebugAddr)
+	log.Printf("upstream %s", safeURL(cfg.Upstream))
+	log.Printf("database %s, debug retention %s", cfg.DBPath, cfg.DebugRetention)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	purgeDone := make(chan struct{})
+	go func() {
+		defer close(purgeDone)
+		purgeLoop(ctx, st, sessions, cfg.DebugRetention)
+	}()
+
+	failed := make(chan error, 2)
+	go serve(liveSrv, failed)
+	go serve(debugSrv, failed)
+
+	var serveErr error
+	select {
+	case serveErr = <-failed:
+	case <-ctx.Done():
+	}
+	stop()
+	shutdown(liveSrv, debugSrv)
+	<-purgeDone
+	return serveErr
+}
+
+// buildHandlers returns the two top-level handlers, one per listener.
+func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store) (live, debug http.Handler) {
+	opts := proxy.Options{Upstream: cfg.Upstream, Rules: rules.Builtin(), Sessions: sessions, Log: st}
+	live = withRoutes("hyshys-live", proxy.NewLive(opts))
+	debug = withRoutes("hyshys-debug", proxy.NewDebug(opts))
+	return live, debug
+}
+
+// withRoutes adds the health and version routes and mounts the API under /v1/.
+func withRoutes(name string, api http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", health(name))
+	mux.HandleFunc("GET /version", version.Handler())
+	mux.Handle("/v1/", api)
+	return mux
 }
 
 func health(name string) http.HandlerFunc {
@@ -22,27 +109,56 @@ func health(name string) http.HandlerFunc {
 	}
 }
 
-func main() {
-	liveAddr := env("HYSHYS_ADDR", "127.0.0.1:8787")
-	debugAddr := env("HYSHYS_DEBUG_ADDR", "127.0.0.1:8790")
+// purgeOnce deletes debug rows older than retention and expired sessions.
+func purgeOnce(st *store.Store, sessions *session.Store, retention time.Duration, now time.Time) {
+	if _, err := st.PurgeDebug(now.Add(-retention)); err != nil {
+		log.Printf("purge debug rows: %v", err)
+	}
+	sessions.Purge()
+}
 
-	// Live: anonymize -> forward upstream -> deanonymize.
-	live := http.NewServeMux()
-	live.HandleFunc("GET /healthz", health("hyshys-live"))
-	live.HandleFunc("GET /version", version.Handler())
-	// TODO(Phase 1): POST /v1/chat/completions, GET /v1/models
+// purgeLoop purges once at start and then every purgeInterval until ctx ends.
+func purgeLoop(ctx context.Context, st *store.Store, sessions *session.Store, retention time.Duration) {
+	purgeOnce(st, sessions, retention, time.Now())
+	ticker := time.NewTicker(purgeInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			purgeOnce(st, sessions, retention, now)
+		}
+	}
+}
 
-	// Debug: anonymize, record full detail to SQLite (debug_events), NEVER forward upstream.
-	// Replies with a minimal {"status":"ok"}; the details are viewed in the admin UI.
-	debug := http.NewServeMux()
-	debug.HandleFunc("GET /healthz", health("hyshys-debug"))
-	debug.HandleFunc("GET /version", version.Handler())
-	// TODO(Phase 1): POST /v1/chat/completions -> dry-run, store payload/matches, return ok
+func newServer(addr string, h http.Handler) *http.Server {
+	// No write timeout: replies from the LLM can be slow.
+	return &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: readHeaderLimit}
+}
 
-	go func() {
-		log.Printf("hyshys debug listening on %s", debugAddr)
-		log.Fatal(http.ListenAndServe(debugAddr, debug))
-	}()
-	log.Printf("hyshys live listening on %s", liveAddr)
-	log.Fatal(http.ListenAndServe(liveAddr, live))
+// serve runs srv until it stops. A listen failure is sent to failed; a normal shutdown is not an error.
+func serve(srv *http.Server, failed chan<- error) {
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		failed <- err
+	}
+}
+
+func shutdown(servers ...*http.Server) {
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	for _, srv := range servers {
+		if err := srv.Shutdown(ctx); err != nil {
+			log.Printf("shutdown %s: %v", srv.Addr, err)
+		}
+	}
+}
+
+// safeURL drops user info, query and fragment so a key kept in the URL is never logged.
+func safeURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "(unparseable)"
+	}
+	return u.Scheme + "://" + u.Host + u.Path
 }
