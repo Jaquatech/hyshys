@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,7 +21,7 @@ interface Env {
 // Fresh temp database per test, schema applied, built-in rules inserted.
 async function withEnv(
   fn: (env: Env) => Promise<void>,
-  opts: { debugUrl?: string; fetch?: typeof fetch } = {},
+  opts: { debugUrl?: string; fetch?: typeof fetch; webDir?: string } = {},
 ): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "hyshys-ui-test-"));
   const db = new DatabaseSync(join(dir, "test.db"));
@@ -30,7 +30,10 @@ async function withEnv(
     ('Email address', 'builtin', 'email', 'EMAIL'),
     ('IPv4 address', 'builtin', 'ipv4', 'IPV4'),
     ('Phone number', 'builtin', 'phone', 'PHONE')`);
-  const app = buildApp({ db, debugUrl: opts.debugUrl ?? "http://127.0.0.1:1", fetch: opts.fetch });
+  const app = buildApp(
+    { db, debugUrl: opts.debugUrl ?? "http://127.0.0.1:1", fetch: opts.fetch },
+    { webDir: opts.webDir },
+  );
   try {
     await fn({ app, db });
   } finally {
@@ -342,6 +345,50 @@ test("unknown routes keep Fastify's default 404", () =>
     const res = await app.inject({ method: "GET", url: "/api/nope" });
     assert.equal(res.statusCode, 404);
   }));
+
+// A temp folder that stands in for ui/web/dist: one index.html is enough.
+function fakeWebDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "hyshys-web-test-"));
+  writeFileSync(join(dir, "index.html"), "<!doctype html><title>HysHys shell</title>");
+  return dir;
+}
+
+test("GET / serves the built frontend when the web folder exists", async () => {
+  const webDir = fakeWebDir();
+  try {
+    await withEnv(
+      async ({ app }) => {
+        const res = await app.inject({ method: "GET", url: "/" });
+        assert.equal(res.statusCode, 200);
+        assert.match(res.body, /HysHys shell/);
+      },
+      { webDir },
+    );
+  } finally {
+    rmSync(webDir, { recursive: true, force: true });
+  }
+});
+
+test("client-side routes fall back to index.html, unknown API paths stay JSON 404", async () => {
+  const webDir = fakeWebDir();
+  try {
+    await withEnv(
+      async ({ app }) => {
+        const page = await app.inject({ method: "GET", url: "/tester", headers: { accept: "text/html" } });
+        assert.equal(page.statusCode, 200);
+        assert.match(page.body, /HysHys shell/);
+
+        const api = await app.inject({ method: "GET", url: "/api/nope", headers: { accept: "text/html" } });
+        assert.equal(api.statusCode, 404);
+        assert.match(String(api.headers["content-type"]), /application\/json/);
+        assert.deepEqual(JSON.parse(api.body), { error: "not found" });
+      },
+      { webDir },
+    );
+  } finally {
+    rmSync(webDir, { recursive: true, force: true });
+  }
+});
 
 // Fake proxy debug listener: records what it receives and answers {"matches":[]}.
 async function fakeProxy(): Promise<{ server: Server; url: string; received: { method?: string; url?: string; body: string }[] }> {

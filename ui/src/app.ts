@@ -1,5 +1,9 @@
+import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { ApiError } from "./http.js";
 import { registerDebug } from "./routes/debug.js";
 import { registerEvents } from "./routes/events.js";
@@ -14,7 +18,11 @@ export interface AppDeps {
 
 export interface AppOptions {
   logger?: boolean;
+  // Folder with the built frontend (ui/web/dist). Relative to this file it resolves the same from src and dist.
+  webDir?: string;
 }
+
+const DEFAULT_WEB_DIR = fileURLToPath(new URL("../web/dist", import.meta.url));
 
 // Builds the admin API without listening on a port; server.ts does the listening.
 export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstance {
@@ -39,5 +47,22 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
   registerEvents(app, deps.db);
   registerTestRelay(app, { debugUrl: deps.debugUrl, fetch: deps.fetch });
 
+  const webDir = options.webDir ?? DEFAULT_WEB_DIR;
+  if (existsSync(join(webDir, "index.html"))) serveWeb(app, webDir);
+
   return app;
+}
+
+// Serves the built frontend. Unknown browser paths (/tester, /rules, ...) get index.html so the
+// client-side router can take over; unknown /api/ paths keep the JSON 404.
+function serveWeb(app: FastifyInstance, root: string): void {
+  app.register(fastifyStatic, { root, wildcard: false });
+  app.setNotFoundHandler((req, reply) => {
+    const path = req.url.split("?")[0];
+    const wantsHtml = req.headers.accept?.includes("text/html") ?? false;
+    if (req.method === "GET" && !path.startsWith("/api/") && wantsHtml) {
+      return reply.type("text/html").sendFile("index.html");
+    }
+    return reply.code(404).send({ error: "not found" });
+  });
 }
