@@ -12,10 +12,10 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/config` | `Load(getenv)`: settings from `HYSHYS_*` environment variables, with defaults and validation. |
 | `internal/envfile` | Reads a `.env` file, keeps only `HYSHYS_*` keys (other lines are dropped unread), `Getenv` gives real env vars priority. |
 | `internal/rules` | Built-in detectors (`Builtin()`, priority order: email, IPv4, private key, JWT, API key, AWS key, secret assignment, IBAN, card, HETU, Finnish business ID, phone; the new ones are in `detectors.go` with `Keep` checks), `Build` (rule definitions to compiled rules, bad ones reported as errors), and `Find`, which returns non-overlapping matches sorted by offset. `FindDetailed` (`stats.go`) gives the same matches plus per-rule stats for the tester. Each rule may have a `Prefilter` (`prefilter.go`, no regex): when it returns false the regex is skipped (0 candidates). Keyword rules get one too. Benchmarks in `bench_test.go`. |
-| `internal/store` | Opens the shared SQLite file (WAL), applies the schema, seeds the 12 built-in rules (missing rows only), lists `rules`, writes `events` (metadata) and `debug_events` (payload), purges old debug rows, reports `DataVersion` (changes when another process commits). |
+| `internal/store` | Opens the shared SQLite file (WAL), applies the schema, seeds the 12 built-in rules (missing rows only), lists `rules`, writes `events` (metadata, upstream host, error class) with `event_rules` (hits per rule) in one transaction, adds missing event columns on open (`migrate.go`), writes `debug_events` (payload), purges old debug rows, reports `DataVersion` (changes when another process commits). |
 | `internal/ruleset` | Holds the compiled rules in an atomically swapped snapshot. `Refresh` reloads only when `DataVersion` changed; enabled rows in priority order (keyword, regex, builtin). `Rules()` is lock-free for the request path. `Run` refreshes on a ticker. |
 | `internal/session` | In-memory per-session placeholder map (`<EMAIL_1>` ↔ original) with TTL. Imports no other `hyshys` package. |
-| `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`; also `GET /rules/status` and `POST /rules/test` (`tester.go`: runs rules on text, stores and logs nothing). `Options.RuleSource` gives the rules per request when set. |
+| `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`; also `GET /rules/status`, `GET /rules/builtin` and `POST /rules/test` (`tester.go`: runs rules on text, stores and logs nothing; times by repetition). `Options.RuleSource` gives the rules per request when set. |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
 | `db/embed.go` | Embeds `schema.sql` as `db.Schema` for the Go side. |
 | `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. Serves the built frontend from `ui/web/dist`. |
@@ -32,13 +32,15 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `ui/web/src/lib/time.ts` | `relativeTime` ("2 min ago"), `localTime`, `parseServerTime` (SQLite UTC text). |
 | `ui/web/src/lib/use-poll.ts`, `use-now.ts` | Hooks: `usePoll` (load now and every N ms, keeps last data on error), `useNow` (ticking clock). |
 | `ui/web/src/components/debug/` | Debug page parts: list, detail, side-by-side, matches table, copy button, empty state (curl), `use-debug-feed.ts` (paging, 5 s polling). |
-| `ui/web/src/components/dashboard/` | Dashboard cards: stat cards, top models bars, rules status (`/api/health`), recent requests; `status.ts` badge colours. |
+| `ui/web/src/lib/api-dashboard.ts` | Types and calls for the Dashboard: stats for a window (`/api/stats?hours`), active sessions, failed requests, rule status. |
+| `ui/web/src/components/dashboard/` | Dashboard cards: `hero.tsx` (AI sessions + KPI tiles), `activity-chart.tsx` (pure SVG), `breakdown.tsx` (top rules, upstreams), `sessions-card.tsx`, `problems-card.tsx`, `window-select.tsx` (1 h / 24 h / 7 d), `use-refresh.ts` (10 s poll, paused while the tab is hidden). |
 | `ui/web/src/lib/rulebuilder.ts` | Pure helpers for the guided rule builder: pattern from an example, markers, prefix, the RE2 syntax check, label coercion, word list, `buildDrafts`. |
 | `ui/web/src/components/rules/` | Rules page as an inbox: `RulesInbox` (container: `?rule=<id>` selection, dirty guard, bulk and delete flows, narrow screens open the editor in a dialog), `RuleListPane` (search, filter chips, rows, bulk bar), `CustomRuleEditor` and `BuiltinRuleEditor` (right pane), `QuickTest` (one draft rule on a sample text via `POST /api/test`), `ConfirmDialog`, `rule-inbox.ts` (pure sort, filter, validation, built-in descriptions), and the 3-step `RuleBuilder` dialog for "New rule". |
 | `ui/web/src/lib/api-rules.ts` | Rules inbox calls and types, kept out of `api.ts`/`types.ts`: `listBuiltinRules` (`GET /api/rules/builtin`), `testDraftRules` (`POST /api/test` with draft rules), `duplicateRule` (copy as `<name> (copy)`, then `(copy) 2`, ... on a name conflict). |
 | `ui/web/src/lib/tester.ts` | Tester helpers (pure): request building, label coercion, label colours, valid char-offset matches, cleaned-text segments. |
-| `ui/web/src/pages/TesterPage.tsx` | Tester page: saved or draft rules (left), test text and live results (right), via `testRules`; nothing is saved. |
-| `ui/web/src/components/tester/` | Tester panels (`SavedRules`, `DraftRules`, `MatchTable`, `CleanedOutput`, `RuleStatsTable`) and `use-live-test.ts` (300 ms debounce, abort, stale answers ignored). `TesterPage.test.tsx` lives here. |
+| `ui/web/src/lib/api-tester.ts` | Tester contract (v2): types, `listBuiltinRules`, `runTester` (`POST /api/test`), `buildRunRules` (drafts first, then selected rules in engine order), `enginePriority`, `formatNanos` ("412 ns", "12.4 µs", "1.25 ms"), session storage of the selection. |
+| `ui/web/src/pages/TesterPage.tsx` | Tester page (regex101 style): saved rules with master checkbox and detail dialog (left), test text and run controls (centre), highlighted text and combined matches table (right), cleaned output below; nothing is saved. |
+| `ui/web/src/components/tester/` | Tester panels: `RulesPanel`, `RuleDialog`, `DraftRules`, `TextPanel`, `MatchesTable`, `CleanedOutput`; hooks `use-tester-rules.ts` (loads rules and built-ins, selection) and `use-tester-run.ts` (300 ms debounce, abort, stale answers ignored). `TesterPage.test.tsx` and `tester-helpers.test.ts` live here. |
 | `ui/web/src/components/highlight/HighlightedText.tsx` | Text with matches in `<mark>` (colour `hl-0`..`hl-5` per label); skips invalid or overlapping matches. |
 | `ui/web/src/index.css` | Aurora dark theme tokens (CSS variables) and the `hl-0`..`hl-5` highlight classes. |
 | `ui/web/src/components/ui/` | shadcn-style components (copy-paste model, hand-written). |
@@ -56,7 +58,7 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 
 ## Rules
 - Live listener: anonymize, forward upstream with the client's own `Authorization` header, restore values.
-  It stores no prompt text and no keys. Events only: client, model, hit count, status, duration.
+  It stores no prompt text and no keys. Events only: client, model, hit count, status, duration, upstream host, error class, hits per rule (names and labels, no values).
 - Debug listener: same pipeline, NEVER forwards upstream, stores payload and matches in `debug_events`
   (no headers, no keys), replies `{"status":"ok"}`. Rows are purged after `HYSHYS_DEBUG_RETENTION_HOURS`.
 - Never print, log or commit keys, `.env` values, prompt text or placeholder maps.

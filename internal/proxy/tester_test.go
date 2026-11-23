@@ -29,10 +29,111 @@ type testerReply struct {
 		Label      string `json:"label"`
 		Candidates int    `json:"candidates"`
 		Matches    int    `json:"matches"`
+		Nanos      int64  `json:"nanos"`
 		Micros     int64  `json:"micros"`
 	} `json:"rules"`
 	Errors      []string `json:"errors"`
+	TotalNanos  int64    `json:"total_nanos"`
 	TotalMicros int64    `json:"total_micros"`
+}
+
+// TestRulesTestTiming checks the timing fields: present, non-negative, and the total is measured.
+func TestRulesTestTiming(t *testing.T) {
+	h := proxy.NewDebug(options(closedURL(t), &fakeLog{}))
+	text := strings.Repeat("Mail jan@example.fi, call +358 40 123 4567 from 10.0.0.1. ", 200)
+	body, err := json.Marshal(map[string]any{"text": text})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := postTest(t, h, string(body))
+	reply := decodeTester(t, rec)
+	if reply.TotalNanos <= 0 {
+		t.Errorf("total_nanos = %d, want > 0", reply.TotalNanos)
+	}
+	if want := (reply.TotalNanos + 500) / 1000; reply.TotalMicros != want {
+		t.Errorf("total_micros = %d, want %d (rounded from nanos)", reply.TotalMicros, want)
+	}
+	if len(reply.Rules) != len(rules.Builtin()) {
+		t.Fatalf("rules = %d, want %d", len(reply.Rules), len(rules.Builtin()))
+	}
+	for _, r := range reply.Rules {
+		if r.Nanos < 0 {
+			t.Errorf("rule %s nanos = %d, want >= 0", r.Name, r.Nanos)
+		}
+	}
+
+	// Every rule entry carries a nanos key, even when the rule was skipped by its prefilter.
+	var raw struct {
+		Rules []map[string]json.RawMessage `json:"rules"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range raw.Rules {
+		if _, ok := r["nanos"]; !ok {
+			t.Errorf("rule entry has no nanos key: %v", r)
+		}
+	}
+}
+
+func TestRulesTestDraftBuiltinByName(t *testing.T) {
+	h := proxy.NewDebug(options(closedURL(t), &fakeLog{}))
+	reply := decodeTester(t, postTest(t, h,
+		`{"text":"Mail jan@example.fi","rules":[{"kind":"builtin","pattern":"email"}]}`))
+	if len(reply.Matches) != 1 || reply.Matches[0].RuleName != "email" || reply.Matches[0].Value != "jan@example.fi" {
+		t.Errorf("matches = %+v, want one email", reply.Matches)
+	}
+	if len(reply.Errors) != 0 {
+		t.Errorf("errors = %v, want none", reply.Errors)
+	}
+}
+
+func TestRulesBuiltinRoute(t *testing.T) {
+	debug := proxy.NewDebug(options(closedURL(t), &fakeLog{}))
+	rec := do(t, debug, http.MethodGet, "/rules/builtin", "", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	var list []struct {
+		Name      string `json:"name"`
+		Label     string `json:"label"`
+		Pattern   string `json:"pattern"`
+		Validated bool   `json:"validated"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("not JSON: %v", err)
+	}
+	wantNames := make([]string, 0, 12)
+	for _, r := range rules.Builtin() {
+		wantNames = append(wantNames, r.Name)
+	}
+	if len(list) != 12 {
+		t.Fatalf("entries = %d, want 12", len(list))
+	}
+	for i, e := range list {
+		if e.Name != wantNames[i] {
+			t.Errorf("entry %d name = %q, want %q", i, e.Name, wantNames[i])
+		}
+		if e.Pattern == "" || e.Label == "" {
+			t.Errorf("entry %s has empty pattern or label", e.Name)
+		}
+		switch e.Name {
+		case "hetu":
+			if !e.Validated {
+				t.Error("hetu validated = false, want true")
+			}
+		case "email":
+			if e.Validated {
+				t.Error("email validated = true, want false")
+			}
+		}
+	}
+
+	live := proxy.NewLive(options(closedURL(t), &fakeLog{}))
+	if rec := do(t, live, http.MethodGet, "/rules/builtin", "", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("live GET /rules/builtin status = %d, want 404", rec.Code)
+	}
 }
 
 func postTest(t *testing.T, h http.Handler, body string) *httptest.ResponseRecorder {
@@ -145,7 +246,7 @@ func TestRulesTestRulesNullUsesSaved(t *testing.T) {
 func TestRulesTestValidation(t *testing.T) {
 	h := proxy.NewDebug(options(closedURL(t), &fakeLog{}))
 
-	many := make([]map[string]string, 51)
+	many := make([]map[string]string, 201)
 	for i := range many {
 		many[i] = map[string]string{"name": fmt.Sprint("r", i), "kind": "keyword", "pattern": "x", "label": "X"}
 	}
@@ -153,7 +254,7 @@ func TestRulesTestValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fifty, err := json.Marshal(map[string]any{"text": "x", "rules": many[:50]})
+	twoHundred, err := json.Marshal(map[string]any{"text": "x", "rules": many[:200]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,10 +268,10 @@ func TestRulesTestValidation(t *testing.T) {
 		{"null text", `{"text":null}`, http.StatusBadRequest},
 		{"invalid json", `{"text":`, http.StatusBadRequest},
 		{"not an object", `["text"]`, http.StatusBadRequest},
-		{"51 draft rules", string(manyJSON), http.StatusBadRequest},
+		{"201 draft rules", string(manyJSON), http.StatusBadRequest},
 		{"text over 100000 bytes", `{"text":"` + strings.Repeat("a", 100001) + `"}`, http.StatusBadRequest},
 		{"text of 100000 bytes", `{"text":"` + strings.Repeat("a", 100000) + `"}`, http.StatusOK},
-		{"50 draft rules", string(fifty), http.StatusOK},
+		{"200 draft rules", string(twoHundred), http.StatusOK},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
