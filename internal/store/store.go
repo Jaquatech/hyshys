@@ -38,6 +38,10 @@ func Open(path string) (*Store, error) {
 		conn.Close()
 		return nil, fmt.Errorf("store: apply schema: %w", err)
 	}
+	if err := seedBuiltins(conn); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: seed rules: %w", err)
+	}
 	return &Store{db: conn}, nil
 }
 
