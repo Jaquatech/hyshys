@@ -31,7 +31,7 @@ export function CleanedOutput({ cleaned, matches }: CleanedOutputProps) {
           Copy
         </Button>
       </div>
-      <pre className="min-h-16 whitespace-pre-wrap break-words rounded-md border border-border bg-background p-3 font-mono text-sm leading-relaxed text-foreground">
+      <pre className="min-h-16 whitespace-pre-wrap break-words rounded-md bg-background p-3 font-mono text-sm leading-relaxed text-foreground">
         {segments.map((s, i) =>
           s.label === undefined ? (
             <span key={i}>{s.text}</span>
