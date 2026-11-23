@@ -21,7 +21,11 @@ func FindDetailed(text string, rs []Rule) ([]Match, []RuleStat) {
 	for _, r := range rs {
 		began := time.Now()
 		st := RuleStat{Name: r.Name, Label: r.Label}
-		for _, loc := range r.Re.FindAllStringIndex(text, -1) {
+		var locs [][]int
+		if r.mayMatch(text) {
+			locs = r.Re.FindAllStringIndex(text, -1)
+		}
+		for _, loc := range locs {
 			start, end := loc[0], loc[1]
 			value := text[start:end]
 			if r.Keep != nil && !r.Keep(value) {

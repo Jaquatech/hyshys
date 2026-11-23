@@ -30,39 +30,39 @@ const hetuChecks = "0123456789ABCDEFHJKLMNPRSTUVWXY"
 const secretSymbols = "!@#$%^&*_-+/="
 
 func privateKeyRule() Rule {
-	return Rule{Name: "private_key", Label: "PRIVATE_KEY", Re: privateKeyRe}
+	return Rule{Name: "private_key", Label: "PRIVATE_KEY", Re: privateKeyRe, Prefilter: prefilterPrivateKey}
 }
 
 func jwtRule() Rule {
-	return Rule{Name: "jwt", Label: "JWT", Re: jwtRe}
+	return Rule{Name: "jwt", Label: "JWT", Re: jwtRe, Prefilter: prefilterJWT}
 }
 
 func apiKeyRule() Rule {
-	return Rule{Name: "api_key", Label: "API_KEY", Re: apiKeyRe}
+	return Rule{Name: "api_key", Label: "API_KEY", Re: apiKeyRe, Prefilter: prefilterAPIKey}
 }
 
 func awsKeyRule() Rule {
-	return Rule{Name: "aws_key", Label: "AWS_KEY", Re: awsKeyRe}
+	return Rule{Name: "aws_key", Label: "AWS_KEY", Re: awsKeyRe, Prefilter: prefilterAWSKey}
 }
 
 func secretAssignRule() Rule {
-	return Rule{Name: "secret_assign", Label: "SECRET", Re: secretRe, Keep: keepSecret}
+	return Rule{Name: "secret_assign", Label: "SECRET", Re: secretRe, Prefilter: prefilterSecretAssign, Keep: keepSecret}
 }
 
 func ibanRule() Rule {
-	return Rule{Name: "iban", Label: "IBAN", Re: ibanRe, Keep: keepIBAN}
+	return Rule{Name: "iban", Label: "IBAN", Re: ibanRe, Prefilter: prefilterIBAN, Keep: keepIBAN}
 }
 
 func cardRule() Rule {
-	return Rule{Name: "card", Label: "CARD", Re: cardRe, Keep: keepCard}
+	return Rule{Name: "card", Label: "CARD", Re: cardRe, Prefilter: prefilterCard, Keep: keepCard}
 }
 
 func hetuRule() Rule {
-	return Rule{Name: "hetu", Label: "HETU", Re: hetuRe, Keep: keepHetu}
+	return Rule{Name: "hetu", Label: "HETU", Re: hetuRe, Prefilter: prefilterHetu, Keep: keepHetu}
 }
 
 func ytunnusRule() Rule {
-	return Rule{Name: "ytunnus", Label: "BUSINESS_ID", Re: ytunnusRe, Keep: keepBusinessID}
+	return Rule{Name: "ytunnus", Label: "BUSINESS_ID", Re: ytunnusRe, Prefilter: prefilterYTunnus, Keep: keepBusinessID}
 }
 
 // keepSecret keeps "password=..." style matches whose value has a digit or a symbol,
