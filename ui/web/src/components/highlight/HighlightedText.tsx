@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { highlightClass, labelColors, toCharMatches } from "@/lib/tester";
+import { highlightStyle } from "@/lib/highlight-colors";
+import { labelColors, toCharMatches } from "@/lib/tester";
 import type { TestMatch } from "@/lib/types";
 
 interface HighlightedTextProps {
@@ -31,9 +32,9 @@ export function HighlightedText({ text, matches, activeIndex = null, onHover }: 
         onMouseLeave={onHover ? () => onHover(null) : undefined}
         className={cn(
           "rounded-sm px-0.5",
-          highlightClass(colors.get(m.label) ?? 0),
           activeIndex === m.index && "ring-2 ring-ring",
         )}
+        style={highlightStyle(colors.get(m.label) ?? 0)}
       >
         {text.slice(m.charStart, m.charEnd)}
       </mark>,

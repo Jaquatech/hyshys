@@ -94,34 +94,42 @@
   }
 }
 
-/* Per-label highlight colours for the tester and rule views: translucent fill, matching underline. */
+/* Legacy per-label highlight classes, used only by components/rules/RuleBuilder.tsx. The tester and highlight
+   components take their colours inline from src/lib/highlight-colors.ts (the single source). Remove these rules
+   once RuleBuilder.tsx uses highlightStyle too. */
 .hl-0 {
-  background-color: rgb(61 220 151 / 0.18);
+  background-color: #1e5a4c;
+  color: #ffffff;
   text-decoration: underline 2px #3ddc97;
   text-underline-offset: 3px;
 }
 .hl-1 {
-  background-color: rgb(46 196 214 / 0.18);
+  background-color: #195262;
+  color: #ffffff;
   text-decoration: underline 2px #2ec4d6;
   text-underline-offset: 3px;
 }
 .hl-2 {
-  background-color: rgb(139 124 246 / 0.20);
+  background-color: #39386e;
+  color: #ffffff;
   text-decoration: underline 2px #8b7cf6;
   text-underline-offset: 3px;
 }
 .hl-3 {
-  background-color: rgb(245 185 66 / 0.18);
+  background-color: #5e4e2f;
+  color: #ffffff;
   text-decoration: underline 2px #f5b942;
   text-underline-offset: 3px;
 }
 .hl-4 {
-  background-color: rgb(242 84 91 / 0.18);
+  background-color: #5d2a37;
+  color: #ffffff;
   text-decoration: underline 2px #f2545b;
   text-underline-offset: 3px;
 }
 .hl-5 {
-  background-color: rgb(96 165 250 / 0.18);
+  background-color: #2a476f;
+  color: #ffffff;
   text-decoration: underline 2px #60a5fa;
   text-underline-offset: 3px;
 }

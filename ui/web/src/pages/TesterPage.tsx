@@ -54,11 +54,16 @@ export function TesterPage() {
     setSelected(every ? new Set<number>() : new Set(ordered.map((r) => r.id)));
   };
 
+  // From lg up the page fills the height the app shell gives it: the three columns take the rest and each panel
+  // scrolls inside itself. The cleaned output keeps a fixed height. Below lg everything stacks and the page scrolls.
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Tester</h1>
+    <div data-testid="tester-root" className="flex min-h-0 flex-1 flex-col gap-4 lg:h-full">
+      <h1 className="shrink-0 text-xl font-semibold">Tester</h1>
 
-      <div className="grid gap-4 lg:h-[560px] lg:grid-cols-[260px_minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div
+        data-testid="tester-columns"
+        className="grid gap-4 lg:min-h-[420px] lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1.4fr)_minmax(0,1fr)]"
+      >
         <Card className="order-3 flex min-h-0 flex-col lg:order-none">
           <RulesPanel
             rules={ordered}
@@ -88,7 +93,7 @@ export function TesterPage() {
         </Card>
 
         <div className="order-2 flex min-h-0 flex-col gap-4 lg:order-none">
-          <Card className="flex min-h-40 flex-1 flex-col">
+          <Card className="flex min-h-40 flex-1 flex-col lg:min-h-0">
             <CardHeader>
               <CardTitle>Highlighted</CardTitle>
             </CardHeader>
@@ -106,11 +111,12 @@ export function TesterPage() {
             </CardContent>
           </Card>
 
-          <Card className="flex min-h-40 flex-1 flex-col">
+          <Card className="flex min-h-40 flex-1 flex-col lg:min-h-0">
             <CardHeader>
               <CardTitle>Matches</CardTitle>
             </CardHeader>
-            <CardContent className="flex min-h-0 flex-1 flex-col">
+            {/* @container: the Candidates column hides itself when this panel is narrow (see MatchesTable). */}
+            <CardContent className="@container flex min-h-0 flex-1 flex-col">
               {data === null ? (
                 <p className="text-sm text-muted-foreground">No run yet.</p>
               ) : (
@@ -142,7 +148,7 @@ export function TesterPage() {
         </div>
       )}
 
-      <Card>
+      <Card className="shrink-0">
         <CardHeader className="flex-row items-center justify-between gap-3">
           <CardTitle>Cleaned output</CardTitle>
           <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">

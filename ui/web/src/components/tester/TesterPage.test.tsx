@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TesterPage } from "@/pages/TesterPage";
+import { CLEANED_BOX_HEIGHT } from "@/components/tester/CleanedOutput";
+import { CANDIDATES_CELL } from "@/components/tester/MatchesTable";
 import type { BuiltinRule, TesterRequest, TesterResponse } from "@/lib/api-tester";
 import { SAMPLE_TEXT } from "@/lib/tester";
 import type { Rule } from "@/lib/types";
@@ -406,5 +408,78 @@ describe("matches table", () => {
 
     expect(await screen.findByText("1.23 ms")).toBeInTheDocument();
     expect(screen.getByText("Engine time")).toBeInTheDocument();
+  });
+});
+
+describe("full-height layout", () => {
+  it("fills the height from lg up, with the columns taking the rest above a 420px minimum", async () => {
+    installFetch();
+    await renderManual();
+
+    expect(screen.getByTestId("tester-root")).toHaveClass("flex-1", "min-h-0", "lg:h-full");
+    const columns = screen.getByTestId("tester-columns");
+    expect(columns).toHaveClass("lg:flex-1", "lg:min-h-[420px]", "lg:grid-rows-[minmax(0,1fr)]");
+    expect(columns).not.toHaveClass("lg:h-[560px]");
+  });
+
+  it("gives the cleaned output a fixed six-row box at lg, and the box scrolls", async () => {
+    installFetch();
+    await renderManual();
+    clickRun();
+
+    const box = await waitFor(() => {
+      const found = Array.from(document.querySelectorAll("pre")).find((p) => p.textContent?.includes("<EMAIL_1>"));
+      if (found === undefined) throw new Error("cleaned output not rendered yet");
+      return found;
+    });
+    expect(box).toHaveClass(CLEANED_BOX_HEIGHT);
+    expect(CLEANED_BOX_HEIGHT).toBe("lg:h-[calc(6lh+1.5rem)]");
+    expect(box).toHaveClass("overflow-auto");
+    expect(screen.getByText("Engine time")).toBeInTheDocument();
+  });
+});
+
+describe("matches table fit", () => {
+  it("is a fixed-layout table with no horizontal scroll wrapper", async () => {
+    installFetch();
+    await renderManual();
+    clickRun();
+
+    const table = await screen.findByRole("table");
+    expect(table).toHaveClass("table-fixed");
+    expect(table.closest(".overflow-x-auto")).toBeNull();
+    expect(table.parentElement?.className).not.toContain("overflow-x-auto");
+  });
+
+  it("keeps the Candidates column by default, hidden only below 380px of panel width", async () => {
+    installFetch();
+    await renderManual();
+    clickRun();
+
+    const table = await screen.findByRole("table");
+    const header = within(table).getByRole("columnheader", { name: "Cand." });
+    expect(header).toHaveClass(...CANDIDATES_CELL.split(" "));
+    expect(CANDIDATES_CELL).toBe("hidden @min-[380px]:table-cell");
+    expect(within(table).getByRole("columnheader", { name: "Hits" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Time" })).toBeInTheDocument();
+  });
+
+  it("truncates long rule names and gives the full name as a title", async () => {
+    const long = "Customer account number and branch code for the Helsinki office region";
+    installFetch(() =>
+      json(
+        testResponse({
+          rules: [{ name: long, label: "ACCOUNT", candidates: 4, matches: 2, micros: 9, nanos: 9_000 }],
+          matches: [],
+        }),
+      ),
+    );
+    await renderManual();
+    clickRun();
+
+    const table = await screen.findByRole("table");
+    const name = within(table).getByTitle(long);
+    expect(name).toHaveClass("truncate", "min-w-0");
+    expect(name).toHaveTextContent(long);
   });
 });

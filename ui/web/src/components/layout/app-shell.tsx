@@ -3,13 +3,17 @@ import { HealthIndicator } from "@/components/health-indicator";
 import { NAV_ITEMS } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
+// Pages that fill the window height from lg up (their own panels scroll). Other pages scroll with the window.
+const FULL_HEIGHT_PATHS: readonly string[] = ["/tester"];
+
 // Sidebar (icons only below 768 px) plus the content area. The header shows the current section.
 export function AppShell() {
   const { pathname } = useLocation();
   const section = NAV_ITEMS.find((item) => item.to === pathname)?.label ?? "Not found";
+  const fillHeight = FULL_HEIGHT_PATHS.includes(pathname);
 
   return (
-    <div className="flex min-h-screen">
+    <div className={cn("flex min-h-screen", fillHeight && "lg:h-dvh")}>
       <aside className="sticky top-0 flex h-screen w-14 shrink-0 flex-col border-r border-border bg-card/80 md:w-56">
         <div className="px-3 py-5 md:px-5">
           <div className="text-lg font-semibold text-primary">
@@ -53,7 +57,7 @@ export function AppShell() {
             {section}
           </div>
         </header>
-        <main className="flex-1 p-6">
+        <main className={cn("flex-1 p-6", fillHeight && "flex min-h-0 flex-col")}>
           <Outlet />
         </main>
       </div>

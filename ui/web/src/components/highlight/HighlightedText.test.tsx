@@ -1,5 +1,6 @@
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { HIGHLIGHT_COLORS, HIGHLIGHT_TEXT } from "@/lib/highlight-colors";
 import type { TestMatch } from "@/lib/types";
 import { HighlightedText } from "./HighlightedText";
 
@@ -66,9 +67,31 @@ describe("HighlightedText", () => {
     );
 
     const [first, second, third] = marks(container);
-    expect(first).toHaveClass("hl-0");
-    expect(second).toHaveClass("hl-0");
-    expect(third).toHaveClass("hl-1");
+    expect(first).toHaveStyle({ backgroundColor: HIGHLIGHT_COLORS[0].bg });
+    expect(second).toHaveStyle({ backgroundColor: HIGHLIGHT_COLORS[0].bg });
+    expect(third).toHaveStyle({ backgroundColor: HIGHLIGHT_COLORS[1].bg });
+  });
+
+  it("draws every mark with white text on its highlight class", () => {
+    const text = "a@x.fi and 10.0.0.1";
+    const { container } = render(
+      <HighlightedText
+        text={text}
+        matches={[
+          match({ start: 0, end: 6, value: "a@x.fi" }),
+          match({ rule_name: "IPv4", label: "IPV4", placeholder: "<IPV4_1>", start: 11, end: 19, value: "10.0.0.1" }),
+        ]}
+      />,
+    );
+
+    const found = marks(container);
+    expect(found).toHaveLength(2);
+    for (const mark of found) {
+      expect(mark).toHaveStyle({ color: HIGHLIGHT_TEXT });
+      expect(mark.style.backgroundColor).not.toBe("");
+    }
+    // The text outside the marks keeps the normal text colour.
+    expect(container.querySelector("pre")).toHaveClass("text-foreground");
   });
 
   it("skips overlapping and out-of-range matches without throwing", () => {
