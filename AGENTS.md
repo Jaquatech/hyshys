@@ -32,7 +32,8 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `ui/web/src/lib/time.ts` | `relativeTime` ("2 min ago"), `localTime`, `parseServerTime` (SQLite UTC text). |
 | `ui/web/src/lib/use-poll.ts`, `use-now.ts` | Hooks: `usePoll` (load now and every N ms, keeps last data on error), `useNow` (ticking clock). |
 | `ui/web/src/components/debug/` | Debug page parts: list, detail, side-by-side, matches table, copy button, empty state (curl), `use-debug-feed.ts` (paging, 5 s polling). |
-| `ui/web/src/components/dashboard/` | Dashboard cards: stat cards, top models bars, rules status (`/api/health`), recent requests; `status.ts` badge colours. |
+| `ui/web/src/lib/api-dashboard.ts` | Types and calls for the Dashboard: stats for a window (`/api/stats?hours`), active sessions, failed requests, rule status. |
+| `ui/web/src/components/dashboard/` | Dashboard cards: `hero.tsx` (AI sessions + KPI tiles), `activity-chart.tsx` (pure SVG), `breakdown.tsx` (top rules, upstreams), `sessions-card.tsx`, `problems-card.tsx`, `window-select.tsx` (1 h / 24 h / 7 d), `use-refresh.ts` (10 s poll, paused while the tab is hidden). |
 | `ui/web/src/lib/rulebuilder.ts` | Pure helpers for the guided rule builder: pattern from an example, markers, prefix, the RE2 syntax check, label coercion, word list, `buildDrafts`. |
 | `ui/web/src/components/rules/` | Rules page: `RulesList` (table, enable switch with rollback, delete confirm), `RulesTable`, and the 3-step `RuleBuilder` dialog that checks drafts with `testRules`. |
 | `ui/web/src/lib/tester.ts` | Tester helpers (pure): request building, label coercion, label colours, valid char-offset matches, cleaned-text segments. |
