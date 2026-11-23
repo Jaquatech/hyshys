@@ -1,0 +1,380 @@
+package main
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"hyshys/internal/config"
+	"hyshys/internal/session"
+	"hyshys/internal/store"
+	"hyshys/internal/version"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+const (
+	testKey   = "sk-test-123"
+	testEmail = "jan@example.fi"
+	chatPath  = "/v1/chat/completions"
+	chatBody  = `{"model":"m","messages":[{"role":"user","content":"Mail jan@example.fi"}]}`
+	fakeReply = `{"choices":[{"index":0,"message":{"role":"assistant","content":"Echo: <EMAIL_1>"}}]}`
+)
+
+// fakeUpstream stands in for the LLM API. It counts chat requests and remembers the last one.
+type fakeUpstream struct {
+	*httptest.Server
+	mu       sync.Mutex
+	requests int
+	body     string
+	auth     string
+}
+
+func newFakeUpstream(t *testing.T) *fakeUpstream {
+	t.Helper()
+	up := &fakeUpstream{}
+	up.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != chatPath {
+			http.NotFound(w, r)
+			return
+		}
+		data, _ := io.ReadAll(r.Body)
+		up.mu.Lock()
+		up.requests++
+		up.body = string(data)
+		up.auth = r.Header.Get("Authorization")
+		up.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, fakeReply)
+	}))
+	t.Cleanup(up.Close)
+	return up
+}
+
+func (u *fakeUpstream) snapshot() (requests int, body, auth string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.requests, u.body, u.auth
+}
+
+// harness serves both handlers from buildHandlers over a real store in a temp directory.
+type harness struct {
+	t      *testing.T
+	up     *fakeUpstream
+	st     *store.Store
+	dbPath string
+	live   *httptest.Server
+	debug  *httptest.Server
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	up := newFakeUpstream(t)
+	dbPath := filepath.Join(t.TempDir(), "hyshys.db")
+	st, err := store.Open(dbPath)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { st.Close() })
+
+	cfg := config.Config{
+		LiveAddr:       "127.0.0.1:0",
+		DebugAddr:      "127.0.0.1:0",
+		Upstream:       up.URL,
+		DBPath:         dbPath,
+		DebugRetention: 24 * time.Hour,
+	}
+	live, debug := buildHandlers(cfg, st, session.NewStore(30*time.Minute, nil))
+	h := &harness{t: t, up: up, st: st, dbPath: dbPath}
+	h.live = httptest.NewServer(live)
+	t.Cleanup(h.live.Close)
+	h.debug = httptest.NewServer(debug)
+	t.Cleanup(h.debug.Close)
+	return h
+}
+
+// postChat sends the test chat body and returns the status and reply body.
+func postChat(t *testing.T, base string, headers map[string]string) (int, []byte) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, base+chatPath, strings.NewReader(chatBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST %s: %v", chatPath, err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, data
+}
+
+// readRows runs query on a second connection to the same file and returns every cell as text.
+func readRows(t *testing.T, dbPath, query string) [][]string {
+	t.Helper()
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("open second connection: %v", err)
+	}
+	defer db.Close()
+	rows, err := db.Query(query)
+	if err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	defer rows.Close()
+	cols, err := rows.Columns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out [][]string
+	for rows.Next() {
+		vals := make([]sql.NullString, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			t.Fatal(err)
+		}
+		row := make([]string, len(cols))
+		for i, v := range vals {
+			row[i] = v.String
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// waitForEvents polls until events holds want rows. The live handler logs after it has replied, so the row may come a moment late.
+func (h *harness) waitForEvents(want int) [][]string {
+	h.t.Helper()
+	const query = `SELECT hits, status, client, model, session_id FROM events ORDER BY id`
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		rows := readRows(h.t, h.dbPath, query)
+		if len(rows) >= want || time.Now().After(deadline) {
+			return rows
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func getJSON(t *testing.T, url string) (int, map[string]string) {
+	t.Helper()
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatalf("GET %s: %v", url, err)
+	}
+	defer resp.Body.Close()
+	var out map[string]string
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("decode %s: %v", url, err)
+	}
+	return resp.StatusCode, out
+}
+
+func TestHealthAndVersion(t *testing.T) {
+	h := newHarness(t)
+	tests := []struct {
+		name string
+		url  string
+		want map[string]string
+	}{
+		{"live healthz", h.live.URL + "/healthz", map[string]string{"status": "ok", "name": "hyshys-live"}},
+		{"debug healthz", h.debug.URL + "/healthz", map[string]string{"status": "ok", "name": "hyshys-debug"}},
+		{"live version", h.live.URL + "/version", map[string]string{"name": "hyshys", "version": version.Version}},
+		{"debug version", h.debug.URL + "/version", map[string]string{"name": "hyshys", "version": version.Version}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, got := getJSON(t, tt.url)
+			if status != http.StatusOK {
+				t.Fatalf("status = %d, want 200", status)
+			}
+			if len(got) != len(tt.want) {
+				t.Fatalf("body = %v, want %v", got, tt.want)
+			}
+			for k, v := range tt.want {
+				if got[k] != v {
+					t.Errorf("%s = %q, want %q", k, got[k], v)
+				}
+			}
+		})
+	}
+}
+
+func TestWrongMethodIsRejected(t *testing.T) {
+	h := newHarness(t)
+	for _, base := range []string{h.live.URL, h.debug.URL} {
+		resp, err := http.Get(base + chatPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusMethodNotAllowed {
+			t.Errorf("GET %s%s status = %d, want 405", base, chatPath, resp.StatusCode)
+		}
+	}
+}
+
+func TestLiveEndToEnd(t *testing.T) {
+	h := newHarness(t)
+	status, body := postChat(t, h.live.URL, map[string]string{"Authorization": "Bearer " + testKey})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+
+	var reply struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(body, &reply); err != nil {
+		t.Fatalf("decode reply: %v", err)
+	}
+	if len(reply.Choices) != 1 || reply.Choices[0].Message.Content != "Echo: "+testEmail {
+		t.Errorf("reply content not restored, got %d choices", len(reply.Choices))
+	}
+
+	requests, upBody, upAuth := h.up.snapshot()
+	if requests != 1 {
+		t.Fatalf("upstream requests = %d, want 1", requests)
+	}
+	if upAuth != "Bearer "+testKey {
+		t.Errorf("upstream Authorization not forwarded unchanged")
+	}
+	var sent struct {
+		Messages []struct {
+			Content string `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal([]byte(upBody), &sent); err != nil {
+		t.Fatalf("decode upstream body: %v", err)
+	}
+	if len(sent.Messages) != 1 || sent.Messages[0].Content != "Mail <EMAIL_1>" {
+		t.Errorf("upstream got an unexpected message content")
+	}
+
+	rows := h.waitForEvents(1)
+	if len(rows) != 1 {
+		t.Fatalf("events rows = %d, want 1", len(rows))
+	}
+	if rows[0][0] != "1" || rows[0][1] != "200" {
+		t.Errorf("event hits/status = %q/%q, want 1/200", rows[0][0], rows[0][1])
+	}
+}
+
+func TestDebugEndToEnd(t *testing.T) {
+	h := newHarness(t)
+	status, body := postChat(t, h.debug.URL, map[string]string{"Authorization": "Bearer " + testKey})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	if got := strings.TrimSpace(string(body)); got != `{"status":"ok"}` {
+		t.Errorf("body = %q, want {\"status\":\"ok\"}", got)
+	}
+	if requests, _, _ := h.up.snapshot(); requests != 0 {
+		t.Errorf("debug request reached upstream %d times, want 0", requests)
+	}
+	n, err := h.st.CountDebug()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("debug rows = %d, want 1", n)
+	}
+	rows := readRows(t, h.dbPath, `SELECT cleaned FROM debug_events`)
+	if len(rows) != 1 || !strings.Contains(rows[0][0], "<EMAIL_1>") {
+		t.Errorf("debug row does not hold the anonymized payload")
+	}
+}
+
+func TestPrivacyNoKeyInFileAndNoEmailInEvents(t *testing.T) {
+	h := newHarness(t)
+	auth := map[string]string{"Authorization": "Bearer " + testKey}
+	postChat(t, h.live.URL, auth)
+	postChat(t, h.debug.URL, auth)
+	h.waitForEvents(1)
+
+	for _, row := range readRows(t, h.dbPath, `SELECT session_id, client, model FROM events`) {
+		for _, cell := range row {
+			if strings.Contains(cell, testEmail) {
+				t.Errorf("events row holds the email")
+			}
+		}
+	}
+
+	// The main file and the WAL may both hold data, so check both.
+	for _, p := range []string{h.dbPath, h.dbPath + "-wal"} {
+		data, err := os.ReadFile(p)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(data, []byte(testKey)) {
+			t.Errorf("API key found in %s", filepath.Base(p))
+		}
+	}
+}
+
+func TestPurgeOnce(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "hyshys.db")
+	st, err := store.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+
+	now := time.Now()
+	for _, ts := range []time.Time{now.Add(-48 * time.Hour), now} {
+		if err := st.LogDebug(store.DebugEvent{TS: ts, Original: "[]", Cleaned: "[]", Matches: "[]"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Sessions use a one minute TTL on a clock the test controls.
+	clock := now
+	sessions := session.NewStore(time.Minute, func() time.Time { return clock })
+	sessions.Get("old")
+	clock = now.Add(90 * time.Second)
+	sessions.Get("fresh")
+	clock = now.Add(2 * time.Minute) // "old" has expired; "fresh" is still alive
+	if got := sessions.Len(); got != 2 {
+		t.Fatalf("sessions before purge = %d, want 2", got)
+	}
+
+	purgeOnce(st, sessions, 24*time.Hour, clock)
+
+	n, err := st.CountDebug()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Errorf("debug rows after purge = %d, want 1", n)
+	}
+	if got := sessions.Len(); got != 1 {
+		t.Errorf("sessions after purge = %d, want 1", got)
+	}
+}

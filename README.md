@@ -20,21 +20,44 @@ Status: early development (Phase 1, core proxy).
 
 ## Development (Windows)
 
-1. Run `scripts\setup-windows.ps1` in PowerShell (installs Go, Node LTS, Git, GitHub CLI via winget).
-2. Open a new terminal, then:
+1. Copy the example settings and point the upstream at your LLM server, for example Ollama:
 
-```powershell
-# proxy
-go run ./cmd/hyshys          # live :8787, debug :8790, GET /healthz on both
+   ```powershell
+   Copy-Item .env.example .env
+   # edit .env: HYSHYS_UPSTREAM=http://localhost:11434
+   ```
 
-# admin API (separate terminal)
-cd ui
-npm install
-npm run dev                  # listens on :8788, GET /api/health
-```
+2. Start the proxy (live `:8787`, debug `:8790`):
 
-Config via environment: `HYSHYS_ADDR` (live, default `127.0.0.1:8787`), `HYSHYS_DEBUG_ADDR` (default `127.0.0.1:8790`),
-`HYSHYS_UPSTREAM` (default `https://api.openai.com`), `HYSHYS_DB` (default `hyshys.db`).
+   ```powershell
+   go run ./cmd/hyshys
+   ```
+
+3. In a second terminal, send a chat request that contains an email address.
+
+   Live (port 8787) forwards upstream. If the model repeats the address, the reply shows the real email, not a placeholder such as `<EMAIL_1>`:
+
+   ```powershell
+   curl.exe http://127.0.0.1:8787/v1/chat/completions -H "Content-Type: application/json" -d '{\"model\":\"llama3.2\",\"messages\":[{\"role\":\"user\",\"content\":\"Mail jan@example.fi\"}]}'
+   ```
+
+   Debug (port 8790) only records the anonymized payload; it replies `{"status":"ok"}`:
+
+   ```powershell
+   curl.exe http://127.0.0.1:8790/v1/chat/completions -H "Content-Type: application/json" -d '{\"model\":\"llama3.2\",\"messages\":[{\"role\":\"user\",\"content\":\"Mail jan@example.fi\"}]}'
+   ```
+
+   Add an `Authorization` header to both if your upstream needs one.
+
+4. Build a binary:
+
+   ```powershell
+   go build -o bin/hyshys.exe ./cmd/hyshys
+   ```
+
+Settings come from `HYSHYS_*` environment variables, or from `.env` when a variable is not set: `HYSHYS_ADDR`,
+`HYSHYS_DEBUG_ADDR`, `HYSHYS_UPSTREAM` (default `https://api.openai.com`), `HYSHYS_DB` (default `hyshys.db`),
+`HYSHYS_DEBUG_RETENTION_HOURS` (default `24`).
 
 ## License
 
