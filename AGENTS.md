@@ -12,7 +12,8 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/config` | `Load(getenv)`: settings from `HYSHYS_*` environment variables, with defaults and validation. |
 | `internal/envfile` | Reads a `.env` file, keeps only `HYSHYS_*` keys (other lines are dropped unread), `Getenv` gives real env vars priority. |
 | `internal/rules` | Built-in detectors (email, IPv4, phone), `Build` (rule definitions to compiled rules, bad ones reported as errors), and `Find`, which returns non-overlapping matches sorted by offset. `FindDetailed` (`stats.go`) gives the same matches plus per-rule stats for the tester. |
-| `internal/store` | Opens the shared SQLite file (WAL), applies the schema, seeds the built-in rules, lists `rules`, writes `events` (metadata) and `debug_events` (payload), purges old debug rows. |
+| `internal/store` | Opens the shared SQLite file (WAL), applies the schema, seeds the built-in rules, lists `rules`, writes `events` (metadata) and `debug_events` (payload), purges old debug rows, reports `DataVersion` (changes when another process commits). |
+| `internal/ruleset` | Holds the compiled rules in an atomically swapped snapshot. `Refresh` reloads only when `DataVersion` changed; enabled rows in priority order (keyword, regex, builtin). `Rules()` is lock-free for the request path. `Run` refreshes on a ticker. |
 | `internal/session` | In-memory per-session placeholder map (`<EMAIL_1>` ↔ original) with TTL. Imports no other `hyshys` package. |
 | `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`; also `GET /rules/status` and `POST /rules/test` (`tester.go`: runs rules on text, stores and logs nothing). `Options.RuleSource` gives the rules per request when set. |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
