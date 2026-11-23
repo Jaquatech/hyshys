@@ -18,6 +18,11 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
 | `db/embed.go` | Embeds `schema.sql` as `db.Schema` for the Go side. |
 | `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. React + Vite frontend arrives in Phase 2. |
+| `ui/src/app.ts` | `buildApp({db, debugUrl, fetch?})`: Fastify instance with the error shape and all routes; no listen. |
+| `ui/src/server.ts` | Opens the DB (`busy_timeout`), applies `db/schema.sql`, listens on `HYSHYS_UI_PORT`. |
+| `ui/src/routes/` | `rules.ts` (CRUD + RE2 pattern check), `debug.ts`, `events.ts` (events + stats), `test.ts` (relay to the proxy's `/rules/test`). |
+| `ui/src/http.ts` | `ApiError`, id and paging parsing, page shape. |
+| `ui/src/app.test.ts` | `node:test` tests with `app.inject`, one temp SQLite file per test. Run: `npm --prefix ui test`. |
 
 ## Rules
 - Live listener: anonymize, forward upstream with the client's own `Authorization` header, restore values.
@@ -31,7 +36,8 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 ## Recipes
 - Add a Go package: `internal/<name>/<name>.go` + `<name>_test.go`; add a row to the table above.
 - Add a rule detector: `internal/rules`, one regex + label + test cases (match and non-match).
-- Add an API route: `ui/src/` route file, register it in `ui/src/server.ts`, add a test.
+- Add an API route: `ui/src/routes/<name>.ts` with a `register...(app, deps)` function, call it from
+  `buildApp` in `ui/src/app.ts`, add a test in `ui/src/app.test.ts`.
 - Change the schema: edit `db/schema.sql` with `IF NOT EXISTS` / additive changes only.
 
 ## Worker token rules
