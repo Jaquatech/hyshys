@@ -60,11 +60,11 @@ func TestDetectors(t *testing.T) {
 		{name: "jwt", text: "JWT " + jwt + " ok", want: []string{"jwt:" + jwt}},
 		{name: "private key block", text: pemBlock, want: []string{"private_key:" + pemBlock}},
 
-		{name: "secret password equals", text: "password=hunter2abc", want: []string{"secret_assign:password=hunter2abc"}},
-		{name: "secret api_key quoted", text: `api_key = "ab12cd34ef"`, want: []string{`secret_assign:api_key = "ab12cd34ef`}},
+		{name: "secret password equals", text: "password=hunter2abc", want: []string{"secret_assign:hunter2abc"}},
+		{name: "secret api_key quoted", text: `api_key = "ab12cd34ef"`, want: []string{"secret_assign:ab12cd34ef"}},
 		{name: "secret word value", text: "token: required", want: nil},
 		{name: "secret empty value", text: "secret=", want: nil},
-		{name: "secret password colon", text: "Password: Correct-Horse-9", want: []string{"secret_assign:Password: Correct-Horse-9"}},
+		{name: "secret password colon", text: "Password: Correct-Horse-9", want: []string{"secret_assign:Correct-Horse-9"}},
 
 		// Behaviour from before the new detectors must still hold.
 		{name: "email with plus", text: "Mail jan.virtanen+x@example.fi, thanks", want: []string{"email:jan.virtanen+x@example.fi"}},
@@ -90,6 +90,29 @@ func TestDetectors(t *testing.T) {
 				t.Fatalf("Find(%q) = %v, want %v", tt.text, names, tt.want)
 			}
 		})
+	}
+}
+
+// TestSecretAssignReplacesValueOnly checks that only the secret value is replaced: the key name
+// and the quotes around the value stay in the anonymized text.
+func TestSecretAssignReplacesValueOnly(t *testing.T) {
+	const text = `password = "Hunter2!Secret"`
+	const wantText = `password = "<SECRET_1>"`
+
+	got := Find(text, Builtin())
+	if len(got) != 1 {
+		t.Fatalf("Find(%q) = %+v, want one match", text, got)
+	}
+	m := got[0]
+	if m.Rule != "secret_assign" || m.Value != "Hunter2!Secret" {
+		t.Fatalf("match = %+v, want secret_assign with value Hunter2!Secret", m)
+	}
+	if text[m.Start:m.End] != m.Value {
+		t.Fatalf("span [%d,%d) of %q is %q, want the value", m.Start, m.End, text, text[m.Start:m.End])
+	}
+	anonymized := text[:m.Start] + "<" + m.Label + "_1>" + text[m.End:]
+	if anonymized != wantText {
+		t.Fatalf("anonymized = %q, want %q", anonymized, wantText)
 	}
 }
 

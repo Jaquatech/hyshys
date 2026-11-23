@@ -23,7 +23,7 @@ func FindDetailed(text string, rs []Rule) ([]Match, []RuleStat) {
 		st := RuleStat{Name: r.Name, Label: r.Label}
 		var locs [][]int
 		if r.mayMatch(text) {
-			locs = r.Re.FindAllStringIndex(text, -1)
+			locs = r.spans(text)
 		}
 		for _, loc := range locs {
 			start, end := loc[0], loc[1]

@@ -16,7 +16,7 @@ var (
 	jwtRe        = regexp.MustCompile(`\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}`)
 	apiKeyRe     = regexp.MustCompile(`\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9\-]{10,}|AIza[0-9A-Za-z_\-]{35})`)
 	awsKeyRe     = regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`)
-	secretRe     = regexp.MustCompile(`(?i)\b(?:password|passwd|pwd|secret|token|api[_-]?key)\b[ \t]*[:=][ \t]*["']?[^\s"',;]{8,}`)
+	secretRe     = regexp.MustCompile(`(?i)\b(?:password|passwd|pwd|secret|token|api[_-]?key)\b[ \t]*[:=][ \t]*["']?([^\s"',;]{8,})`)
 	ibanRe       = regexp.MustCompile(`\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b`)
 	cardRe       = regexp.MustCompile(`\b\d(?:[ -]?\d){12,18}\b`)
 	hetuRe       = regexp.MustCompile(`\b\d{6}[-+A-FU-Y]\d{3}[0-9A-FHJ-NPR-Y]\b`)
@@ -46,7 +46,7 @@ func awsKeyRule() Rule {
 }
 
 func secretAssignRule() Rule {
-	return Rule{Name: "secret_assign", Label: "SECRET", Re: secretRe, Prefilter: prefilterSecretAssign, Keep: keepSecret}
+	return Rule{Name: "secret_assign", Label: "SECRET", Re: secretRe, Prefilter: prefilterSecretAssign, Keep: keepSecret, Group: 1}
 }
 
 func ibanRule() Rule {
@@ -65,11 +65,9 @@ func ytunnusRule() Rule {
 	return Rule{Name: "ytunnus", Label: "BUSINESS_ID", Re: ytunnusRe, Prefilter: prefilterYTunnus, Keep: keepBusinessID}
 }
 
-// keepSecret keeps "password=..." style matches whose value has a digit or a symbol,
-// so "token: required" is not a secret.
-func keepSecret(match string) bool {
-	i := strings.IndexAny(match, ":=")
-	value := strings.Trim(match[i+1:], " \t\"'")
+// keepSecret keeps a secret value (the password=... value, without the key) that has a digit
+// or a symbol, so "token: required" is not a secret.
+func keepSecret(value string) bool {
 	return strings.ContainsAny(value, "0123456789"+secretSymbols)
 }
 

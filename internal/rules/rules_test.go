@@ -69,3 +69,67 @@ func TestFindEarlierRuleWinsOverlap(t *testing.T) {
 		t.Fatalf("Find() = %+v, want single match from rule first", got)
 	}
 }
+
+func TestFindGroup(t *testing.T) {
+	// Group 1 is the value after "key=": the key itself is not part of the match.
+	rule := Rule{Name: "kv", Label: "KV", Re: regexp.MustCompile(`key=(\w+)|(\d+)`), Group: 1}
+	tests := []struct {
+		name string
+		text string
+		want []Match
+	}{
+		{
+			name: "span is the group, key excluded",
+			text: "key=abc123 end",
+			want: []Match{{Rule: "kv", Label: "KV", Start: 4, End: 10, Value: "abc123"}},
+		},
+		{
+			name: "match whose group did not participate is skipped",
+			text: "only 4242 here",
+			want: []Match{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Find(tt.text, []Rule{rule})
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("Find(%q) = %+v, want %+v", tt.text, got, tt.want)
+			}
+			gotDetailed, stats := FindDetailed(tt.text, []Rule{rule})
+			if !reflect.DeepEqual(gotDetailed, got) {
+				t.Fatalf("FindDetailed(%q) = %+v, Find = %+v", tt.text, gotDetailed, got)
+			}
+			if stats[0].Accepted != len(got) {
+				t.Fatalf("FindDetailed(%q) accepted = %d, want %d", tt.text, stats[0].Accepted, len(got))
+			}
+		})
+	}
+}
+
+func TestFindGroupKeepAndOverlapUseGroupSpan(t *testing.T) {
+	// Keep sees only the group value, so "1" is rejected here.
+	keyed := Rule{Name: "keyed", Label: "KEYED", Re: regexp.MustCompile(`x(\d+)`), Group: 1,
+		Keep: func(v string) bool { return v != "1" }}
+	digits := Rule{Name: "digits", Label: "DIGITS", Re: regexp.MustCompile(`\d+`)}
+	got := Find("x1 x22", []Rule{keyed, digits})
+	var names []string
+	for _, m := range got {
+		names = append(names, m.Rule+":"+m.Value)
+	}
+	if want := []string{"digits:1", "keyed:22"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("Find() = %v, want %v", names, want)
+	}
+
+	// The earlier rule's whole match is "key=12" but its accepted span is only "12",
+	// so the later "key=" match does not overlap it and is kept.
+	withKey := Rule{Name: "value", Label: "VALUE", Re: regexp.MustCompile(`key=(\d+)`), Group: 1}
+	prefix := Rule{Name: "prefix", Label: "PREFIX", Re: regexp.MustCompile(`key=`)}
+	got = Find("key=12", []Rule{withKey, prefix})
+	names = nil
+	for _, m := range got {
+		names = append(names, m.Rule+":"+m.Value)
+	}
+	if want := []string{"prefix:key=", "value:12"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("Find() = %v, want %v", names, want)
+	}
+}
