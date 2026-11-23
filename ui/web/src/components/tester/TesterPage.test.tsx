@@ -4,9 +4,6 @@ import { TesterPage } from "@/pages/TesterPage";
 import { SAMPLE_TEXT } from "@/lib/tester";
 import type { TestResponse } from "@/lib/types";
 
-// The debounce timer is faked; promises and the DOM are not.
-const FAKE_TIMERS = { toFake: ["setTimeout", "clearTimeout"] as const };
-
 const EMAIL = "jan.virtanen@example.fi";
 const EMAIL_START = SAMPLE_TEXT.indexOf(EMAIL); // the sample has only ASCII before the email
 
@@ -65,7 +62,9 @@ function passDebounce() {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers(FAKE_TIMERS);
+  // Only the debounce timer is faked. shouldAdvanceTime moves the fake clock with real time, so
+  // testing-library's waitFor/findBy (which use setTimeout) still finish without manual advancing.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
   // Radix Switch measures its control; jsdom has no ResizeObserver.
   vi.stubGlobal(
     "ResizeObserver",
