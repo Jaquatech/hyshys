@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/page-placeholder";
+import { RulesList } from "@/components/rules/RulesList";
 
 export function RulesPage() {
-  return <PagePlaceholder title="Rules">Built-in and custom detection rules will be managed here.</PagePlaceholder>;
+  return <RulesList />;
 }
