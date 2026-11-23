@@ -27,6 +27,12 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `ui/web/` | Frontend project (own `package.json`): Vite + React 18 + TypeScript + Tailwind v4, see "Frontend" below. |
 | `ui/web/src/lib/api.ts` | Typed fetch wrapper `api()` and one function per admin route; `ApiError` for non-2xx. Types in `lib/types.ts`. |
 | `ui/web/src/lib/offsets.ts` | `byteToCharOffsets`: the Go engine's UTF-8 byte offsets to JavaScript string indices. |
+| `ui/web/src/lib/linediff.ts` | `lineDiff`: line-based diff (LCS) for the debug side-by-side view; flags changed lines on both sides. |
+| `ui/web/src/lib/payload.ts` | Debug payload helpers: `formatPayload` (2-space JSON), `parseMatches`, `matchValue` (original text of a match). |
+| `ui/web/src/lib/time.ts` | `relativeTime` ("2 min ago"), `localTime`, `parseServerTime` (SQLite UTC text). |
+| `ui/web/src/lib/use-poll.ts`, `use-now.ts` | Hooks: `usePoll` (load now and every N ms, keeps last data on error), `useNow` (ticking clock). |
+| `ui/web/src/components/debug/` | Debug page parts: list, detail, side-by-side, matches table, copy button, empty state (curl), `use-debug-feed.ts` (paging, 5 s polling). |
+| `ui/web/src/components/dashboard/` | Dashboard cards: stat cards, top models bars, rules status (`/api/health`), recent requests; `status.ts` badge colours. |
 | `ui/web/src/lib/rulebuilder.ts` | Pure helpers for the guided rule builder: pattern from an example, markers, prefix, the RE2 syntax check, label coercion, word list, `buildDrafts`. |
 | `ui/web/src/components/rules/` | Rules page: `RulesList` (table, enable switch with rollback, delete confirm), `RulesTable`, and the 3-step `RuleBuilder` dialog that checks drafts with `testRules`. |
 | `ui/web/src/lib/tester.ts` | Tester helpers (pure): request building, label coercion, label colours, valid char-offset matches, cleaned-text segments. |
