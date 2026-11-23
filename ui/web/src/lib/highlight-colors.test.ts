@@ -1,39 +1,33 @@
 import { describe, expect, it } from "vitest";
-import css from "../index.css?raw";
 import { contrastRatio } from "./contrast";
-import { HIGHLIGHT_COLORS } from "./highlight-colors";
+import { HIGHLIGHT_COLORS, HIGHLIGHT_TEXT, highlightStyle } from "./highlight-colors";
 import { HIGHLIGHT_CLASSES } from "./tester";
 
-// The declarations of one .hl-N rule in index.css.
-function cssRule(index: number): string {
-  const match = new RegExp(`\\.hl-${index}\\s*\\{([^}]*)\\}`).exec(css);
-  if (match === null) throw new Error(`no .hl-${index} rule in index.css`);
-  return match[1];
-}
-
 describe("highlight colours", () => {
-  it("has one colour pair per highlight class", () => {
+  it("has six colour pairs, one per highlight index", () => {
+    expect(HIGHLIGHT_COLORS).toHaveLength(6);
     expect(HIGHLIGHT_COLORS).toHaveLength(HIGHLIGHT_CLASSES);
+  });
+
+  it("uses white text", () => {
+    expect(HIGHLIGHT_TEXT).toBe("#ffffff");
   });
 
   it.each(HIGHLIGHT_COLORS.map((c, i) => [i, c.bg] as const))(
     "gives white text at least 4.5:1 on background %i (%s)",
     (_index, bg) => {
-      expect(contrastRatio("#ffffff", bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(HIGHLIGHT_TEXT, bg)).toBeGreaterThanOrEqual(4.5);
     },
   );
 
-  it("mirrors each background and underline colour in index.css", () => {
-    HIGHLIGHT_COLORS.forEach((color, i) => {
-      const rule = cssRule(i);
-      expect(rule).toMatch(new RegExp(`background-color:\\s*${color.bg}\\b`, "i"));
-      expect(rule).toMatch(new RegExp(`underline\\s+2px\\s+${color.underline}\\b`, "i"));
-    });
+  it.each(HIGHLIGHT_COLORS.map((c, i) => [i, c] as const))("styles index %i from the list", (i, color) => {
+    const style = highlightStyle(i);
+    expect(style.backgroundColor).toBe(color.bg);
+    expect(style.color).toBe("#ffffff");
+    expect(style.textDecoration).toBe(`underline 2px ${color.underline}`);
   });
 
-  it("sets white text on every hl-N rule in index.css", () => {
-    for (let i = 0; i < HIGHLIGHT_CLASSES; i++) {
-      expect(cssRule(i)).toMatch(/color:\s*#ffffff\b/i);
-    }
+  it("wraps the index around the list", () => {
+    expect(highlightStyle(HIGHLIGHT_COLORS.length)).toEqual(highlightStyle(0));
   });
 });

@@ -94,8 +94,9 @@
   }
 }
 
-/* Per-label highlight colours for the tester and rule views. Text is always white on an opaque dark tint
-   (at least 4.5:1, see src/lib/highlight-colors.ts, which these values mirror); the underline tells labels apart. */
+/* Legacy per-label highlight classes, used only by components/rules/RuleBuilder.tsx. The tester and highlight
+   components take their colours inline from src/lib/highlight-colors.ts (the single source). Remove these rules
+   once RuleBuilder.tsx uses highlightStyle too. */
 .hl-0 {
   background-color: #1e5a4c;
   color: #ffffff;

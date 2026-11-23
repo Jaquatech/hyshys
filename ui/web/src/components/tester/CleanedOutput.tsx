@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { copyToClipboard, highlightClass, labelColors, segmentCleaned } from "@/lib/tester";
+import { highlightStyle } from "@/lib/highlight-colors";
+import { copyToClipboard, labelColors, segmentCleaned } from "@/lib/tester";
 import type { TestMatch } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -47,7 +48,7 @@ export function CleanedOutput({ cleaned, matches }: CleanedOutputProps) {
           s.label === undefined ? (
             <span key={i}>{s.text}</span>
           ) : (
-            <span key={i} className={cn("rounded-sm px-0.5 text-white", highlightClass(colors.get(s.label) ?? 0))}>
+            <span key={i} className="rounded-sm px-0.5" style={highlightStyle(colors.get(s.label) ?? 0)}>
               {s.text}
             </span>
           ),

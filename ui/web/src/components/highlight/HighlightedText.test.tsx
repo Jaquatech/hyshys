@@ -1,5 +1,6 @@
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { HIGHLIGHT_COLORS, HIGHLIGHT_TEXT } from "@/lib/highlight-colors";
 import type { TestMatch } from "@/lib/types";
 import { HighlightedText } from "./HighlightedText";
 
@@ -66,9 +67,9 @@ describe("HighlightedText", () => {
     );
 
     const [first, second, third] = marks(container);
-    expect(first).toHaveClass("hl-0");
-    expect(second).toHaveClass("hl-0");
-    expect(third).toHaveClass("hl-1");
+    expect(first).toHaveStyle({ backgroundColor: HIGHLIGHT_COLORS[0].bg });
+    expect(second).toHaveStyle({ backgroundColor: HIGHLIGHT_COLORS[0].bg });
+    expect(third).toHaveStyle({ backgroundColor: HIGHLIGHT_COLORS[1].bg });
   });
 
   it("draws every mark with white text on its highlight class", () => {
@@ -86,8 +87,8 @@ describe("HighlightedText", () => {
     const found = marks(container);
     expect(found).toHaveLength(2);
     for (const mark of found) {
-      expect(mark).toHaveClass("text-white");
-      expect(mark.className).toMatch(/(^|\s)hl-\d(\s|$)/);
+      expect(mark).toHaveStyle({ color: HIGHLIGHT_TEXT });
+      expect(mark.style.backgroundColor).not.toBe("");
     }
     // The text outside the marks keeps the normal text colour.
     expect(container.querySelector("pre")).toHaveClass("text-foreground");

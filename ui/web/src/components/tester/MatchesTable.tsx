@@ -6,7 +6,8 @@ import { Switch } from "@/components/ui/switch";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNanos, sortByHits, type TesterRuleStat } from "@/lib/api-tester";
 import { cn } from "@/lib/utils";
-import { highlightClass, labelColors, toCharMatches, type CharMatch } from "@/lib/tester";
+import { highlightStyle } from "@/lib/highlight-colors";
+import { labelColors, toCharMatches, type CharMatch } from "@/lib/tester";
 import type { TestMatch } from "@/lib/types";
 
 interface MatchesTableProps {
@@ -120,9 +121,9 @@ export function MatchesTable({ text, rules, matches, errors, activeIndex, onHove
                           <Badge
                             variant="outline"
                             className={cn(
-                              "shrink-0 border-transparent px-2 py-0 text-[11px] text-white",
-                              highlightClass(colors.get(rule.label) ?? 0),
+                              "shrink-0 border-transparent px-2 py-0 text-[11px]",
                             )}
+                            style={highlightStyle(colors.get(rule.label) ?? 0)}
                           >
                             {rule.label}
                           </Badge>
