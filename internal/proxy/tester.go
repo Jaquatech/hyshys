@@ -14,7 +14,16 @@ import (
 const (
 	maxTesterBytes = 1 << 20
 	maxTesterText  = 100000
-	maxDraftRules  = 50
+	maxDraftRules  = 200
+)
+
+// Timing by repetition: the Windows clock is too coarse for one run of a fast rule.
+const (
+	totalWindow  = 2 * time.Millisecond // the whole rule set runs until this much time has passed...
+	totalMaxRuns = 2000                 // ...or this many times
+	ruleWindow   = time.Millisecond     // each rule alone
+	ruleMaxRuns  = 500
+	timingBudget = 100 * time.Millisecond // all timing together; rules after the budget report 0
 )
 
 // RuleStatus describes the rules the debug listener uses. Errors is never sent as null.
@@ -52,6 +61,7 @@ type testRuleStat struct {
 	Label      string `json:"label"`
 	Candidates int    `json:"candidates"`
 	Matches    int    `json:"matches"`
+	Nanos      int64  `json:"nanos"` // average time per run of this rule alone
 	Micros     int64  `json:"micros"`
 }
 
@@ -60,7 +70,55 @@ type testResponse struct {
 	Matches     []testMatch    `json:"matches"`
 	Rules       []testRuleStat `json:"rules"`
 	Errors      []string       `json:"errors"`
+	TotalNanos  int64          `json:"total_nanos"` // average time per run of the whole rule set
 	TotalMicros int64          `json:"total_micros"`
+}
+
+// builtinRule describes one built-in detector for GET /rules/builtin.
+type builtinRule struct {
+	Name      string `json:"name"`
+	Label     string `json:"label"`
+	Pattern   string `json:"pattern"`
+	Validated bool   `json:"validated"` // the rule has a Keep check
+}
+
+// rulesBuiltin answers GET /rules/builtin with the built-in detectors in priority order.
+func (h *handler) rulesBuiltin(w http.ResponseWriter, r *http.Request) {
+	list := make([]builtinRule, 0)
+	for _, rule := range rules.Builtin() {
+		list = append(list, builtinRule{
+			Name:      rule.Name,
+			Label:     rule.Label,
+			Pattern:   rule.Re.String(),
+			Validated: rule.Keep != nil,
+		})
+	}
+	body, err := encodeJSON(list)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal error", "internal_error")
+		return
+	}
+	writeBody(w, http.StatusOK, "application/json", body)
+}
+
+// averageNanos runs fn at least once, then again until window has passed or maxRuns runs were done.
+// It returns the average time per run in nanoseconds.
+func averageNanos(fn func(), window time.Duration, maxRuns int) int64 {
+	began := time.Now()
+	runs := 0
+	for runs < maxRuns {
+		fn()
+		runs++
+		if time.Since(began) >= window {
+			break
+		}
+	}
+	return time.Since(began).Nanoseconds() / int64(runs)
+}
+
+// roundMicros converts nanoseconds to microseconds, rounded to the nearest.
+func roundMicros(nanos int64) int64 {
+	return (nanos + 500) / 1000
 }
 
 // rulesStatus answers GET /rules/status.
@@ -105,9 +163,19 @@ func (h *handler) rulesTest(w http.ResponseWriter, r *http.Request) {
 	set, errs := h.testRules(req)
 	text := *req.Text
 
-	began := time.Now()
 	matches, stats := rules.FindDetailed(text, set)
-	total := time.Since(began)
+
+	// Timing: the same runs again, repeated. The phase is capped by timingBudget.
+	phase := time.Now()
+	totalNanos := averageNanos(func() { rules.FindDetailed(text, set) }, totalWindow, totalMaxRuns)
+	ruleNanos := make([]int64, len(set))
+	for i := range set {
+		if time.Since(phase) >= timingBudget {
+			break
+		}
+		one := set[i : i+1]
+		ruleNanos[i] = averageNanos(func() { rules.FindDetailed(text, one) }, ruleWindow, ruleMaxRuns)
+	}
 
 	// A throw-away session: placeholders always start at 1 and live sessions are untouched.
 	sess := session.NewStore(time.Minute, h.o.Now).Get("test")
@@ -118,7 +186,8 @@ func (h *handler) rulesTest(w http.ResponseWriter, r *http.Request) {
 		Matches:     make([]testMatch, 0, len(matches)),
 		Rules:       make([]testRuleStat, 0, len(stats)),
 		Errors:      errs,
-		TotalMicros: total.Microseconds(),
+		TotalNanos:  totalNanos,
+		TotalMicros: roundMicros(totalNanos),
 	}
 	for _, m := range matches {
 		resp.Matches = append(resp.Matches, testMatch{
@@ -130,13 +199,14 @@ func (h *handler) rulesTest(w http.ResponseWriter, r *http.Request) {
 			Value:       m.Value,
 		})
 	}
-	for _, st := range stats {
+	for i, st := range stats { // one stat per rule, in rule order
 		resp.Rules = append(resp.Rules, testRuleStat{
 			Name:       st.Name,
 			Label:      st.Label,
 			Candidates: st.Candidates,
 			Matches:    st.Accepted,
-			Micros:     st.Duration.Microseconds(),
+			Nanos:      ruleNanos[i],
+			Micros:     roundMicros(ruleNanos[i]),
 		})
 	}
 

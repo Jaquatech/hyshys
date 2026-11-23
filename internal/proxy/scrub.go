@@ -6,10 +6,12 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 
 	"hyshys/internal/rules"
 	"hyshys/internal/session"
+	"hyshys/internal/store"
 )
 
 // Anonymize replaces every match of rs in text with the placeholder for it in sess.
@@ -94,6 +96,7 @@ type matchRecord struct {
 	Placeholder string `json:"placeholder"`
 	Start       int    `json:"start"`
 	End         int    `json:"end"`
+	Value       string `json:"value"`
 	Part        *int   `json:"part,omitempty"`
 }
 
@@ -101,12 +104,23 @@ type matchRecord struct {
 type scrubber struct {
 	rules   []rules.Rule
 	sess    *session.Session
-	hits    int
-	records []matchRecord
+	hits    int                      // total matches
+	perRule map[string]store.RuleHit // matches per rule name
+	records []matchRecord            // debug payload only; the live path never stores them
 }
 
 func newScrubber(rs []rules.Rule, sess *session.Session) *scrubber {
-	return &scrubber{rules: rs, sess: sess, records: make([]matchRecord, 0)}
+	return &scrubber{rules: rs, sess: sess, perRule: make(map[string]store.RuleHit), records: make([]matchRecord, 0)}
+}
+
+// ruleHits returns the hits per rule, sorted by rule name.
+func (s *scrubber) ruleHits() []store.RuleHit {
+	out := make([]store.RuleHit, 0, len(s.perRule))
+	for _, h := range s.perRule {
+		out = append(out, h)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 // messages anonymizes the message contents in place and returns the encoded messages array.
@@ -185,6 +199,11 @@ func (s *scrubber) text(text string, msg, part int) string {
 	out, matches := Anonymize(text, s.rules, s.sess)
 	s.hits += len(matches)
 	for _, m := range matches {
+		h := s.perRule[m.Rule]
+		h.Name, h.Label = m.Rule, m.Label
+		h.Hits++
+		s.perRule[m.Rule] = h
+
 		rec := matchRecord{
 			Message:     msg,
 			RuleName:    m.Rule,
@@ -192,6 +211,7 @@ func (s *scrubber) text(text string, msg, part int) string {
 			Placeholder: s.sess.Placeholder(m.Label, m.Value),
 			Start:       m.Start,
 			End:         m.End,
+			Value:       m.Value,
 		}
 		if part >= 0 {
 			p := part

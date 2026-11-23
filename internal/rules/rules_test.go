@@ -19,6 +19,8 @@ func TestFind(t *testing.T) {
 		{name: "international phone", text: "Call +358 40 123 4567 now", want: []string{"phone:+358 40 123 4567"}},
 		{name: "phone with dash and trailing dot", text: "Call 040-1234567.", want: []string{"phone:040-1234567"}},
 		{name: "too few digits", text: "Order 12345 done", want: nil},
+		{name: "seven digits is not a phone", text: "Order 2024-118 done", want: nil},
+		{name: "eight digits is a phone", text: "Ref 1234-5678 ok", want: []string{"phone:1234-5678"}},
 		{name: "iso date", text: "On 2026-11-23 we met", want: nil},
 		{name: "version string", text: "version 1.2.3", want: nil},
 		{name: "email and ipv4 sorted", text: "a@b.com and 10.0.0.1", want: []string{"email:a@b.com", "ipv4:10.0.0.1"}},
