@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { debugUrls, locationSearch, renderDebugPage, stubApi } from "./debug-test-helpers";
 import { sqliteUtc } from "./filters";
@@ -146,5 +146,24 @@ describe("debug filters: URL state", () => {
     expect(screen.getByLabelText("Client")).toHaveValue("");
     expect(screen.getByRole("switch", { name: "Only with matches" })).not.toBeChecked();
     expect(screen.getByRole("searchbox", { name: "Search payloads" })).toHaveValue("");
+  });
+
+  it("Reset filters after an empty search clears the box and does not send the old search again", async () => {
+    const fetchMock = stubApi({ filters: options });
+    const { container } = renderDebugPage("/debug?q=zzz");
+    await screen.findByText("No runs match these filters.");
+    const before = debugUrls(fetchMock).length;
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+      await act(() => vi.advanceTimersByTimeAsync(400));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(locationSearch(container)).toBe("");
+    expect(screen.getByRole("searchbox", { name: "Search payloads" })).toHaveValue("");
+    expect(debugUrls(fetchMock).slice(before).some((u) => u.searchParams.has("q"))).toBe(false);
   });
 });

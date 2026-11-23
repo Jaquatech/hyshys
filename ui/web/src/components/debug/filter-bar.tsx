@@ -38,13 +38,26 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 // The filters of the debug table, in one row that wraps on small screens. Every change goes up through onChange.
 export function FilterBar({ filters, options, onChange, onReset }: FilterBarProps) {
   const [draft, setDraft] = useState(filters.q);
+  // The last search text this bar sent up (or took from the URL). The box follows the URL only when
+  // filters.q moves away from it, e.g. Reset, back/forward or a link; our own sends do not reset the box.
+  const sentQ = useRef(filters.q);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+
+  // A search changed from outside (Reset, back/forward, a link): show it in the box, so a stale draft is not sent again.
+  useEffect(() => {
+    if (filters.q === sentQ.current) return;
+    sentQ.current = filters.q;
+    setDraft(filters.q);
+  }, [filters.q]);
 
   // The search text goes up after the typing stops for SEARCH_DEBOUNCE_MS.
   useEffect(() => {
     if (draft === filters.q) return;
-    const timer = setTimeout(() => onChangeRef.current({ q: draft }), SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => {
+      sentQ.current = draft;
+      onChangeRef.current({ q: draft });
+    }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [draft, filters.q]);
 
