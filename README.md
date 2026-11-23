@@ -59,6 +59,9 @@ Settings come from `HYSHYS_*` environment variables, or from `.env` when a varia
 `HYSHYS_DEBUG_ADDR`, `HYSHYS_UPSTREAM` (default `https://api.openai.com`), `HYSHYS_DB` (default `hyshys.db`),
 `HYSHYS_DEBUG_RETENTION_HOURS` (default `24`).
 
+Detection rules are stored in the database and edited there (through the admin API). The proxy reloads them
+about every second, so a change applies without a restart. Rules that fail to build are logged by name and skipped.
+
 ## License
 
 MIT
