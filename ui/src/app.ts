@@ -8,6 +8,9 @@ import { ApiError } from "./http.js";
 import { registerDebug } from "./routes/debug.js";
 import { registerEvents } from "./routes/events.js";
 import { registerRules } from "./routes/rules.js";
+import { registerRuleStatus } from "./routes/rule-status.js";
+import { registerSessions } from "./routes/sessions.js";
+import { registerStats } from "./routes/stats.js";
 import { registerTestRelay } from "./routes/test.js";
 
 export interface AppDeps {
@@ -45,7 +48,10 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
   registerRules(app, deps.db);
   registerDebug(app, deps.db);
   registerEvents(app, deps.db);
+  registerStats(app, deps.db);
+  registerSessions(app, deps.db);
   registerTestRelay(app, { debugUrl: deps.debugUrl, fetch: deps.fetch });
+  registerRuleStatus(app, { debugUrl: deps.debugUrl, fetch: deps.fetch });
 
   const webDir = options.webDir ?? DEFAULT_WEB_DIR;
   if (existsSync(join(webDir, "index.html"))) serveWeb(app, webDir);

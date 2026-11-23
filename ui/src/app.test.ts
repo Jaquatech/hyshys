@@ -451,3 +451,259 @@ test("POST /api/test validates text", () =>
     const tooLong = await app.inject({ method: "POST", url: "/api/test", payload: { text: "x".repeat(20001) } });
     assert.equal(tooLong.statusCode, 400);
   }));
+
+test("GET /api/stats reports the window, a zero-filled hourly series and active sessions", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec("INSERT INTO sessions (id, client) VALUES ('s1', 'cli'), ('s2', 'web')");
+    db.exec(`INSERT INTO events (session_id, ts, client, model, upstream, hits, duration_ms, error) VALUES
+      ('s1', datetime('now'), 'cli', 'gpt-x', 'api.openai.com', 2, 100, NULL),
+      ('s1', datetime('now', '-10 minutes'), 'cli', 'gpt-x', 'api.openai.com', 1, 300, 'upstream_5xx'),
+      ('s2', datetime('now', '-2 hours'), 'web', 'claude-x', 'api.anthropic.com', 4, 50, NULL),
+      (NULL, datetime('now', '-30 hours'), 'web', 'claude-x', 'api.anthropic.com', 9, NULL, 'upstream_timeout')`);
+
+    const day = (await app.inject({ method: "GET", url: "/api/stats" })).json();
+    assert.equal(day.window_hours, 24);
+    assert.equal(day.events_window, 3);
+    assert.equal(day.hits_window, 7);
+    assert.equal(day.errors_window, 1);
+    assert.equal(day.avg_duration_ms, 150);
+    assert.equal(day.sessions_active, 1);
+    assert.equal(day.series.length, 24);
+    assert.equal(day.series.reduce((n: number, p: { events: number }) => n + p.events, 0), 3);
+    assert.ok(day.series.filter((p: { events: number }) => p.events === 0).length >= 18);
+    const hour = new Date();
+    hour.setUTCMinutes(0, 0, 0);
+    assert.equal(day.series.at(-1).ts, hour.toISOString());
+
+    const three = (await app.inject({ method: "GET", url: "/api/stats?hours=3" })).json();
+    assert.equal(three.window_hours, 3);
+    assert.equal(three.series.length, 3);
+    assert.equal(three.events_window, 3);
+  }));
+
+test("GET /api/stats rejects hours outside 1 to 168", async () => {
+  for (const url of ["/api/stats?hours=0", "/api/stats?hours=999", "/api/stats?hours=abc", "/api/stats?hours=1.5"]) {
+    await withEnv(async ({ app }) => {
+      const res = await app.inject({ method: "GET", url });
+      assert.equal(res.statusCode, 400, url);
+      assert.equal(typeof res.json().error, "string", url);
+    });
+  }
+});
+
+test("GET /api/stats top_rules sums hits in the window and takes the label of the newest row", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (id, ts, client, model, hits) VALUES
+      (1, datetime('now', '-1 minutes'), 'cli', 'gpt-x', 2),
+      (2, datetime('now'), 'cli', 'gpt-x', 5),
+      (3, datetime('now', '-30 hours'), 'cli', 'gpt-x', 9)`);
+    db.exec(`INSERT INTO event_rules (event_id, rule_name, label, hits) VALUES
+      (1, 'Email address', 'EMAIL_OLD', 2),
+      (1, 'IPv4 address', 'IPV4', 1),
+      (2, 'Email address', 'EMAIL', 1),
+      (2, 'Phone number', 'PHONE', 4),
+      (3, 'Email address', 'EMAIL', 10)`);
+    const day = (await app.inject({ method: "GET", url: "/api/stats" })).json();
+    assert.deepEqual(
+      day.top_rules.map((r: { rule_name: string; label: string; hits: number; events: number }) => [
+        r.rule_name,
+        r.label,
+        r.hits,
+        r.events,
+      ]),
+      [
+        ["Phone number", "PHONE", 4, 1],
+        ["Email address", "EMAIL", 3, 2],
+        ["IPv4 address", "IPV4", 1, 1],
+      ],
+    );
+  }));
+
+test("GET /api/stats upstreams group by upstream and model, count errors and average duration", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (client, model, upstream, hits, duration_ms, error) VALUES
+      ('cli', 'gpt-x', 'api.openai.com', 1, 100, NULL),
+      ('cli', 'gpt-x', 'api.openai.com', 0, 300, 'upstream_5xx'),
+      ('web', 'claude-x', 'api.anthropic.com', 0, 50, NULL),
+      (NULL, NULL, NULL, 0, NULL, 'upstream_unreachable')`);
+    const day = (await app.inject({ method: "GET", url: "/api/stats" })).json();
+    assert.deepEqual(
+      day.upstreams.map((u: { upstream: string; model: string; count: number; errors: number; avg_ms: number | null }) => [
+        u.upstream,
+        u.model,
+        u.count,
+        u.errors,
+        u.avg_ms,
+      ]),
+      [
+        ["api.openai.com", "gpt-x", 2, 1, 200],
+        ["", "", 1, 1, null],
+        ["api.anthropic.com", "claude-x", 1, 0, 50],
+      ],
+    );
+  }));
+
+test("GET /api/sessions groups events, flags active sessions and filters with active=1", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec("INSERT INTO sessions (id) VALUES ('s1'), ('s2'), ('s3')");
+    db.exec(`INSERT INTO events (session_id, ts, client, model, upstream, hits, error) VALUES
+      ('s1', datetime('now', '-5 minutes'), 'cli', 'gpt-x', 'api.openai.com', 1, 'upstream_4xx'),
+      ('s1', datetime('now'), 'cli', 'claude-x', 'api.anthropic.com', 2, NULL),
+      ('s2', datetime('now', '-2 hours'), 'web', 'claude-x', 'api.anthropic.com', 4, NULL),
+      ('s3', '2026-01-01 10:00:00', 'web', 'gpt-x', 'api.openai.com', 0, NULL),
+      (NULL, datetime('now'), 'web', 'gpt-x', 'api.openai.com', 0, NULL)`);
+
+    const all = (await app.inject({ method: "GET", url: "/api/sessions" })).json();
+    assert.deepEqual(
+      all.map((s: { id: string }) => s.id),
+      ["s1", "s2", "s3"],
+    );
+    const s1 = all[0];
+    assert.equal(s1.client, "cli");
+    assert.equal(s1.model, "claude-x");
+    assert.equal(s1.upstream, "api.anthropic.com");
+    assert.equal(s1.events, 2);
+    assert.equal(s1.hits, 3);
+    assert.equal(s1.errors, 1);
+    assert.equal(s1.active, true);
+    assert.equal(all[1].active, false);
+    assert.equal(all[2].active, false);
+
+    const active = (await app.inject({ method: "GET", url: "/api/sessions?active=1" })).json();
+    assert.deepEqual(
+      active.map((s: { id: string }) => s.id),
+      ["s1"],
+    );
+    const limited = (await app.inject({ method: "GET", url: "/api/sessions?limit=2" })).json();
+    assert.equal(limited.length, 2);
+    const bad = await app.inject({ method: "GET", url: "/api/sessions?active=yes" });
+    assert.equal(bad.statusCode, 400);
+  }));
+
+test("GET /api/events filters by client, model, session, upstream, errors and since, combined with AND", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec("INSERT INTO sessions (id) VALUES ('s1')");
+    db.exec(`INSERT INTO events (id, session_id, ts, client, model, upstream, error) VALUES
+      (1, 's1', datetime('now'), 'cli', 'gpt-x', 'api.openai.com', NULL),
+      (2, NULL, datetime('now'), 'web', 'claude-x', 'api.anthropic.com', 'upstream_5xx'),
+      (3, 's1', datetime('now'), 'cli', 'claude-x', 'api.anthropic.com', 'upstream_timeout'),
+      (4, NULL, '2026-01-01 10:00:00', 'cli', 'gpt-x', 'api.openai.com', 'upstream_4xx')`);
+    const ids = async (qs: string): Promise<number[]> => {
+      const res = await app.inject({ method: "GET", url: `/api/events?${qs}` });
+      assert.equal(res.statusCode, 200, qs);
+      return res.json().items.map((i: { id: number }) => i.id);
+    };
+    assert.deepEqual(await ids("client=web"), [2]);
+    assert.deepEqual(await ids("model=gpt-x"), [4, 1]);
+    assert.deepEqual(await ids("session=s1"), [3, 1]);
+    assert.deepEqual(await ids("upstream=api.anthropic.com"), [3, 2]);
+    assert.deepEqual(await ids("errors=1"), [4, 3, 2]);
+    const hourAgo = encodeURIComponent(new Date(Date.now() - 3600_000).toISOString());
+    assert.deepEqual(await ids(`since=${hourAgo}`), [3, 2, 1]);
+    assert.deepEqual(await ids("client=cli&model=claude-x"), [3]);
+    assert.deepEqual(await ids("session=s1&errors=1"), [3]);
+    assert.deepEqual(await ids("client=cli&since=2026-01-01T00:00:00Z"), [4, 3, 1]);
+
+    for (const url of ["/api/events?errors=2", "/api/events?since=yesterday", "/api/events?client=a&client=b"]) {
+      const res = await app.inject({ method: "GET", url });
+      assert.equal(res.statusCode, 400, url);
+    }
+  }));
+
+test("GET /api/filters lists distinct non-empty clients, models and upstreams, sorted", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (client, model, upstream) VALUES
+      ('web', 'gpt-x', 'api.openai.com'),
+      ('cli', 'claude-x', 'api.anthropic.com'),
+      ('cli', 'gpt-x', NULL),
+      ('', '', '')`);
+    db.exec(`INSERT INTO debug_events (client, model, original, cleaned, matches) VALUES
+      ('api-tool', 'gpt-x', '[]', '[]', '[]'),
+      ('cli', NULL, '[]', '[]', '[]')`);
+    const filters = (await app.inject({ method: "GET", url: "/api/filters" })).json();
+    assert.deepEqual(filters, {
+      clients: ["api-tool", "cli", "web"],
+      models: ["claude-x", "gpt-x"],
+      upstreams: ["api.anthropic.com", "api.openai.com"],
+    });
+  }));
+
+test("GET /api/debug filters by client, model, since, until, matches and q", () =>
+  withEnv(async ({ app, db }) => {
+    seedDebug(db);
+    db.exec("UPDATE debug_events SET matches = '[]' WHERE id = 1");
+    db.exec(`INSERT INTO debug_events (id, ts, client, model, original, cleaned, matches) VALUES
+      (4, '2026-01-01 10:03:00', 'web', 'claude-x', '[{"role":"user","content":"50% off"}]', '[]', '[]'),
+      (5, '2026-01-01 10:04:00', 'web', 'claude-x', '[{"role":"user","content":"50x off"}]', '[]', '[]')`);
+    const ids = async (qs: string): Promise<number[]> => {
+      const res = await app.inject({ method: "GET", url: `/api/debug?${qs}` });
+      assert.equal(res.statusCode, 200, qs);
+      return res.json().items.map((i: { id: number }) => i.id);
+    };
+    assert.deepEqual(await ids("client=cli"), [2, 1]);
+    assert.deepEqual(await ids("model=claude-x"), [5, 4, 3]);
+    assert.deepEqual(await ids("since=2026-01-01T10:01:00Z"), [5, 4, 3, 2]);
+    assert.deepEqual(await ids("until=2026-01-01%2010:01:00"), [2, 1]);
+    assert.deepEqual(await ids("matches=1"), [3]);
+    assert.deepEqual(await ids("client=web&matches=1"), [3]);
+    assert.deepEqual(await ids("q=A@B.C"), [1]);
+    assert.deepEqual(await ids("q=50%25"), [4]);
+    assert.deepEqual(await ids("q=%25"), [4]);
+    assert.deepEqual(await ids("q=_"), []);
+
+    const tooLong = await app.inject({ method: "GET", url: `/api/debug?q=${"x".repeat(101)}` });
+    assert.equal(tooLong.statusCode, 400);
+    const badTime = await app.inject({ method: "GET", url: "/api/debug?since=last-week" });
+    assert.equal(badTime.statusCode, 400);
+  }));
+
+// Fake proxy for the read-only relays: answers the status and built-in paths, or throws when `down`.
+function fakeRuleFetch(down: boolean): { fetch: typeof fetch; seen: string[] } {
+  const seen: string[] = [];
+  const fetchFake = (async (input: string | URL | Request) => {
+    const url = String(input);
+    seen.push(url);
+    if (down) throw new TypeError("fetch failed");
+    const body = url.endsWith("/rules/status")
+      ? { version: 3, loaded: 4, errors: [] }
+      : [{ name: "Email address", label: "EMAIL", pattern: "email", validated: true }];
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  return { fetch: fetchFake, seen };
+}
+
+test("GET /api/rules/status and /api/rules/builtin relay the proxy's JSON", async () => {
+  const fake = fakeRuleFetch(false);
+  await withEnv(
+    async ({ app }) => {
+      const status = await app.inject({ method: "GET", url: "/api/rules/status" });
+      assert.equal(status.statusCode, 200);
+      assert.deepEqual(status.json(), { version: 3, loaded: 4, errors: [] });
+      const builtin = await app.inject({ method: "GET", url: "/api/rules/builtin" });
+      assert.equal(builtin.statusCode, 200);
+      assert.equal(builtin.json()[0].label, "EMAIL");
+      assert.deepEqual(fake.seen, ["http://127.0.0.1:1/rules/status", "http://127.0.0.1:1/rules/builtin"]);
+    },
+    { fetch: fake.fetch },
+  );
+});
+
+test("GET /api/rules/status and /api/rules/builtin answer 502 when the proxy is down", async () => {
+  const fake = fakeRuleFetch(true);
+  await withEnv(
+    async ({ app }) => {
+      for (const url of ["/api/rules/status", "/api/rules/builtin"]) {
+        const res = await app.inject({ method: "GET", url });
+        assert.equal(res.statusCode, 502, url);
+        assert.deepEqual(res.json(), { error: "proxy not reachable" }, url);
+      }
+    },
+    { fetch: fake.fetch },
+  );
+});
+
+test("GET /api/rules/5 still answers 404 (the static rule paths do not catch numeric ids)", () =>
+  withEnv(async ({ app }) => {
+    const res = await app.inject({ method: "GET", url: "/api/rules/5" });
+    assert.equal(res.statusCode, 404);
+  }));
