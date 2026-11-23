@@ -1,0 +1,326 @@
+// Package proxy serves the OpenAI-style HTTP endpoints of HysHys. The live
+// handler anonymizes a chat request, forwards it upstream and restores the
+// original values in the reply. The debug handler anonymizes the same request
+// but never contacts the upstream; it stores the payload for inspection.
+package proxy
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"hyshys/internal/rules"
+	"hyshys/internal/session"
+	"hyshys/internal/store"
+)
+
+const (
+	maxRequestBytes  = 10 << 20
+	maxResponseBytes = 32 << 20
+	maxSessionID     = 128
+	chatPath         = "/v1/chat/completions"
+	modelsPath       = "/v1/models"
+)
+
+// forwardedHeaders are the only client headers copied to the upstream.
+var forwardedHeaders = []string{"Authorization", "Content-Type", "Accept", "OpenAI-Organization", "OpenAI-Project"}
+
+var errTooLarge = errors.New("upstream response too large")
+
+// EventLogger receives one event per live chat request and one payload per debug request.
+// *store.Store implements it.
+type EventLogger interface {
+	LogEvent(store.Event) error
+	LogDebug(store.DebugEvent) error
+}
+
+// Options configures both handlers.
+type Options struct {
+	Upstream string           // base URL without trailing slash, e.g. http://localhost:11434
+	Rules    []rules.Rule     // detectors, in priority order
+	Sessions *session.Store   // live only; nil -> a store with a 30 minute TTL
+	Log      EventLogger      // nil -> nothing is logged; debug answers 500
+	Client   *http.Client     // nil -> 5 minute timeout
+	Now      func() time.Time // nil -> time.Now
+}
+
+type handler struct {
+	o Options
+}
+
+// NewLive returns the handler for the live listener.
+func NewLive(o Options) http.Handler {
+	h := &handler{o: withDefaults(o)}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST "+chatPath, h.liveChat)
+	mux.HandleFunc("GET "+modelsPath, h.models)
+	return mux
+}
+
+// NewDebug returns the handler for the debug listener. It never contacts the upstream.
+func NewDebug(o Options) http.Handler {
+	h := &handler{o: withDefaults(o)}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST "+chatPath, h.debugChat)
+	return mux
+}
+
+func withDefaults(o Options) Options {
+	if o.Client == nil {
+		o.Client = &http.Client{Timeout: 5 * time.Minute}
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Sessions == nil {
+		o.Sessions = session.NewStore(30*time.Minute, o.Now)
+	}
+	return o
+}
+
+func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
+	req, ok := readChat(w, r)
+	if !ok {
+		return
+	}
+	if req.stream {
+		writeError(w, http.StatusNotImplemented, "streaming is not supported yet", "not_implemented")
+		return
+	}
+
+	start := h.o.Now()
+	id := sessionID(r)
+	sess := h.o.Sessions.Get(id)
+	sc := newScrubber(h.o.Rules, sess)
+	messages, err := sc.messages(req.messages)
+	if err != nil {
+		writeInvalid(w)
+		return
+	}
+	req.fields["messages"] = messages
+	body, err := encodeJSON(req.fields)
+	if err != nil {
+		writeInvalid(w)
+		return
+	}
+
+	var status int
+	resp, err := h.forward(r, http.MethodPost, chatPath, body)
+	if err != nil {
+		status = writeUnreachable(w)
+	} else {
+		status = relay(w, resp, sess)
+	}
+	h.logEvent(store.Event{
+		SessionID:  id,
+		Client:     clientName(r),
+		Model:      req.model,
+		Hits:       sc.hits,
+		Status:     status,
+		DurationMS: h.o.Now().Sub(start).Milliseconds(),
+	})
+}
+
+func (h *handler) models(w http.ResponseWriter, r *http.Request) {
+	resp, err := h.forward(r, http.MethodGet, modelsPath, nil)
+	if err != nil {
+		writeUnreachable(w)
+		return
+	}
+	relay(w, resp, nil)
+}
+
+func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
+	req, ok := readChat(w, r)
+	if !ok {
+		return
+	}
+	// A throw-away session: placeholders always start at 1 and live sessions are untouched.
+	sc := newScrubber(h.o.Rules, session.NewStore(time.Minute, h.o.Now).Get("debug"))
+	cleaned, err := sc.messages(req.messages)
+	if err != nil {
+		writeInvalid(w)
+		return
+	}
+	matches, err := encodeJSON(sc.records)
+	if err != nil {
+		writeInvalid(w)
+		return
+	}
+	if h.o.Log == nil || h.o.Log.LogDebug(store.DebugEvent{
+		Client:   clientName(r),
+		Model:    req.model,
+		Original: string(req.raw),
+		Cleaned:  string(cleaned),
+		Matches:  string(matches),
+	}) != nil {
+		writeError(w, http.StatusInternalServerError, "could not store debug event", "internal_error")
+		return
+	}
+	writeBody(w, http.StatusOK, "application/json", []byte(`{"status":"ok"}`))
+}
+
+// forward sends one request to the upstream, copying only the allowed client headers.
+func (h *handler) forward(r *http.Request, method, path string, body []byte) (*http.Response, error) {
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(r.Context(), method, h.o.Upstream+path, rd)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range forwardedHeaders {
+		for _, v := range r.Header.Values(name) {
+			req.Header.Add(name, v)
+		}
+	}
+	if method == http.MethodPost && req.Header.Get("Content-Type") == "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return h.o.Client.Do(req)
+}
+
+func (h *handler) logEvent(e store.Event) {
+	if h.o.Log != nil {
+		_ = h.o.Log.LogEvent(e) // logging never fails the request
+	}
+}
+
+// relay answers with the upstream response. With a session, the message contents of a
+// successful chat reply are restored; otherwise, and for anything else, the body is unchanged.
+// It returns the status sent to the client.
+func relay(w http.ResponseWriter, resp *http.Response, sess *session.Session) int {
+	defer resp.Body.Close()
+	data, err := readUpstream(resp.Body)
+	if errors.Is(err, errTooLarge) {
+		writeError(w, http.StatusBadGateway, "upstream response too large", "upstream_error")
+		return http.StatusBadGateway
+	}
+	if err != nil {
+		return writeUnreachable(w)
+	}
+	if sess != nil && resp.StatusCode/100 == 2 {
+		if out, err := restoreReply(data, sess); err == nil {
+			writeBody(w, resp.StatusCode, "application/json", out)
+			return resp.StatusCode
+		}
+	}
+	writeBody(w, resp.StatusCode, resp.Header.Get("Content-Type"), data)
+	return resp.StatusCode
+}
+
+func readUpstream(body io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, maxResponseBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxResponseBytes {
+		return nil, errTooLarge
+	}
+	return data, nil
+}
+
+// restoreReply replaces the placeholders in every choices[i].message.content string.
+// It fails when body is not a JSON object, so the caller passes the body through.
+func restoreReply(body []byte, sess *session.Session) (json.RawMessage, error) {
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(body, &obj); err != nil {
+		return nil, err
+	}
+	if obj == nil {
+		return nil, errors.New("reply is not a JSON object")
+	}
+	var choices []map[string]json.RawMessage
+	if json.Unmarshal(obj["choices"], &choices) == nil && choices != nil {
+		for _, choice := range choices {
+			if err := restoreChoice(choice, sess); err != nil {
+				return nil, err
+			}
+		}
+		enc, err := encodeJSON(choices)
+		if err != nil {
+			return nil, err
+		}
+		obj["choices"] = enc
+	}
+	return encodeJSON(obj)
+}
+
+func restoreChoice(choice map[string]json.RawMessage, sess *session.Session) error {
+	var msg map[string]json.RawMessage
+	if json.Unmarshal(choice["message"], &msg) != nil || msg == nil {
+		return nil
+	}
+	var content string
+	if json.Unmarshal(msg["content"], &content) != nil {
+		return nil // not a string: keep as it was
+	}
+	enc, err := encodeJSON(sess.Restore(content))
+	if err != nil {
+		return err
+	}
+	msg["content"] = enc
+	enc, err = encodeJSON(msg)
+	if err != nil {
+		return err
+	}
+	choice["message"] = enc
+	return nil
+}
+
+// sessionID is the X-HysHys-Session header when it is usable, else one derived from the client address.
+func sessionID(r *http.Request) string {
+	if id := strings.TrimSpace(r.Header.Get("X-HysHys-Session")); id != "" && utf8.RuneCountInString(id) <= maxSessionID {
+		return id
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	return "anon-" + host
+}
+
+func clientName(r *http.Request) string {
+	return r.Header.Get("X-HysHys-Client")
+}
+
+// encodeJSON encodes v without HTML escaping, so placeholders such as <EMAIL_1> stay readable.
+func encodeJSON(v any) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
+// writeError answers with the {"error":{...}} shape. Only fixed messages are passed in, never request content.
+func writeError(w http.ResponseWriter, status int, message, typ string) {
+	body, _ := json.Marshal(map[string]map[string]string{"error": {"message": message, "type": typ}})
+	writeBody(w, status, "application/json", body)
+}
+
+func writeInvalid(w http.ResponseWriter) {
+	writeError(w, http.StatusBadRequest, "invalid request", "invalid_request_error")
+}
+
+func writeUnreachable(w http.ResponseWriter) int {
+	writeError(w, http.StatusBadGateway, "upstream unreachable", "upstream_error")
+	return http.StatusBadGateway
+}
+
+func writeBody(w http.ResponseWriter, status int, contentType string, body []byte) {
+	if contentType != "" {
+		w.Header().Set("Content-Type", contentType)
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write(body)
+}

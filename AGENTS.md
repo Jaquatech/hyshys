@@ -14,6 +14,7 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/rules` | Built-in detectors (email, IPv4, phone) and `Find`, which returns non-overlapping matches sorted by offset. |
 | `internal/store` | Opens the shared SQLite file (WAL), applies the schema, writes `events` (metadata) and `debug_events` (payload), purges old debug rows. |
 | `internal/session` | In-memory per-session placeholder map (`<EMAIL_1>` ↔ original) with TTL. Imports no other `hyshys` package. |
+| `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`. |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
 | `db/embed.go` | Embeds `schema.sql` as `db.Schema` for the Go side. |
 | `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. React + Vite frontend arrives in Phase 2. |
