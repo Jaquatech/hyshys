@@ -16,8 +16,13 @@ import (
 // It returns the new text and the matches; offsets are byte offsets into the input text.
 func Anonymize(text string, rs []rules.Rule, sess *session.Session) (string, []rules.Match) {
 	matches := rules.Find(text, rs)
+	return applyMatches(text, matches, sess), matches
+}
+
+// applyMatches replaces each match (sorted by Start, non-overlapping) with its placeholder in sess.
+func applyMatches(text string, matches []rules.Match, sess *session.Session) string {
 	if len(matches) == 0 {
-		return text, matches
+		return text
 	}
 	var b strings.Builder
 	last := 0
@@ -27,7 +32,7 @@ func Anonymize(text string, rs []rules.Rule, sess *session.Session) (string, []r
 		last = m.End
 	}
 	b.WriteString(text[last:])
-	return b.String(), matches
+	return b.String()
 }
 
 // chatRequest is a parsed chat request. fields keeps every top-level field as it was sent.
