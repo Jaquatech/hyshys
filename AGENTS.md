@@ -27,6 +27,8 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `ui/web/` | Frontend project (own `package.json`): Vite + React 18 + TypeScript + Tailwind v4, see "Frontend" below. |
 | `ui/web/src/lib/api.ts` | Typed fetch wrapper `api()` and one function per admin route; `ApiError` for non-2xx. Types in `lib/types.ts`. |
 | `ui/web/src/lib/offsets.ts` | `byteToCharOffsets`: the Go engine's UTF-8 byte offsets to JavaScript string indices. |
+| `ui/web/src/lib/rulebuilder.ts` | Pure helpers for the guided rule builder: pattern from an example, markers, prefix, the RE2 syntax check, label coercion, word list, `buildDrafts`. |
+| `ui/web/src/components/rules/` | Rules page: `RulesList` (table, enable switch with rollback, delete confirm), `RulesTable`, and the 3-step `RuleBuilder` dialog that checks drafts with `testRules`. |
 | `ui/web/src/lib/tester.ts` | Tester helpers (pure): request building, label coercion, label colours, valid char-offset matches, cleaned-text segments. |
 | `ui/web/src/pages/TesterPage.tsx` | Tester page: saved or draft rules (left), test text and live results (right), via `testRules`; nothing is saved. |
 | `ui/web/src/components/tester/` | Tester panels (`SavedRules`, `DraftRules`, `MatchTable`, `CleanedOutput`, `RuleStatsTable`) and `use-live-test.ts` (300 ms debounce, abort, stale answers ignored). `TesterPage.test.tsx` lives here. |
