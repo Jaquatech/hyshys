@@ -1,0 +1,198 @@
+package proxy
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+
+	"hyshys/internal/rules"
+	"hyshys/internal/session"
+)
+
+// Anonymize replaces every match of rs in text with the placeholder for it in sess.
+// It returns the new text and the matches; offsets are byte offsets into the input text.
+func Anonymize(text string, rs []rules.Rule, sess *session.Session) (string, []rules.Match) {
+	matches := rules.Find(text, rs)
+	if len(matches) == 0 {
+		return text, matches
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		b.WriteString(text[last:m.Start])
+		b.WriteString(sess.Placeholder(m.Label, m.Value))
+		last = m.End
+	}
+	b.WriteString(text[last:])
+	return b.String(), matches
+}
+
+// chatRequest is a parsed chat request. fields keeps every top-level field as it was sent.
+type chatRequest struct {
+	fields   map[string]json.RawMessage
+	messages []map[string]json.RawMessage
+	raw      json.RawMessage // the messages array as received
+	model    string
+	stream   bool
+}
+
+// readChat reads and validates the body. On failure it writes the error answer and returns false.
+func readChat(w http.ResponseWriter, r *http.Request) (*chatRequest, bool) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBytes))
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		writeError(w, http.StatusRequestEntityTooLarge, "request too large", "invalid_request_error")
+		return nil, false
+	}
+	if err != nil {
+		writeInvalid(w)
+		return nil, false
+	}
+
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(body, &fields) != nil || fields == nil {
+		writeInvalid(w)
+		return nil, false
+	}
+	raw := fields["messages"]
+	if t := bytes.TrimSpace(raw); len(t) == 0 || t[0] != '[' {
+		writeInvalid(w)
+		return nil, false
+	}
+	var messages []map[string]json.RawMessage
+	if json.Unmarshal(raw, &messages) != nil {
+		writeInvalid(w)
+		return nil, false
+	}
+	for _, msg := range messages {
+		if msg == nil {
+			writeInvalid(w)
+			return nil, false
+		}
+	}
+
+	req := &chatRequest{fields: fields, messages: messages, raw: raw}
+	_ = json.Unmarshal(fields["model"], &req.model) // missing or non-string: stays empty
+	var stream bool
+	req.stream = json.Unmarshal(fields["stream"], &stream) == nil && stream
+	return req, true
+}
+
+// matchRecord describes one match in the debug payload.
+type matchRecord struct {
+	Message     int    `json:"message"`
+	RuleName    string `json:"rule_name"`
+	Label       string `json:"label"`
+	Placeholder string `json:"placeholder"`
+	Start       int    `json:"start"`
+	End         int    `json:"end"`
+	Part        *int   `json:"part,omitempty"`
+}
+
+// scrubber anonymizes the texts of one request and collects what it found.
+type scrubber struct {
+	rules   []rules.Rule
+	sess    *session.Session
+	hits    int
+	records []matchRecord
+}
+
+func newScrubber(rs []rules.Rule, sess *session.Session) *scrubber {
+	return &scrubber{rules: rs, sess: sess, records: make([]matchRecord, 0)}
+}
+
+// messages anonymizes the message contents in place and returns the encoded messages array.
+func (s *scrubber) messages(msgs []map[string]json.RawMessage) (json.RawMessage, error) {
+	for i, msg := range msgs {
+		if err := s.message(i, msg); err != nil {
+			return nil, err
+		}
+	}
+	return encodeJSON(msgs)
+}
+
+// message anonymizes a string content, or the text parts of an array content.
+// Other parts and other content kinds are kept as they are.
+func (s *scrubber) message(i int, msg map[string]json.RawMessage) error {
+	content := bytes.TrimSpace(msg["content"])
+	if len(content) == 0 {
+		return nil
+	}
+	switch content[0] {
+	case '"':
+		var text string
+		if err := json.Unmarshal(content, &text); err != nil {
+			return err
+		}
+		enc, err := encodeJSON(s.text(text, i, -1))
+		if err != nil {
+			return err
+		}
+		msg["content"] = enc
+	case '[':
+		var parts []json.RawMessage
+		if err := json.Unmarshal(content, &parts); err != nil {
+			return err
+		}
+		for j, raw := range parts {
+			enc, err := s.part(i, j, raw)
+			if err != nil {
+				return err
+			}
+			parts[j] = enc
+		}
+		enc, err := encodeJSON(parts)
+		if err != nil {
+			return err
+		}
+		msg["content"] = enc
+	}
+	return nil
+}
+
+// part anonymizes the "text" of a part with "type":"text". Any other part is returned as it was.
+func (s *scrubber) part(i, j int, raw json.RawMessage) (json.RawMessage, error) {
+	var part map[string]json.RawMessage
+	if json.Unmarshal(raw, &part) != nil || part == nil {
+		return raw, nil
+	}
+	var typ string
+	if json.Unmarshal(part["type"], &typ) != nil || typ != "text" {
+		return raw, nil
+	}
+	var text string
+	if json.Unmarshal(part["text"], &text) != nil {
+		return raw, nil
+	}
+	enc, err := encodeJSON(s.text(text, i, j))
+	if err != nil {
+		return nil, err
+	}
+	part["text"] = enc
+	return encodeJSON(part)
+}
+
+// text anonymizes one text and records its matches. part is the part index, or -1 for plain content.
+func (s *scrubber) text(text string, msg, part int) string {
+	out, matches := Anonymize(text, s.rules, s.sess)
+	s.hits += len(matches)
+	for _, m := range matches {
+		rec := matchRecord{
+			Message:     msg,
+			RuleName:    m.Rule,
+			Label:       m.Label,
+			Placeholder: s.sess.Placeholder(m.Label, m.Value),
+			Start:       m.Start,
+			End:         m.End,
+		}
+		if part >= 0 {
+			p := part
+			rec.Part = &p
+		}
+		s.records = append(s.records, rec)
+	}
+	return out
+}
