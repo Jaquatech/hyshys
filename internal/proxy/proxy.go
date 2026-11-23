@@ -6,11 +6,13 @@ package proxy
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,6 +29,7 @@ const (
 	chatPath         = "/v1/chat/completions"
 	modelsPath       = "/v1/models"
 	rulesStatusPath  = "/rules/status"
+	rulesBuiltinPath = "/rules/builtin"
 	rulesTestPath    = "/rules/test"
 )
 
@@ -63,12 +66,27 @@ func (h *handler) rules() []rules.Rule {
 }
 
 type handler struct {
-	o Options
+	o        Options
+	upstream string // host of o.Upstream, parsed once; empty when it does not parse
+}
+
+func newHandler(o Options) *handler {
+	o = withDefaults(o)
+	return &handler{o: o, upstream: upstreamHost(o.Upstream)}
+}
+
+// upstreamHost returns the host (and port, if any) of an upstream base URL, without scheme, path or user info.
+func upstreamHost(base string) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	return u.Host
 }
 
 // NewLive returns the handler for the live listener.
 func NewLive(o Options) http.Handler {
-	h := &handler{o: withDefaults(o)}
+	h := newHandler(o)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+chatPath, h.liveChat)
 	mux.HandleFunc("GET "+modelsPath, h.models)
@@ -77,10 +95,11 @@ func NewLive(o Options) http.Handler {
 
 // NewDebug returns the handler for the debug listener. It never contacts the upstream.
 func NewDebug(o Options) http.Handler {
-	h := &handler{o: withDefaults(o)}
+	h := newHandler(o)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+chatPath, h.debugChat)
 	mux.HandleFunc("GET "+rulesStatusPath, h.rulesStatus)
+	mux.HandleFunc("GET "+rulesBuiltinPath, h.rulesBuiltin)
 	mux.HandleFunc("POST "+rulesTestPath, h.rulesTest)
 	return mux
 }
@@ -99,17 +118,25 @@ func withDefaults(o Options) Options {
 }
 
 func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
+	start := h.o.Now()
 	req, ok := readChat(w, r)
 	if !ok {
 		return
 	}
+	id := sessionID(r)
 	if req.stream {
 		writeError(w, http.StatusNotImplemented, "streaming is not supported yet", "not_implemented")
+		h.logEvent(store.Event{
+			SessionID:  id,
+			Client:     clientName(r),
+			Model:      req.model,
+			Status:     http.StatusNotImplemented,
+			DurationMS: h.o.Now().Sub(start).Milliseconds(),
+			Upstream:   h.upstream,
+		})
 		return
 	}
 
-	start := h.o.Now()
-	id := sessionID(r)
 	sess := h.o.Sessions.Get(id)
 	sc := newScrubber(h.rules(), sess)
 	messages, err := sc.messages(req.messages)
@@ -125,11 +152,13 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var status int
+	var failure string
 	resp, err := h.forward(r, http.MethodPost, chatPath, body)
 	if err != nil {
 		status = writeUnreachable(w)
+		failure = transportError(err)
 	} else {
-		status = relay(w, resp, sess)
+		status, failure = relay(w, resp, sess)
 	}
 	h.logEvent(store.Event{
 		SessionID:  id,
@@ -138,6 +167,9 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 		Hits:       sc.hits,
 		Status:     status,
 		DurationMS: h.o.Now().Sub(start).Milliseconds(),
+		Upstream:   h.upstream,
+		Error:      failure,
+		RuleHits:   sc.ruleHits(),
 	})
 }
 
@@ -148,6 +180,27 @@ func (h *handler) models(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	relay(w, resp, nil)
+}
+
+// transportError classifies a failed forward: upstream_timeout for a timeout, else upstream_unreachable.
+// It never returns the error text, which may contain the address.
+func transportError(err error) string {
+	var ne net.Error
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
+		return "upstream_timeout"
+	}
+	return "upstream_unreachable"
+}
+
+// statusError classifies an upstream answer: upstream_4xx or upstream_5xx, else empty (ok).
+func statusError(status int) string {
+	switch {
+	case status >= 500 && status <= 599:
+		return "upstream_5xx"
+	case status >= 400 && status <= 499:
+		return "upstream_4xx"
+	}
+	return ""
 }
 
 func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
@@ -209,25 +262,26 @@ func (h *handler) logEvent(e store.Event) {
 
 // relay answers with the upstream response. With a session, the message contents of a
 // successful chat reply are restored; otherwise, and for anything else, the body is unchanged.
-// It returns the status sent to the client.
-func relay(w http.ResponseWriter, resp *http.Response, sess *session.Session) int {
+// It returns the status sent to the client and the event error class (see statusError and transportError).
+// An oversized upstream reply is answered with 502, so it is classed as upstream_5xx.
+func relay(w http.ResponseWriter, resp *http.Response, sess *session.Session) (int, string) {
 	defer resp.Body.Close()
 	data, err := readUpstream(resp.Body)
 	if errors.Is(err, errTooLarge) {
 		writeError(w, http.StatusBadGateway, "upstream response too large", "upstream_error")
-		return http.StatusBadGateway
+		return http.StatusBadGateway, statusError(http.StatusBadGateway)
 	}
 	if err != nil {
-		return writeUnreachable(w)
+		return writeUnreachable(w), transportError(err)
 	}
 	if sess != nil && resp.StatusCode/100 == 2 {
 		if out, err := restoreReply(data, sess); err == nil {
 			writeBody(w, resp.StatusCode, "application/json", out)
-			return resp.StatusCode
+			return resp.StatusCode, statusError(resp.StatusCode)
 		}
 	}
 	writeBody(w, resp.StatusCode, resp.Header.Get("Content-Type"), data)
-	return resp.StatusCode
+	return resp.StatusCode, statusError(resp.StatusCode)
 }
 
 func readUpstream(body io.Reader) ([]byte, error) {

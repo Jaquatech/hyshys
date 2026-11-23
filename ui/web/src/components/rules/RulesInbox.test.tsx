@@ -1,0 +1,396 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RulesInbox } from "./RulesInbox";
+import { stubApi, stubResizeObserver, type Call, type Reply } from "./test-helpers";
+import type { Rule } from "@/lib/types";
+
+const rules: Rule[] = [
+  { id: 1, name: "Email", kind: "builtin", pattern: "email", label: "EMAIL", enabled: true },
+  { id: 2, name: "Card", kind: "builtin", pattern: "card", label: "CARD", enabled: false },
+  { id: 9, name: "Project codes", kind: "regex", pattern: "PROJ-\\d{4}", label: "PROJECT", enabled: true },
+  { id: 8, name: "Acme", kind: "keyword", pattern: "Acme", label: "CODENAME", enabled: true },
+];
+
+const BUILTINS = [
+  { name: "email", label: "EMAIL", pattern: "[a-z]+@[a-z]+", validated: false },
+  { name: "card", label: "CARD", pattern: "\\b\\d{13,16}\\b", validated: true },
+];
+
+const SAMPLE = "Ask Acme about PROJ-1234, or write to jane@example.com.";
+
+const EMPTY_TEST = { cleaned: "", matches: [], rules: [], errors: [], total_micros: 0 };
+
+// Routes every test needs by default. A test adds or replaces routes through `extra`.
+function routes(extra: Record<string, (body: unknown) => Reply> = {}): Record<string, (body: unknown) => Reply> {
+  return {
+    "GET /api/rules": () => ({ status: 200, body: rules }),
+    "GET /api/rules/builtin": () => ({ status: 200, body: BUILTINS }),
+    "POST /api/test": () => ({ status: 200, body: EMPTY_TEST }),
+    ...extra,
+  };
+}
+
+function renderInbox(path = "/rules") {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <RulesInbox />
+    </MemoryRouter>,
+  );
+}
+
+async function list(): Promise<HTMLElement> {
+  return screen.findByRole("listbox", { name: "Rule list" });
+}
+
+// The visible rule names, in order. The name is the first paragraph of each row.
+async function rowNames(): Promise<(string | null | undefined)[]> {
+  const options = within(await list()).getAllByRole("option");
+  return options.map((option) => option.querySelector("p")?.textContent);
+}
+
+function heading(name: string): Promise<HTMLElement> {
+  return screen.findByRole("heading", { level: 2, name });
+}
+
+function callsOf(calls: Call[], method: string): Call[] {
+  return calls.filter((c) => c.method === method);
+}
+
+beforeEach(() => {
+  stubResizeObserver();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("RulesInbox list", () => {
+  it("lists rules in engine order and filters them with the chips", async () => {
+    stubApi(routes());
+    renderInbox();
+
+    expect(await rowNames()).toEqual(["Acme", "Project codes", "Email", "Card"]);
+    expect(screen.getByText("Earlier rules win when matches overlap.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    expect(await rowNames()).toEqual(["Acme", "Project codes"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Built-in" }));
+    expect(await rowNames()).toEqual(["Email", "Card"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Disabled" }));
+    expect(await rowNames()).toEqual(["Card"]);
+  });
+
+  it("searches name, label and pattern and shows an empty state", async () => {
+    stubApi(routes());
+    renderInbox();
+    await list();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search rules" }), { target: { value: "proj" } });
+    expect(await rowNames()).toEqual(["Project codes"]);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search rules" }), { target: { value: "nothing-here" } });
+    expect(await screen.findByText("No rules match this filter.")).toBeInTheDocument();
+  });
+
+  it("selects the rule named in ?rule= and moves the selection with the arrow keys", async () => {
+    stubApi(routes());
+    renderInbox("/rules?rule=9");
+
+    await heading("Project codes");
+    const listbox = await list();
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    await heading("Email");
+    fireEvent.keyDown(listbox, { key: "ArrowUp" });
+    await heading("Project codes");
+  });
+
+  it("selects the first rule by default", async () => {
+    stubApi(routes());
+    renderInbox();
+
+    await heading("Acme");
+  });
+});
+
+describe("RulesInbox toggles and bulk actions", () => {
+  it("moves the switch at once and rolls back with a message when the server refuses", async () => {
+    stubApi(
+      routes({
+        "PUT /api/rules/8": () => ({ status: 500, body: { error: "database is locked" } }),
+      }),
+    );
+    renderInbox();
+
+    const toggle = await screen.findByRole("switch", { name: "Enabled: Acme" });
+    fireEvent.click(toggle);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not disable Acme: database is locked");
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("saves a switch change with updateRule", async () => {
+    const calls = stubApi(
+      routes({
+        "PUT /api/rules/8": () => ({ status: 200, body: { ...rules[3], enabled: false } }),
+      }),
+    );
+    renderInbox();
+
+    const toggle = await screen.findByRole("switch", { name: "Enabled: Acme" });
+    fireEvent.click(toggle);
+
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
+    expect(calls).toContainEqual(expect.objectContaining({ method: "PUT", path: "/api/rules/8", body: { enabled: false } }));
+  });
+
+  it("disables three checked rules with three calls", async () => {
+    const calls = stubApi(
+      routes({
+        "PUT /api/rules/8": () => ({ status: 200, body: {} }),
+        "PUT /api/rules/9": () => ({ status: 200, body: {} }),
+        "PUT /api/rules/1": () => ({ status: 200, body: {} }),
+      }),
+    );
+    renderInbox();
+    await list();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Acme" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Project codes" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Email" }));
+
+    const bulk = screen.getByRole("toolbar", { name: "Bulk actions" });
+    fireEvent.click(within(bulk).getByRole("button", { name: "Disable" }));
+
+    await screen.findByText("3 of 3 rules disabled.");
+    const puts = callsOf(calls, "PUT");
+    expect(puts).toHaveLength(3);
+    expect(puts.every((c) => JSON.stringify(c.body) === JSON.stringify({ enabled: false }))).toBe(true);
+  });
+
+  it("bulk delete skips built-ins and asks for confirmation first", async () => {
+    const calls = stubApi(routes({ "DELETE /api/rules/8": () => ({ status: 204 }) }));
+    renderInbox();
+    await list();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Acme" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Email" }));
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Bulk actions" })).getByRole("button", { name: "Delete" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Delete rule?");
+    expect(screen.getByText("1 built-in detector skipped: they cannot be deleted.")).toBeInTheDocument();
+    expect(callsOf(calls, "DELETE")).toHaveLength(0);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(callsOf(calls, "DELETE")).toHaveLength(1));
+    expect(callsOf(calls, "DELETE")[0].path).toBe("/api/rules/8");
+  });
+});
+
+describe("RulesInbox custom editor", () => {
+  it("sends only the changed fields on Save", async () => {
+    const calls = stubApi(
+      routes({
+        "PUT /api/rules/9": () => ({ status: 200, body: { ...rules[2], name: "Project IDs" } }),
+      }),
+    );
+    renderInbox("/rules?rule=9");
+    await heading("Project codes");
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Project IDs" } });
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
+    expect(callsOf(calls, "PUT")[0]).toEqual(expect.objectContaining({ path: "/api/rules/9", body: { name: "Project IDs" } }));
+  });
+
+  it("disables Save and explains an unsupported regex", async () => {
+    stubApi(routes());
+    renderInbox("/rules?rule=9");
+    await heading("Project codes");
+
+    fireEvent.change(screen.getByLabelText("Pattern"), { target: { value: "(?=A)PROJ" } });
+
+    expect(screen.getByText(/Lookahead and lookbehind/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("disables Save when the label is empty", async () => {
+    stubApi(routes());
+    renderInbox("/rules?rule=9");
+    await heading("Project codes");
+
+    fireEvent.change(screen.getByLabelText("Label"), { target: { value: "" } });
+
+    expect(screen.getByText(/Label must start with/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("asks before deleting and then removes the rule", async () => {
+    const calls = stubApi(routes({ "DELETE /api/rules/8": () => ({ status: 204 }) }));
+    renderInbox();
+    await heading("Acme");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Delete rule?");
+    expect(callsOf(calls, "DELETE")).toHaveLength(0);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(callsOf(calls, "DELETE")).toHaveLength(1));
+    expect(callsOf(calls, "DELETE")[0].path).toBe("/api/rules/8");
+  });
+
+  it("duplicates a rule as '<name> (copy)' and adds ' 2' when the name is taken", async () => {
+    const calls = stubApi(
+      routes({
+        "POST /api/rules": (body) => {
+          const sent = body as { name: string };
+          if (sent.name === "Project codes (copy)") return { status: 409, body: { error: "name already exists" } };
+          return { status: 201, body: { id: 10, ...sent, enabled: true } };
+        },
+      }),
+    );
+    renderInbox("/rules?rule=9");
+    await heading("Project codes");
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+
+    await heading("Project codes (copy) 2");
+    const posts = callsOf(calls, "POST");
+    expect(posts.map((c) => (c.body as { name: string }).name)).toEqual([
+      "Project codes (copy)",
+      "Project codes (copy) 2",
+    ]);
+    expect(posts[1].body).toEqual({
+      name: "Project codes (copy) 2",
+      kind: "regex",
+      pattern: "PROJ-\\d{4}",
+      label: "PROJECT",
+      enabled: true,
+    });
+  });
+
+  it("asks to discard unsaved changes before switching rules", async () => {
+    stubApi(routes());
+    renderInbox("/rules?rule=9");
+    await heading("Project codes");
+
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Changed" } });
+    fireEvent.click(within(await list()).getAllByRole("option")[0]);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Discard unsaved changes?");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
+    await heading("Project codes");
+
+    fireEvent.click(within(await list()).getAllByRole("option")[0]);
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard" }));
+    await heading("Acme");
+  });
+});
+
+describe("RulesInbox built-in editor", () => {
+  it("shows the description and the regex, and disables the detector", async () => {
+    const calls = stubApi(
+      routes({
+        "PUT /api/rules/1": () => ({ status: 200, body: { ...rules[0], enabled: false } }),
+      }),
+    );
+    renderInbox("/rules?rule=1");
+    await heading("Email");
+
+    expect(screen.getByText("Email addresses, such as jane@example.com.")).toBeInTheDocument();
+    expect(screen.getByText("[a-z]+@[a-z]+")).toBeInTheDocument();
+    expect(screen.getByText("No checksum or date validation.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Disable" }));
+
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
+    expect(callsOf(calls, "PUT")[0]).toEqual(expect.objectContaining({ path: "/api/rules/1", body: { enabled: false } }));
+  });
+
+  it("duplicates a validated built-in as a regex rule and notes that the copy has no checksum", async () => {
+    const calls = stubApi(
+      routes({
+        "POST /api/rules": (body) => ({ status: 201, body: { id: 11, ...(body as object), enabled: true } }),
+      }),
+    );
+    renderInbox("/rules?rule=2");
+    await heading("Card");
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate as custom rule" }));
+
+    await heading("Card (copy)");
+    expect(await screen.findByRole("status")).toHaveTextContent("Copy has no checksum validation");
+    expect(callsOf(calls, "POST")[0].body).toEqual({
+      name: "Card (copy)",
+      kind: "regex",
+      pattern: "\\b\\d{13,16}\\b",
+      label: "CARD",
+      enabled: true,
+    });
+  });
+
+  it("shows a fallback when the built-in patterns cannot be loaded", async () => {
+    stubApi(
+      routes({
+        "GET /api/rules/builtin": () => ({ status: 502, body: { error: "proxy not running" } }),
+      }),
+    );
+    renderInbox("/rules?rule=1");
+    await heading("Email");
+
+    expect(screen.getByText("Pattern unavailable (proxy not running)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Duplicate as custom rule" })).toBeDisabled();
+  });
+});
+
+describe("RulesInbox quick test", () => {
+  it("sends the draft rule and marks the matches", async () => {
+    const calls = stubApi(
+      routes({
+        "POST /api/test": () => ({
+          status: 200,
+          body: {
+            cleaned: "Ask Acme about <PROJECT_1>, or write to jane@example.com.",
+            matches: [{ rule_name: "Project codes", label: "PROJECT", placeholder: "<PROJECT_1>", start: 15, end: 24, value: "PROJ-1234" }],
+            rules: [],
+            errors: [],
+            total_micros: 3,
+          },
+        }),
+      }),
+    );
+    renderInbox("/rules?rule=9");
+    await heading("Project codes");
+
+    expect(await screen.findByText("1 match")).toBeInTheDocument();
+    expect(screen.getByText("PROJ-1234", { selector: "mark" })).toBeInTheDocument();
+    expect(callsOf(calls, "POST")[0].body).toEqual({
+      text: SAMPLE,
+      rules: [{ name: "Project codes", kind: "regex", pattern: "PROJ-\\d{4}", label: "PROJECT" }],
+    });
+  });
+
+  it("shows engine errors", async () => {
+    stubApi(
+      routes({
+        "POST /api/test": () => ({
+          status: 200,
+          body: { ...EMPTY_TEST, errors: ["invalid regular expression"] },
+        }),
+      }),
+    );
+    renderInbox("/rules?rule=9");
+    await heading("Project codes");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("invalid regular expression");
+  });
+});

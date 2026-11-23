@@ -71,7 +71,8 @@ func Builtin() []Rule {
 						digits++
 					}
 				}
-				return digits >= 7 && digits <= 15 && !isoDate.MatchString(match)
+				// At least 8 digits: short references such as 2024-118 are not phone numbers.
+				return digits >= 8 && digits <= 15 && !isoDate.MatchString(match)
 			},
 		},
 	}
