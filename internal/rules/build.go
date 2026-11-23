@@ -82,7 +82,7 @@ func buildOne(def Def) (Rule, error) {
 		if err != nil {
 			return Rule{}, fmt.Errorf("invalid pattern")
 		}
-		return Rule{Name: def.Name, Label: def.Label, Re: re}, nil
+		return Rule{Name: def.Name, Label: def.Label, Re: re, Prefilter: keywordPrefilter(phrase)}, nil
 
 	default:
 		return Rule{}, fmt.Errorf("unknown kind")

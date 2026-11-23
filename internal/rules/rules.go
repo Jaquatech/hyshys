@@ -8,11 +8,19 @@ import (
 )
 
 // Rule is one detector. Keep is an optional extra filter; nil keeps every match.
+// Prefilter is an optional cheap check on the whole text; when it returns false the rule is
+// skipped without running Re. It must return false only if Re cannot match the text.
 type Rule struct {
-	Name  string         // e.g. "email"
-	Label string         // placeholder label, e.g. "EMAIL"
-	Re    *regexp.Regexp // finds candidate matches
-	Keep  func(match string) bool
+	Name      string         // e.g. "email"
+	Label     string         // placeholder label, e.g. "EMAIL"
+	Re        *regexp.Regexp // finds candidate matches
+	Keep      func(match string) bool
+	Prefilter func(text string) bool
+}
+
+// mayMatch reports whether the rule's regex needs to run on text.
+func (r Rule) mayMatch(text string) bool {
+	return r.Prefilter == nil || r.Prefilter(text)
 }
 
 // Match is one accepted finding in the text.
@@ -31,14 +39,16 @@ var isoDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 func Builtin() []Rule {
 	return []Rule{
 		{
-			Name:  "email",
-			Label: "EMAIL",
-			Re:    regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`),
+			Name:      "email",
+			Label:     "EMAIL",
+			Re:        regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`),
+			Prefilter: prefilterEmail,
 		},
 		{
-			Name:  "ipv4",
-			Label: "IPV4",
-			Re:    regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b`),
+			Name:      "ipv4",
+			Label:     "IPV4",
+			Re:        regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b`),
+			Prefilter: prefilterIPv4,
 		},
 		privateKeyRule(),
 		jwtRule(),
@@ -50,9 +60,10 @@ func Builtin() []Rule {
 		hetuRule(),
 		ytunnusRule(),
 		{
-			Name:  "phone",
-			Label: "PHONE",
-			Re:    regexp.MustCompile(`\+?\d[\d ().\-]{5,}\d`),
+			Name:      "phone",
+			Label:     "PHONE",
+			Re:        regexp.MustCompile(`\+?\d[\d ().\-]{5,}\d`),
+			Prefilter: prefilterPhone,
 			Keep: func(match string) bool {
 				digits := 0
 				for i := 0; i < len(match); i++ {
@@ -71,6 +82,9 @@ func Builtin() []Rule {
 func Find(text string, rules []Rule) []Match {
 	matches := make([]Match, 0)
 	for _, r := range rules {
+		if !r.mayMatch(text) {
+			continue
+		}
 		for _, loc := range r.Re.FindAllStringIndex(text, -1) {
 			start, end := loc[0], loc[1]
 			value := text[start:end]
