@@ -11,6 +11,7 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/version` | Build version (`Version`, set with `-ldflags -X`); `GET /version` on both listeners. |
 | `internal/config` | `Load(getenv)`: settings from `HYSHYS_*` environment variables, with defaults and validation. |
 | `internal/rules` | Built-in detectors (email, IPv4, phone) and `Find`, which returns non-overlapping matches sorted by offset. |
+| `internal/session` | In-memory per-session placeholder map (`<EMAIL_1>` ↔ original) with TTL. Imports no other `hyshys` package. |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
 | `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. React + Vite frontend arrives in Phase 2. |
 
