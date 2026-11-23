@@ -17,9 +17,19 @@ type RuleRow struct {
 
 // builtinRules are seeded on Open. A seed row is added only if no builtin row with the same pattern exists,
 // so rows the user disabled stay disabled.
+// The order matches rules.Builtin(), which is the priority order.
 var builtinRules = []RuleRow{
 	{Name: "Email address", Kind: "builtin", Pattern: "email", Label: "EMAIL", Enabled: true},
 	{Name: "IPv4 address", Kind: "builtin", Pattern: "ipv4", Label: "IPV4", Enabled: true},
+	{Name: "Private key block", Kind: "builtin", Pattern: "private_key", Label: "PRIVATE_KEY", Enabled: true},
+	{Name: "JSON web token", Kind: "builtin", Pattern: "jwt", Label: "JWT", Enabled: true},
+	{Name: "API key / token", Kind: "builtin", Pattern: "api_key", Label: "API_KEY", Enabled: true},
+	{Name: "AWS access key", Kind: "builtin", Pattern: "aws_key", Label: "AWS_KEY", Enabled: true},
+	{Name: "Password / secret assignment", Kind: "builtin", Pattern: "secret_assign", Label: "SECRET", Enabled: true},
+	{Name: "IBAN", Kind: "builtin", Pattern: "iban", Label: "IBAN", Enabled: true},
+	{Name: "Payment card number", Kind: "builtin", Pattern: "card", Label: "CARD", Enabled: true},
+	{Name: "Finnish personal ID (HETU)", Kind: "builtin", Pattern: "hetu", Label: "HETU", Enabled: true},
+	{Name: "Finnish business ID", Kind: "builtin", Pattern: "ytunnus", Label: "BUSINESS_ID", Enabled: true},
 	{Name: "Phone number", Kind: "builtin", Pattern: "phone", Label: "PHONE", Enabled: true},
 }
 

@@ -120,11 +120,8 @@ func TestRefreshPriorityOrder(t *testing.T) {
 
 	// The builtin tail must follow rules.Builtin() order.
 	var wantBuiltin []string
-	seeded := map[string]bool{"email": true, "ipv4": true, "phone": true}
 	for _, b := range rules.Builtin() {
-		if seeded[b.Name] {
-			wantBuiltin = append(wantBuiltin, b.Name)
-		}
+		wantBuiltin = append(wantBuiltin, b.Name)
 	}
 	gotBuiltin := names(got[2:])
 	if strings.Join(gotBuiltin, ",") != strings.Join(wantBuiltin, ",") {

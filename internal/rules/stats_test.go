@@ -70,7 +70,7 @@ func TestFindDetailedCandidatesAndAccepted(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, stats := FindDetailed(tt.text, Builtin())
+			_, stats := FindDetailed(tt.text, builtinNamed(tt.want))
 			if len(stats) != len(tt.want) {
 				t.Fatalf("got %d stats, want %d", len(stats), len(tt.want))
 			}
@@ -83,6 +83,17 @@ func TestFindDetailedCandidatesAndAccepted(t *testing.T) {
 			}
 		})
 	}
+}
+
+// builtinNamed returns the built-in rules whose names are keys of want, in Builtin() order.
+func builtinNamed(want map[string][2]int) []Rule {
+	var out []Rule
+	for _, r := range Builtin() {
+		if _, ok := want[r.Name]; ok {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 func TestFindDetailedOverlapCandidateNotAccepted(t *testing.T) {

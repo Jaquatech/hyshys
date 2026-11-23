@@ -1,0 +1,105 @@
+package rules
+
+import (
+	"reflect"
+	"testing"
+)
+
+// All values below are fictional test data.
+
+func TestBuiltinNamesAndOrder(t *testing.T) {
+	var names []string
+	for _, r := range Builtin() {
+		names = append(names, r.Name)
+	}
+	want := []string{
+		"email", "ipv4", "private_key", "jwt", "api_key", "aws_key",
+		"secret_assign", "iban", "card", "hetu", "ytunnus", "phone",
+	}
+	if !reflect.DeepEqual(names, want) {
+		t.Fatalf("Builtin() names = %v, want %v", names, want)
+	}
+}
+
+func TestDetectors(t *testing.T) {
+	const pemBlock = "-----BEGIN RSA PRIVATE KEY-----\nMIIBFAKEFAKEFAKEFAKEFAKEFAKEFAKE=\n-----END RSA PRIVATE KEY-----"
+	const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+
+	tests := []struct {
+		name string
+		text string
+		want []string // "Rule:Value"
+	}{
+		// hetu: a phone match on the same digits is expected where the Keep check fails.
+		{name: "hetu valid dash", text: "ID 131052-308T ok", want: []string{"hetu:131052-308T"}},
+		{name: "hetu valid 1900s", text: "ID 010170-123F ok", want: []string{"hetu:010170-123F"}},
+		{name: "hetu valid plus", text: "ID 311299+9008 ok", want: []string{"hetu:311299+9008"}},
+		{name: "hetu valid 2000s", text: "ID 150605A777V ok", want: []string{"hetu:150605A777V"}},
+		{name: "hetu wrong check", text: "ID 131052-308U ok", want: []string{"phone:131052-308"}},
+		{name: "hetu 31 february", text: "ID 310252-1230 ok", want: []string{"phone:310252-1230"}},
+
+		{name: "iban valid with spaces", text: "Account FI21 1234 5600 0007 85 ok", want: []string{"iban:FI21 1234 5600 0007 85"}},
+		{name: "iban valid no spaces", text: "Account FI2112345600000785 ok", want: []string{"iban:FI2112345600000785"}},
+		{name: "iban valid GB", text: "Account GB82 WEST 1234 5698 7654 32 ok", want: []string{"iban:GB82 WEST 1234 5698 7654 32"}},
+		{name: "iban valid DE", text: "Account DE89 3704 0044 0532 0130 00 ok", want: []string{"iban:DE89 3704 0044 0532 0130 00"}},
+		{name: "iban bad check", text: "Account FI21 1234 5600 0007 86 ok", want: nil},
+
+		{name: "card valid spaces", text: "Card 4111 1111 1111 1111 ok", want: []string{"card:4111 1111 1111 1111"}},
+		{name: "card valid dashes", text: "Card 5555-5555-5555-4444 ok", want: []string{"card:5555-5555-5555-4444"}},
+		{name: "card valid 15 digits", text: "Card 3782 822463 10005 ok", want: []string{"card:3782 822463 10005"}},
+		{name: "card bad luhn", text: "Card 4111 1111 1111 1112 ok", want: nil},
+		{name: "card 12 digits is phone", text: "Card 1234 5678 9012 ok", want: []string{"phone:1234 5678 9012"}},
+
+		{name: "ytunnus valid", text: "Company 1234567-1 ok", want: []string{"ytunnus:1234567-1"}},
+		{name: "ytunnus valid zero check", text: "Company 2345678-0 ok", want: []string{"ytunnus:2345678-0"}},
+		{name: "ytunnus bad check", text: "Company 1234567-2 ok", want: []string{"phone:1234567-2"}},
+
+		{name: "aws access key", text: "key AKIAIOSFODNN7EXAMPLE end", want: []string{"aws_key:AKIAIOSFODNN7EXAMPLE"}},
+		{name: "api key anthropic", text: "key sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWX end", want: []string{"api_key:sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWX"}},
+		{name: "api key github", text: "key ghp_abcdefghijklmnopqrstuvwxyz0123456789 end", want: []string{"api_key:ghp_abcdefghijklmnopqrstuvwxyz0123456789"}},
+		{name: "jwt", text: "JWT " + jwt + " ok", want: []string{"jwt:" + jwt}},
+		{name: "private key block", text: pemBlock, want: []string{"private_key:" + pemBlock}},
+
+		{name: "secret password equals", text: "password=hunter2abc", want: []string{"secret_assign:password=hunter2abc"}},
+		{name: "secret api_key quoted", text: `api_key = "ab12cd34ef"`, want: []string{`secret_assign:api_key = "ab12cd34ef`}},
+		{name: "secret word value", text: "token: required", want: nil},
+		{name: "secret empty value", text: "secret=", want: nil},
+		{name: "secret password colon", text: "Password: Correct-Horse-9", want: []string{"secret_assign:Password: Correct-Horse-9"}},
+
+		// Behaviour from before the new detectors must still hold.
+		{name: "email with plus", text: "Mail jan.virtanen+x@example.fi, thanks", want: []string{"email:jan.virtanen+x@example.fi"}},
+		{name: "ipv4", text: "Host 192.168.1.1 is up", want: []string{"ipv4:192.168.1.1"}},
+		{name: "international phone", text: "Call +358 40 123 4567 now", want: []string{"phone:+358 40 123 4567"}},
+		{name: "iso date", text: "On 2026-11-23 we met", want: nil},
+
+		{
+			name: "card and email sorted",
+			text: "Card 4111 1111 1111 1111 mail jan@example.fi",
+			want: []string{"card:4111 1111 1111 1111", "email:jan@example.fi"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Find(tt.text, Builtin())
+			var names []string
+			for _, m := range got {
+				names = append(names, m.Rule+":"+m.Value)
+			}
+			if !reflect.DeepEqual(names, tt.want) {
+				t.Fatalf("Find(%q) = %v, want %v", tt.text, names, tt.want)
+			}
+		})
+	}
+}
+
+func TestDetectorLabels(t *testing.T) {
+	got := Find("Card 4111 1111 1111 1111 mail jan@example.fi", Builtin())
+	want := []Match{
+		{Rule: "card", Label: "CARD", Start: 5, End: 24, Value: "4111 1111 1111 1111"},
+		{Rule: "email", Label: "EMAIL", Start: 30, End: 44, Value: "jan@example.fi"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Find() = %+v, want %+v", got, want)
+	}
+}

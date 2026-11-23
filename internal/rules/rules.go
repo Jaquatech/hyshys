@@ -1,5 +1,5 @@
-// Package rules finds sensitive values (emails, IPv4 addresses, phone numbers)
-// in text so the proxy can replace them with placeholders.
+// Package rules finds sensitive values (emails, IPv4 addresses, secrets, bank and
+// card numbers, Finnish IDs, phone numbers) in text so the proxy can replace them with placeholders.
 package rules
 
 import (
@@ -27,6 +27,7 @@ type Match struct {
 var isoDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
 // Builtin returns the detectors in priority order: earlier rules win overlaps.
+// phone is last so the stricter detectors win.
 func Builtin() []Rule {
 	return []Rule{
 		{
@@ -39,6 +40,15 @@ func Builtin() []Rule {
 			Label: "IPV4",
 			Re:    regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b`),
 		},
+		privateKeyRule(),
+		jwtRule(),
+		apiKeyRule(),
+		awsKeyRule(),
+		secretAssignRule(),
+		ibanRule(),
+		cardRule(),
+		hetuRule(),
+		ytunnusRule(),
 		{
 			Name:  "phone",
 			Label: "PHONE",
