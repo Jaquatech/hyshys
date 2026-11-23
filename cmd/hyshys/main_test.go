@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"hyshys/internal/config"
+	"hyshys/internal/proxy"
+	"hyshys/internal/ruleset"
 	"hyshys/internal/session"
 	"hyshys/internal/store"
 	"hyshys/internal/version"
@@ -70,6 +72,7 @@ type harness struct {
 	t      *testing.T
 	up     *fakeUpstream
 	st     *store.Store
+	set    *ruleset.Set
 	dbPath string
 	live   *httptest.Server
 	debug  *httptest.Server
@@ -92,8 +95,12 @@ func newHarness(t *testing.T) *harness {
 		DBPath:         dbPath,
 		DebugRetention: 24 * time.Hour,
 	}
-	live, debug := buildHandlers(cfg, st, session.NewStore(30*time.Minute, nil))
-	h := &harness{t: t, up: up, st: st, dbPath: dbPath}
+	set := ruleset.New(st)
+	if _, err := set.Refresh(); err != nil {
+		t.Fatalf("load rules: %v", err)
+	}
+	live, debug := buildHandlers(cfg, st, session.NewStore(30*time.Minute, nil), set)
+	h := &harness{t: t, up: up, st: st, set: set, dbPath: dbPath}
 	h.live = httptest.NewServer(live)
 	t.Cleanup(h.live.Close)
 	h.debug = httptest.NewServer(debug)
@@ -336,6 +343,112 @@ func TestPrivacyNoKeyInFileAndNoEmailInEvents(t *testing.T) {
 		if bytes.Contains(data, []byte(testKey)) {
 			t.Errorf("API key found in %s", filepath.Base(p))
 		}
+	}
+}
+
+// ruleMatch is the part of a /rules/test match these tests check.
+type ruleMatch struct {
+	Label string `json:"label"`
+}
+
+// postRulesTest sends text to POST /rules/test on base and returns the status and the matches.
+func postRulesTest(t *testing.T, base, text string) (int, []ruleMatch) {
+	t.Helper()
+	body, err := json.Marshal(map[string]string{"text": text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.Post(base+"/rules/test", "application/json", bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("POST /rules/test: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return resp.StatusCode, nil
+	}
+	var out struct {
+		Matches []ruleMatch `json:"matches"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("decode /rules/test: %v", err)
+	}
+	return resp.StatusCode, out.Matches
+}
+
+func hasLabel(matches []ruleMatch, label string) bool {
+	for _, m := range matches {
+		if m.Label == label {
+			return true
+		}
+	}
+	return false
+}
+
+func TestDebugRulesTestFindsEmail(t *testing.T) {
+	h := newHarness(t)
+	status, matches := postRulesTest(t, h.debug.URL, "Mail "+testEmail)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	if !hasLabel(matches, "EMAIL") {
+		t.Errorf("matches = %+v, want an EMAIL match", matches)
+	}
+}
+
+func TestLiveRulesTestIsNotFound(t *testing.T) {
+	h := newHarness(t)
+	status, _ := postRulesTest(t, h.live.URL, "Mail "+testEmail)
+	if status != http.StatusNotFound {
+		t.Errorf("live /rules/test status = %d, want 404", status)
+	}
+}
+
+func TestDebugRulesStatusReportsLoadedRules(t *testing.T) {
+	h := newHarness(t)
+	resp, err := http.Get(h.debug.URL + "/rules/status")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var got proxy.RuleStatus
+	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if got.Loaded < 12 {
+		t.Errorf("loaded = %d, want >= 12 built-in rules", got.Loaded)
+	}
+	if got.Errors == nil {
+		t.Errorf("errors is null, want []")
+	}
+}
+
+func TestRuleEditIsPickedUpWithoutRestart(t *testing.T) {
+	h := newHarness(t)
+	const phrase = "Projekti Orion"
+	if _, matches := postRulesTest(t, h.debug.URL, phrase); hasLabel(matches, "PROJECT") {
+		t.Fatalf("keyword matched before it was added")
+	}
+
+	// Another process (the admin API) writes the rule on its own connection.
+	db, err := sql.Open("sqlite", h.dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, err = db.Exec(`INSERT INTO rules (name, kind, pattern, label, enabled) VALUES (?, 'keyword', ?, 'PROJECT', 1)`,
+		"Project name", phrase)
+	if err != nil {
+		t.Fatalf("insert rule: %v", err)
+	}
+
+	if _, err := h.set.Refresh(); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	if _, matches := postRulesTest(t, h.debug.URL, phrase); !hasLabel(matches, "PROJECT") {
+		t.Errorf("matches = %+v, want the new PROJECT keyword", matches)
 	}
 }
 
