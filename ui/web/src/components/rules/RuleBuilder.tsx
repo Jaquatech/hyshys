@@ -519,7 +519,7 @@ function ResultView({ text, result }: { text: string; result: TestResponse }) {
 }
 
 // The sample text with each match marked. Engine offsets are UTF-8 bytes; they are converted first.
-function Highlighted({ text, matches }: { text: string; matches: TestMatch[] }) {
+export function Highlighted({ text, matches }: { text: string; matches: TestMatch[] }) {
   const spans = byteToCharOffsets(text, matches).sort((a, b) => a.start - b.start);
   const parts: ReactNode[] = [];
   let pos = 0;
