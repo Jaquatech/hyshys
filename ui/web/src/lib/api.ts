@@ -24,13 +24,15 @@ export class ApiError extends Error {
 }
 
 // Calls the admin API under /api. Sends JSON bodies, parses JSON answers, throws ApiError otherwise.
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+// An optional signal lets the caller cancel the request (the live tester aborts stale runs).
+export async function api<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   const init: RequestInit = { method, headers };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
+  if (signal !== undefined) init.signal = signal;
 
   const res = await fetch(`/api${path}`, init);
   const text = await res.text();
@@ -79,4 +81,5 @@ export const listEvents = (params: PageParams = {}) =>
   api<Page<EventRecord>>("GET", withQuery("/events", params));
 export const getStats = () => api<Stats>("GET", "/stats");
 
-export const testRules = (req: TestRequest) => api<TestResponse>("POST", "/test", req);
+export const testRules = (req: TestRequest, signal?: AbortSignal) =>
+  api<TestResponse>("POST", "/test", req, signal);
