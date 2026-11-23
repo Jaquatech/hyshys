@@ -90,7 +90,8 @@ describe("debug page: list and detail", () => {
     const { container } = render(<DebugPage />);
     await screen.findByText("anna@example.com");
 
-    fireEvent.click(screen.getByRole("tab", { name: "Original" }), { button: 0 });
+    // Radix tabs switch on mousedown (not click), so the tab is activated with a mousedown.
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Original" }), { button: 0, ctrlKey: false });
     expect(container.querySelector("pre")).toHaveTextContent('"content": "Mail anna@example.com"');
 
     fireEvent.click(within(screen.getByRole("list", { name: "Debug events" })).getAllByRole("button")[1]);

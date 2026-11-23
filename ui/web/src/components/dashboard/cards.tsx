@@ -20,7 +20,8 @@ function CardBody({ error, children }: { error: string | null; children: ReactNo
   );
 }
 
-const count = (n: number | undefined): string => (n === undefined ? "—" : n.toLocaleString());
+// Counts use an explicit locale so the text is the same on every machine ("1,234").
+const count = (n: number | undefined): string => (n === undefined ? "—" : n.toLocaleString("en-US"));
 
 // One number per card. Shows "—" until the first answer and the error text when stats fails.
 export function StatCard({ label, value, error }: { label: string; value: number | undefined; error: string | null }) {
@@ -77,7 +78,7 @@ export function TopModelsCard({ stats, className }: { stats: PollState<Stats>; c
                   <li key={m.model} className="flex flex-col gap-1 text-sm">
                     <span className="flex justify-between gap-2">
                       <span className="truncate">{m.model}</span>
-                      <span className="tabular-nums text-muted-foreground">{m.count.toLocaleString()}</span>
+                      <span className="tabular-nums text-muted-foreground">{m.count.toLocaleString("en-US")}</span>
                     </span>
                     <div className="h-2 overflow-hidden rounded-full bg-muted">
                       <div

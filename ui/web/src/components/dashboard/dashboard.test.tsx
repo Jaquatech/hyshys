@@ -31,7 +31,7 @@ function stubApi(routes: Partial<Record<"/api/stats" | "/api/events" | "/api/hea
     "/api/events": { status: 200, body: { items: events, next_before: null } },
     "/api/health": { status: 200, body: { status: "ok", name: "hyshys-ui" } },
   };
-  const answers = { ...defaults, ...routes };
+  const answers: Record<string, Answer | undefined> = { ...defaults, ...routes };
   const fetchMock = vi.fn(async (input: string) => {
     const path = new URL(input, "http://local").pathname;
     const answer = answers[path];
@@ -56,8 +56,8 @@ describe("dashboard cards", () => {
     render(<DashboardPage />);
 
     const card = (label: string) => screen.getByText(label).parentElement as HTMLElement;
-    expect(await screen.findByText((1234).toLocaleString())).toBeInTheDocument();
-    expect(card("Events")).toHaveTextContent((1234).toLocaleString());
+    expect(await screen.findByText("1,234")).toBeInTheDocument();
+    expect(card("Events")).toHaveTextContent("1,234");
     expect(card("Last hour")).toHaveTextContent("12");
     expect(card("Rule hits")).toHaveTextContent("56");
     expect(card("Debug rows")).toHaveTextContent("7");
@@ -70,7 +70,9 @@ describe("dashboard cards", () => {
 
     const bars = await screen.findAllByTestId("model-bar");
     expect(bars.map((b) => b.style.width)).toEqual(["100%", "50%"]);
-    expect(screen.getByText("claude-sonnet")).toBeInTheDocument();
+    // "claude-sonnet" also appears in Recent requests, so look only inside the Top models card.
+    const topCard = screen.getByText("Top models").parentElement?.parentElement as HTMLElement;
+    expect(within(topCard).getByText("claude-sonnet")).toBeInTheDocument();
   });
 
   it("renders recent rows with status badge colours and dashes for missing values", async () => {
