@@ -26,8 +26,9 @@ ui/dist/
 Thumbs.db
 .DS_Store
 
-# Worker workflow state
+# Local dev tooling (worker setup), not published
 .workers/
+tools/workers/
 
 # Python (workers)
 __pycache__/

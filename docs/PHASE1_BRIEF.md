@@ -1,4 +1,4 @@
-# Phase 1 Task Brief: Core Go Proxy (for Grok bot)
+# Phase 1 Task Brief: Core Go Proxy
 
 ## Context
 HysHys is a local-first privacy proxy for LLM APIs. Read `README.md` and `db/schema.sql` first.

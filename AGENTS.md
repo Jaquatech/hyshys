@@ -10,7 +10,6 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/` | Go packages (config, rules, session, upstream, store). One package per concern. |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
 | `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. React + Vite frontend arrives in Phase 2. |
-| `tools/workers/` | Worker dispatcher, ops runner, roles. Not product code. |
 
 ## Rules
 - Live listener: anonymize, forward upstream with the client's own `Authorization` header, restore values.
