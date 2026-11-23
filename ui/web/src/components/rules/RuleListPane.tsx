@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { RULE_FILTERS, type RuleFilter } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,12 +33,14 @@ interface RuleListPaneProps {
   onBulkEnable: () => void;
   onBulkDisable: () => void;
   onBulkDelete: () => void;
+  // False when no checked rule is a custom rule: built-ins cannot be deleted.
+  canDelete: boolean;
   bulkNote: string | null;
   // Shown on the right of the search box.
   action: ReactNode;
 }
 
-// The left column of the inbox: search, filter chips, the rows, and the bulk bar when rows are checked.
+// The left column of the inbox: search, filter chips, the toolbar (always shown), the rows.
 export function RuleListPane({
   rules,
   selectedId,
@@ -56,9 +58,21 @@ export function RuleListPane({
   onBulkEnable,
   onBulkDisable,
   onBulkDelete,
+  canDelete,
   bulkNote,
   action,
 }: RuleListPaneProps) {
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const checkedVisible = rules.filter((r) => checked.has(r.id)).length;
+  const allVisibleChecked = rules.length > 0 && checkedVisible === rules.length;
+  const indeterminate = checkedVisible > 0 && !allVisibleChecked;
+  const noneChecked = checked.size === 0;
+
+  // The checkbox cannot show "partly selected" as an attribute, so it is set on the element.
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -101,35 +115,50 @@ export function RuleListPane({
         ))}
       </div>
 
-      {checked.size > 0 && (
-        <div role="toolbar" aria-label="Bulk actions" className="grid gap-2 rounded-md border border-border bg-card p-2.5 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-auto font-medium">{checked.size} selected</span>
-            <Button size="sm" variant="outline" onClick={onBulkEnable}>
-              Enable
-            </Button>
-            <Button size="sm" variant="outline" onClick={onBulkDisable}>
-              Disable
-            </Button>
-            <Button size="sm" variant="ghost" className="text-destructive" onClick={onBulkDelete}>
-              Delete
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="ghost" onClick={() => onSelectAll(rules.map((r) => r.id))}>
-              Select all
-            </Button>
-            <Button size="sm" variant="ghost" onClick={onClearChecked}>
-              Clear
-            </Button>
-          </div>
-        </div>
-      )}
-      {bulkNote !== null && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {bulkNote}
-        </p>
-      )}
+      {/* Fixed height and always rendered, so the list below does not move when the selection changes. */}
+      <div
+        role="toolbar"
+        aria-label="Bulk actions"
+        className="flex h-11 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-sm"
+      >
+        <input
+          ref={selectAllRef}
+          type="checkbox"
+          aria-label="Select all visible rules"
+          checked={allVisibleChecked}
+          disabled={rules.length === 0}
+          onChange={() => (allVisibleChecked ? onClearChecked() : onSelectAll(rules.map((r) => r.id)))}
+          className="size-4 accent-primary"
+        />
+        <span className="mr-auto min-w-0 truncate font-medium">
+          {noneChecked ? "None selected" : `${checked.size} selected`}
+        </span>
+        <Button size="sm" variant="outline" disabled={noneChecked} onClick={onBulkEnable}>
+          Enable
+        </Button>
+        <Button size="sm" variant="outline" disabled={noneChecked} onClick={onBulkDisable}>
+          Disable
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-destructive"
+          disabled={noneChecked || !canDelete}
+          onClick={onBulkDelete}
+        >
+          Delete
+        </Button>
+        <Button size="sm" variant="ghost" disabled={noneChecked} onClick={onClearChecked}>
+          Clear
+        </Button>
+      </div>
+      <div className="min-h-5">
+        {bulkNote !== null && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {bulkNote}
+          </p>
+        )}
+      </div>
 
       <p className="text-xs text-muted-foreground">Earlier rules win when matches overlap.</p>
 
