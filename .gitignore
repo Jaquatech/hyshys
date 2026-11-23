@@ -25,10 +25,3 @@ ui/dist/
 .idea/
 Thumbs.db
 .DS_Store
-
-# Local dev tooling (worker setup), not published
-.workers/
-tools/workers/
-
-# Python (workers)
-__pycache__/
