@@ -1,0 +1,137 @@
+// Package store writes proxy events and debug dry-runs to the shared SQLite file.
+// Live events carry metadata only; debug_events holds payloads for the debug listener.
+package store
+
+import (
+	"database/sql"
+	"fmt"
+	"time"
+
+	"hyshys/db"
+
+	_ "modernc.org/sqlite"
+)
+
+// timeLayout matches SQLite's datetime('now') so rows written here sort and compare with the schema defaults.
+const timeLayout = "2006-01-02 15:04:05"
+
+// Store is a handle to the shared SQLite file.
+type Store struct {
+	db *sql.DB
+}
+
+// Open opens (or creates) the SQLite file at path, sets WAL mode and applies the schema.
+// The schema is idempotent, so opening an existing file is safe.
+func Open(path string) (*Store, error) {
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, fmt.Errorf("store: open %s: %w", path, err)
+	}
+	// One connection keeps writes serialised and makes PRAGMA settings apply to every query.
+	conn.SetMaxOpenConns(1)
+
+	if _, err := conn.Exec("PRAGMA busy_timeout = 5000"); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: set busy_timeout: %w", err)
+	}
+	if _, err := conn.Exec(db.Schema); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: apply schema: %w", err)
+	}
+	return &Store{db: conn}, nil
+}
+
+// Close releases the underlying database handle.
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+// Event is one proxied request. It holds metadata only: no prompt text, headers or keys.
+type Event struct {
+	SessionID  string // may be empty
+	Client     string
+	Model      string
+	Hits       int
+	Status     int
+	DurationMS int64
+}
+
+// LogEvent records a proxied request. The session row is created on first use.
+func (s *Store) LogEvent(e Event) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("store: begin event: %w", err)
+	}
+	defer tx.Rollback()
+
+	var sessionID sql.NullString
+	if e.SessionID != "" {
+		if _, err := tx.Exec(
+			`INSERT OR IGNORE INTO sessions(id, client, model) VALUES (?,?,?)`,
+			e.SessionID, e.Client, e.Model,
+		); err != nil {
+			return fmt.Errorf("store: insert session: %w", err)
+		}
+		sessionID = sql.NullString{String: e.SessionID, Valid: true}
+	}
+
+	if _, err := tx.Exec(
+		`INSERT INTO events(session_id, client, model, hits, status, duration_ms) VALUES (?,?,?,?,?,?)`,
+		sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS,
+	); err != nil {
+		return fmt.Errorf("store: insert event: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: commit event: %w", err)
+	}
+	return nil
+}
+
+// DebugEvent is one debug dry-run. Original, Cleaned and Matches are JSON text, stored as is.
+type DebugEvent struct {
+	TS       time.Time // zero value means now (UTC)
+	Client   string
+	Model    string
+	Original string
+	Cleaned  string
+	Matches  string
+}
+
+// LogDebug stores a debug dry-run with its full payload.
+func (s *Store) LogDebug(d DebugEvent) error {
+	ts := d.TS
+	if ts.IsZero() {
+		ts = time.Now()
+	}
+	_, err := s.db.Exec(
+		`INSERT INTO debug_events(ts, client, model, original, cleaned, matches) VALUES (?,?,?,?,?,?)`,
+		ts.UTC().Format(timeLayout), d.Client, d.Model, d.Original, d.Cleaned, d.Matches,
+	)
+	if err != nil {
+		return fmt.Errorf("store: insert debug event: %w", err)
+	}
+	return nil
+}
+
+// PurgeDebug deletes debug rows older than before and returns how many were removed.
+func (s *Store) PurgeDebug(before time.Time) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM debug_events WHERE ts < ?`, before.UTC().Format(timeLayout))
+	if err != nil {
+		return 0, fmt.Errorf("store: purge debug events: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("store: purge debug events: %w", err)
+	}
+	return n, nil
+}
+
+// CountDebug returns the number of stored debug rows.
+func (s *Store) CountDebug() (int64, error) {
+	var n int64
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM debug_events`).Scan(&n); err != nil {
+		return 0, fmt.Errorf("store: count debug events: %w", err)
+	}
+	return n, nil
+}
