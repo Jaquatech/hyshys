@@ -30,7 +30,7 @@ export function HighlightedText({ text, matches, activeIndex = null, onHover }: 
         onMouseEnter={onHover ? () => onHover(m.index) : undefined}
         onMouseLeave={onHover ? () => onHover(null) : undefined}
         className={cn(
-          "rounded-sm px-0.5",
+          "rounded-sm px-0.5 text-white",
           highlightClass(colors.get(m.label) ?? 0),
           activeIndex === m.index && "ring-2 ring-ring",
         )}

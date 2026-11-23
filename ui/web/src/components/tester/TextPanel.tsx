@@ -37,7 +37,7 @@ export function TextPanel({
       <CardHeader>
         <CardTitle>Test text</CardTitle>
       </CardHeader>
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto">
         <Textarea
           aria-label="Test text"
           className="min-h-40 flex-1 resize-none font-mono"

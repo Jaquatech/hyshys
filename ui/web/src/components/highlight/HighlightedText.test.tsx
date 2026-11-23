@@ -71,6 +71,28 @@ describe("HighlightedText", () => {
     expect(third).toHaveClass("hl-1");
   });
 
+  it("draws every mark with white text on its highlight class", () => {
+    const text = "a@x.fi and 10.0.0.1";
+    const { container } = render(
+      <HighlightedText
+        text={text}
+        matches={[
+          match({ start: 0, end: 6, value: "a@x.fi" }),
+          match({ rule_name: "IPv4", label: "IPV4", placeholder: "<IPV4_1>", start: 11, end: 19, value: "10.0.0.1" }),
+        ]}
+      />,
+    );
+
+    const found = marks(container);
+    expect(found).toHaveLength(2);
+    for (const mark of found) {
+      expect(mark).toHaveClass("text-white");
+      expect(mark.className).toMatch(/(^|\s)hl-\d(\s|$)/);
+    }
+    // The text outside the marks keeps the normal text colour.
+    expect(container.querySelector("pre")).toHaveClass("text-foreground");
+  });
+
   it("skips overlapping and out-of-range matches without throwing", () => {
     const text = "abcdefgh";
     const { container } = render(
