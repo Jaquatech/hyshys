@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, Power, PowerOff } from "lucide-react";
 import { builtinDescription, findBuiltin } from "@/components/rules/rule-inbox";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -48,7 +48,7 @@ export function BuiltinRuleEditor({
   };
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <div className="grid gap-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Built-in detector</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -83,7 +83,7 @@ export function BuiltinRuleEditor({
         ) : info === null ? (
           <p className="text-sm text-muted-foreground">Pattern unavailable</p>
         ) : (
-          <code className="block break-all rounded-md border border-border bg-background px-3 py-2 font-mono text-sm">
+          <code className="block overflow-x-auto whitespace-pre rounded-md border border-border bg-background px-3 py-2 font-mono text-sm">
             {info.pattern}
           </code>
         )}
@@ -94,13 +94,25 @@ export function BuiltinRuleEditor({
           {copyError}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={() => onToggle(rule, !rule.enabled)}>
-          {rule.enabled ? "Disable" : "Enable"}
+      {/* Icon buttons: the name is in aria-label and title, so the row never overflows the panel. */}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={rule.enabled ? "Disable" : "Enable"}
+          title={rule.enabled ? "Disable" : "Enable"}
+          onClick={() => onToggle(rule, !rule.enabled)}
+        >
+          {rule.enabled ? <PowerOff /> : <Power />}
         </Button>
-        <Button onClick={() => void copy()} disabled={info === null || copying}>
+        <Button
+          size="icon"
+          aria-label="Duplicate as custom rule"
+          title="Duplicate as custom rule"
+          onClick={() => void copy()}
+          disabled={info === null || copying}
+        >
           <Copy />
-          Duplicate as custom rule
         </Button>
       </div>
     </div>
