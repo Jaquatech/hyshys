@@ -20,7 +20,7 @@ describe("HealthIndicator", () => {
     render(<HealthIndicator />);
 
     expect(await screen.findByText("API online")).toBeInTheDocument();
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/health");
+    expect((fetchMock.mock.calls[0] as unknown[] | undefined)?.[0]).toBe("/api/health");
   });
 
   it("shows API offline when the request is rejected", async () => {

@@ -55,9 +55,9 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   return payload as T;
 }
 
-function withQuery(path: string, params: Record<string, number | undefined>): string {
+function withQuery(path: string, params: object): string {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
+  for (const [key, value] of Object.entries(params as Record<string, unknown>)) {
     if (value !== undefined) query.set(key, String(value));
   }
   const qs = query.toString();
