@@ -27,9 +27,21 @@ CREATE TABLE IF NOT EXISTS events (
   model      TEXT,
   hits       INTEGER NOT NULL DEFAULT 0,
   status     INTEGER,
-  duration_ms INTEGER
+  duration_ms INTEGER,
+  upstream   TEXT,   -- host of the upstream, e.g. api.openai.com (no scheme, path or user info)
+  error      TEXT    -- NULL when ok, else upstream_unreachable, upstream_timeout, upstream_4xx or upstream_5xx
 );
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
+
+-- Hits per rule for one event. Rule names and labels only, never matched text.
+CREATE TABLE IF NOT EXISTS event_rules (
+  event_id  INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  rule_name TEXT NOT NULL,
+  label     TEXT NOT NULL,
+  hits      INTEGER NOT NULL,
+  PRIMARY KEY (event_id, rule_name)
+);
+CREATE INDEX IF NOT EXISTS idx_event_rules_name ON event_rules(rule_name);
 
 -- Debug dry-runs. Holds prompt text, so it is purged by retention (HYSHYS_DEBUG_RETENTION_HOURS).
 -- Never store request headers or API keys here: payload and match data only.
