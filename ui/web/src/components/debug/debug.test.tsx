@@ -122,7 +122,8 @@ describe("debug page: dialog", () => {
 
     fireEvent.keyDown(dialog, { key: "ArrowDown" });
     expect(screen.getByRole("dialog")).toHaveTextContent("unknown client · gpt-old");
-    expect(within(table).getAllByRole("row")[2]).toHaveAttribute("aria-selected", "true");
+    // The page behind the open dialog is aria-hidden, so the rows need { hidden: true }.
+    expect(within(table).getAllByRole("row", { hidden: true })[2]).toHaveAttribute("aria-selected", "true");
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowDown" });
     expect(screen.getByRole("dialog")).toHaveTextContent("unknown client · gpt-old");
@@ -170,7 +171,8 @@ describe("debug page: clearing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
 
     expect(await screen.findByText("No debug rows yet")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Deleted 2 debug rows.");
+    // Other live regions (toasts, empty states) can be on the page too, so find the message by its text.
+    expect(screen.getByText("Deleted 2 debug rows.")).toHaveAttribute("role", "status");
     const deletes = fetchMock.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === "DELETE");
     expect(deletes).toHaveLength(1);
     expect(String(deletes[0][0])).toBe("/api/debug");
