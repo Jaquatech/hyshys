@@ -191,6 +191,95 @@ describe("RulesInbox toggles and bulk actions", () => {
   });
 });
 
+describe("RulesInbox bulk toolbar", () => {
+  function bulkBar(): HTMLElement {
+    return screen.getByRole("toolbar", { name: "Bulk actions" });
+  }
+
+  function barButton(name: string): HTMLElement {
+    return within(bulkBar()).getByRole("button", { name });
+  }
+
+  function selectAll(): HTMLInputElement {
+    return screen.getByRole("checkbox", { name: "Select all visible rules" }) as HTMLInputElement;
+  }
+
+  it("shows the toolbar with disabled buttons before anything is selected", async () => {
+    stubApi(routes());
+    renderInbox();
+    await list();
+
+    expect(bulkBar()).toHaveTextContent("None selected");
+    for (const name of ["Enable", "Disable", "Delete", "Clear"]) {
+      expect(barButton(name)).toBeDisabled();
+    }
+    expect(selectAll().checked).toBe(false);
+    expect(selectAll().indeterminate).toBe(false);
+  });
+
+  it("enables the bulk buttons after one selection, but keeps Delete off for a built-in", async () => {
+    stubApi(routes());
+    renderInbox();
+    await list();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Email" }));
+
+    expect(bulkBar()).toHaveTextContent("1 selected");
+    expect(barButton("Enable")).toBeEnabled();
+    expect(barButton("Disable")).toBeEnabled();
+    expect(barButton("Clear")).toBeEnabled();
+    expect(barButton("Delete")).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Acme" }));
+
+    expect(bulkBar()).toHaveTextContent("2 selected");
+    expect(barButton("Delete")).toBeEnabled();
+  });
+
+  it("selects every visible rule with the select-all checkbox, and clears on the second toggle", async () => {
+    stubApi(routes());
+    renderInbox();
+    await list();
+
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    expect(await rowNames()).toEqual(["Acme", "Project codes"]);
+
+    fireEvent.click(selectAll());
+    expect(bulkBar()).toHaveTextContent("2 selected");
+    expect(screen.getByRole("checkbox", { name: "Select Acme" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select Project codes" })).toBeChecked();
+    expect(selectAll().checked).toBe(true);
+
+    fireEvent.click(selectAll());
+    expect(bulkBar()).toHaveTextContent("None selected");
+    expect(screen.getByRole("checkbox", { name: "Select Acme" })).not.toBeChecked();
+  });
+
+  it("shows the select-all checkbox as indeterminate for a partial selection", async () => {
+    stubApi(routes());
+    renderInbox();
+    await list();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Acme" }));
+
+    expect(selectAll().indeterminate).toBe(true);
+    expect(selectAll().checked).toBe(false);
+  });
+
+  it("keeps the same toolbar element when the selection changes", async () => {
+    stubApi(routes());
+    renderInbox();
+    await list();
+
+    const before = bulkBar();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Acme" }));
+    expect(screen.getByRole("toolbar", { name: "Bulk actions" })).toBe(before);
+
+    fireEvent.click(barButton("Clear"));
+    expect(screen.getByRole("toolbar", { name: "Bulk actions" })).toBe(before);
+  });
+});
+
 describe("RulesInbox custom editor", () => {
   it("sends only the changed fields on Save", async () => {
     const calls = stubApi(
@@ -236,7 +325,7 @@ describe("RulesInbox custom editor", () => {
     renderInbox();
     await heading("Acme");
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Rule editor" })).getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("Delete rule?");
     expect(callsOf(calls, "DELETE")).toHaveLength(0);
@@ -310,7 +399,8 @@ describe("RulesInbox built-in editor", () => {
     expect(screen.getByText("[a-z]+@[a-z]+")).toBeInTheDocument();
     expect(screen.getByText("No checksum or date validation.")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Disable" }));
+    // The toolbar has a Disable button too, so the editor is searched on its own.
+    fireEvent.click(within(screen.getByRole("region", { name: "Rule editor" })).getByRole("button", { name: "Disable" }));
 
     await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
     expect(callsOf(calls, "PUT")[0]).toEqual(expect.objectContaining({ path: "/api/rules/1", body: { enabled: false } }));

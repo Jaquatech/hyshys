@@ -324,6 +324,7 @@ export function RulesInbox() {
           onBulkEnable={() => void bulkSetEnabled(true)}
           onBulkDisable={() => void bulkSetEnabled(false)}
           onBulkDelete={requestBulkDelete}
+          canDelete={checkedRules.some((r) => r.kind !== "builtin")}
           bulkNote={bulkNote}
           action={
             <Button onClick={() => setBuilderOpen(true)}>
