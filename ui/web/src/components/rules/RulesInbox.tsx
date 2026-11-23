@@ -301,7 +301,8 @@ export function RulesInbox() {
         </p>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+      {/* One column (list, then editor) below xl; the two columns from xl up. */}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[380px_minmax(0,1fr)]">
         <RuleListPane
           rules={visible}
           selectedId={selected?.id ?? null}
@@ -337,7 +338,7 @@ export function RulesInbox() {
         {!narrow && (
           <section
             aria-label="Rule editor"
-            className="min-w-0 rounded-lg border border-border bg-card p-5"
+            className="min-w-0 overflow-hidden rounded-lg border border-border bg-card p-5"
           >
             {editorPane}
           </section>

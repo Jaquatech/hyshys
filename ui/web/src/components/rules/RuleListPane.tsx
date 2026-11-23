@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Power, PowerOff, Trash2, X } from "lucide-react";
 import { RULE_FILTERS, type RuleFilter } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -133,23 +134,26 @@ export function RuleListPane({
         <span className="mr-auto min-w-0 truncate font-medium">
           {noneChecked ? "None selected" : `${checked.size} selected`}
         </span>
-        <Button size="sm" variant="outline" disabled={noneChecked} onClick={onBulkEnable}>
-          Enable
+        {/* Icon buttons with aria-label and title: four text buttons do not fit the 380 px column. */}
+        <Button size="icon" variant="outline" aria-label="Enable" title="Enable" disabled={noneChecked} onClick={onBulkEnable}>
+          <Power />
         </Button>
-        <Button size="sm" variant="outline" disabled={noneChecked} onClick={onBulkDisable}>
-          Disable
+        <Button size="icon" variant="outline" aria-label="Disable" title="Disable" disabled={noneChecked} onClick={onBulkDisable}>
+          <PowerOff />
         </Button>
         <Button
-          size="sm"
+          size="icon"
           variant="ghost"
+          aria-label="Delete"
+          title="Delete"
           className="text-destructive"
           disabled={noneChecked || !canDelete}
           onClick={onBulkDelete}
         >
-          Delete
+          <Trash2 />
         </Button>
-        <Button size="sm" variant="ghost" disabled={noneChecked} onClick={onClearChecked}>
-          Clear
+        <Button size="icon" variant="ghost" aria-label="Clear" title="Clear" disabled={noneChecked} onClick={onClearChecked}>
+          <X />
         </Button>
       </div>
       <div className="min-h-5">

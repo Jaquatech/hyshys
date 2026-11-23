@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Save, Trash2 } from "lucide-react";
 import { QuickTest } from "@/components/rules/QuickTest";
 import { ruleProblem } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
@@ -95,7 +95,7 @@ export function CustomRuleEditor({
   const patternId = `rule-pattern-${rule.id}`;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-semibold">{rule.name}</h2>
@@ -155,22 +155,30 @@ export function CustomRuleEditor({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => void save()} disabled={!canSave}>
-          Save
+      {/* Icon buttons: the name is in aria-label and title, so the row never overflows the panel. */}
+      <div className="flex flex-wrap gap-2">
+        <Button size="icon" aria-label="Save" title="Save" onClick={() => void save()} disabled={!canSave}>
+          <Save />
         </Button>
         <Button
           variant="outline"
+          size="icon"
+          aria-label="Duplicate"
+          title={dirty ? "Save or discard your changes first" : "Duplicate"}
           onClick={() => void copy()}
           disabled={dirty || copying}
-          title={dirty ? "Save or discard your changes first" : undefined}
         >
           <Copy />
-          Duplicate
         </Button>
-        <Button variant="ghost" className="text-destructive" onClick={() => onRequestDelete(rule)}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Delete"
+          title="Delete"
+          className="text-destructive"
+          onClick={() => onRequestDelete(rule)}
+        >
           <Trash2 />
-          Delete
         </Button>
       </div>
 

@@ -442,6 +442,25 @@ describe("RulesInbox built-in editor", () => {
   });
 });
 
+describe("RulesInbox editor actions", () => {
+  it("finds the icon buttons of a built-in and a custom rule by their names", async () => {
+    stubApi(routes());
+    const { unmount } = renderInbox("/rules?rule=1");
+    await heading("Email");
+    const builtinEditor = screen.getByRole("region", { name: "Rule editor" });
+    expect(within(builtinEditor).getByRole("button", { name: "Disable" })).toBeInTheDocument();
+    expect(within(builtinEditor).getByRole("button", { name: "Duplicate as custom rule" })).toBeInTheDocument();
+    unmount();
+
+    renderInbox("/rules?rule=9");
+    await heading("Project codes");
+    const customEditor = screen.getByRole("region", { name: "Rule editor" });
+    expect(within(customEditor).getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(within(customEditor).getByRole("button", { name: "Duplicate" })).toBeInTheDocument();
+    expect(within(customEditor).getByRole("button", { name: "Delete" })).toBeInTheDocument();
+  });
+});
+
 describe("RulesInbox quick test", () => {
   it("sends the draft rule and marks the matches", async () => {
     const calls = stubApi(
