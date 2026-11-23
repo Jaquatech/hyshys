@@ -25,3 +25,9 @@ ui/dist/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Worker workflow state
+.workers/
+
+# Python (workers)
+__pycache__/

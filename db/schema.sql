@@ -30,3 +30,16 @@ CREATE TABLE IF NOT EXISTS events (
   duration_ms INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
+
+-- Debug dry-runs. Holds prompt text, so it is purged by retention (HYSHYS_DEBUG_RETENTION_HOURS).
+-- Never store request headers or API keys here: payload and match data only.
+CREATE TABLE IF NOT EXISTS debug_events (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,  -- UI polls on this id
+  ts           TEXT NOT NULL DEFAULT (datetime('now')),
+  client       TEXT,
+  model        TEXT,
+  original     TEXT NOT NULL,   -- JSON: messages as received
+  cleaned      TEXT NOT NULL,   -- JSON: messages as they would be sent upstream
+  matches      TEXT NOT NULL    -- JSON: [{rule_id, rule_name, label, placeholder, start, end}]
+);
+CREATE INDEX IF NOT EXISTS idx_debug_events_ts ON debug_events(ts);

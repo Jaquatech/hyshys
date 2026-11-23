@@ -1,0 +1,32 @@
+# AGENTS.md: HysHys code map
+
+HysHys is a local-first privacy proxy for LLM APIs: it anonymizes prompts, forwards them, and restores the
+original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief: `docs/PHASE1_BRIEF.md`.
+
+## Layout
+| Path | What |
+|---|---|
+| `cmd/hyshys/main.go` | Entry point. Two listeners: live `HYSHYS_ADDR` (8787) and debug `HYSHYS_DEBUG_ADDR` (8790). |
+| `internal/` | Go packages (config, rules, session, upstream, store). One package per concern. |
+| `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
+| `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. React + Vite frontend arrives in Phase 2. |
+| `tools/workers/` | Worker dispatcher, ops runner, roles. Not product code. |
+
+## Rules
+- Live listener: anonymize, forward upstream with the client's own `Authorization` header, restore values.
+  It stores no prompt text and no keys. Events only: client, model, hit count, status, duration.
+- Debug listener: same pipeline, NEVER forwards upstream, stores payload and matches in `debug_events`
+  (no headers, no keys), replies `{"status":"ok"}`. Rows are purged after `HYSHYS_DEBUG_RETENTION_HOURS`.
+- Never print, log or commit keys, `.env` values, prompt text or placeholder maps.
+- Go: standard library first; only extra dependency is `modernc.org/sqlite`. Table-driven tests.
+- Node: built-in `node:sqlite`, Fastify. No ORM.
+
+## Recipes
+- Add a Go package: `internal/<name>/<name>.go` + `<name>_test.go`; add a row to the table above.
+- Add a rule detector: `internal/rules`, one regex + label + test cases (match and non-match).
+- Add an API route: `ui/src/` route file, register it in `ui/src/server.ts`, add a test.
+- Change the schema: edit `db/schema.sql` with `IF NOT EXISTS` / additive changes only.
+
+## Worker token rules
+Quiet test commands, read files by line range, no full diffs or logs in the conversation, one short summary at
+the end. Commands: `gofmt -l .`, `go vet ./...`, `go build ./...`, `go test ./...`, `npm --prefix ui run build`.

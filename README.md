@@ -25,7 +25,7 @@ Status: early development (Phase 1, core proxy).
 
 ```powershell
 # proxy
-go run ./cmd/hyshys          # listens on :8787, GET /healthz
+go run ./cmd/hyshys          # live :8787, debug :8790, GET /healthz on both
 
 # admin API (separate terminal)
 cd ui
@@ -33,7 +33,7 @@ npm install
 npm run dev                  # listens on :8788, GET /api/health
 ```
 
-Config via environment: `HYSHYS_ADDR` (default `127.0.0.1:8787`),
+Config via environment: `HYSHYS_ADDR` (live, default `127.0.0.1:8787`), `HYSHYS_DEBUG_ADDR` (default `127.0.0.1:8790`),
 `HYSHYS_UPSTREAM` (default `https://api.openai.com`), `HYSHYS_DB` (default `hyshys.db`).
 
 ## License

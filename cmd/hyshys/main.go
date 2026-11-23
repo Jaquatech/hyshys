@@ -14,16 +14,32 @@ func env(key, def string) string {
 	return def
 }
 
-func main() {
-	addr := env("HYSHYS_ADDR", "127.0.0.1:8787")
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+func health(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok", "name": "hyshys"})
-	})
-	// TODO(Phase 1): POST /v1/chat/completions, GET /v1/models (see docs/PHASE1_BRIEF.md)
+		json.NewEncoder(w).Encode(map[string]string{"status": "ok", "name": name})
+	}
+}
 
-	log.Printf("hyshys proxy listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, mux))
+func main() {
+	liveAddr := env("HYSHYS_ADDR", "127.0.0.1:8787")
+	debugAddr := env("HYSHYS_DEBUG_ADDR", "127.0.0.1:8790")
+
+	// Live: anonymize -> forward upstream -> deanonymize.
+	live := http.NewServeMux()
+	live.HandleFunc("GET /healthz", health("hyshys-live"))
+	// TODO(Phase 1): POST /v1/chat/completions, GET /v1/models
+
+	// Debug: anonymize, record full detail to SQLite (debug_events), NEVER forward upstream.
+	// Replies with a minimal {"status":"ok"}; the details are viewed in the admin UI.
+	debug := http.NewServeMux()
+	debug.HandleFunc("GET /healthz", health("hyshys-debug"))
+	// TODO(Phase 1): POST /v1/chat/completions -> dry-run, store payload/matches, return ok
+
+	go func() {
+		log.Printf("hyshys debug listening on %s", debugAddr)
+		log.Fatal(http.ListenAndServe(debugAddr, debug))
+	}()
+	log.Printf("hyshys live listening on %s", liveAddr)
+	log.Fatal(http.ListenAndServe(liveAddr, live))
 }

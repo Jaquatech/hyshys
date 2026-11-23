@@ -6,7 +6,8 @@ Target: Windows, Go 1.22+, standard library preferred. MIT licensed. Keep depend
 the only allowed third-party dependency is `modernc.org/sqlite` (pure Go, no CGO).
 
 ## Goal
-A proxy on `127.0.0.1:8787` that accepts OpenAI-style requests, anonymizes sensitive values,
+A proxy with two listeners: **live** on `127.0.0.1:8787` and **debug** on `127.0.0.1:8790`
+(debug is enabled by default). The live listener accepts OpenAI-style requests, anonymizes sensitive values,
 forwards to a configurable upstream, and restores the original values in the response.
 
 ## Tasks (do in order, one commit each)
@@ -25,11 +26,22 @@ forwards to a configurable upstream, and restores the original values in the res
    per request (client, model, hits, status, duration_ms). Never log prompt text or mappings.
 7. **Windows build**: `go build -o bin/hyshys.exe ./cmd/hyshys` works; document in README.
 
+8. **Debug listener** (`HYSHYS_DEBUG_ADDR`, default `127.0.0.1:8790`): same anonymization pipeline,
+   but NEVER forwards upstream. Insert one `debug_events` row (original messages, cleaned messages,
+   match list with rule and position) and reply with only `{"status":"ok"}`. Do not read, log or store
+   the `Authorization` header or any other header.
+9. **Retention**: delete `debug_events` older than `HYSHYS_DEBUG_RETENTION_HOURS` (default 24), checked hourly.
+
 ## Acceptance
 - `go vet ./...` and `go test ./...` pass.
 - Manual test against Ollama (`HYSHYS_UPSTREAM=http://localhost:11434`): a prompt containing an email
   address reaches the upstream with `<EMAIL_1>` and the reply shows the real email again.
-- No API keys or prompt contents written to disk or logs.
+- No API keys or prompt contents written to disk or logs, except prompt text in `debug_events`.
+- A request to port 8790 never produces an outbound connection (test with an unreachable upstream).
+
+## Client model
+HysHys is client-agnostic. A client chooses the live or debug base URL itself; the proxy has no
+special message handling. Client-side switching (for example in AgentDesk) is a separate project.
 
 ## Out of scope
 Streaming, NER, admin UI, auth on the proxy itself.
