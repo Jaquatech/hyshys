@@ -11,6 +11,7 @@ import (
 	"hyshys/internal/envfile"
 	"hyshys/internal/proxy"
 	"hyshys/internal/rules"
+	"hyshys/internal/ruleset"
 	"hyshys/internal/session"
 	"hyshys/internal/store"
 	"hyshys/internal/version"
@@ -26,6 +27,7 @@ import (
 const (
 	sessionTTL      = 30 * time.Minute
 	purgeInterval   = time.Minute
+	rulesInterval   = time.Second
 	readHeaderLimit = 10 * time.Second
 	shutdownTimeout = 5 * time.Second
 )
@@ -52,8 +54,16 @@ func run() error {
 	}
 	defer st.Close()
 
+	// Rules come from the database. Without them the proxy would pass prompts through unanonymized,
+	// so a failure to load them at startup stops the program.
+	set := ruleset.New(st)
+	if _, err := set.Refresh(); err != nil {
+		return fmt.Errorf("load rules: %w", err)
+	}
+	logRules(set)
+
 	sessions := session.NewStore(sessionTTL, nil)
-	live, debug := buildHandlers(cfg, st, sessions)
+	live, debug := buildHandlers(cfg, st, sessions, set)
 	liveSrv := newServer(cfg.LiveAddr, live)
 	debugSrv := newServer(cfg.DebugAddr, debug)
 
@@ -70,6 +80,12 @@ func run() error {
 		purgeLoop(ctx, st, sessions, cfg.DebugRetention)
 	}()
 
+	rulesDone := make(chan struct{})
+	go func() {
+		defer close(rulesDone)
+		set.Run(ctx, rulesInterval)
+	}()
+
 	failed := make(chan error, 2)
 	go serve(liveSrv, failed)
 	go serve(debugSrv, failed)
@@ -82,23 +98,53 @@ func run() error {
 	stop()
 	shutdown(liveSrv, debugSrv)
 	<-purgeDone
+	<-rulesDone
 	return serveErr
 }
 
-// buildHandlers returns the two top-level handlers, one per listener.
-func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store) (live, debug http.Handler) {
-	opts := proxy.Options{Upstream: cfg.Upstream, Rules: rules.Builtin(), Sessions: sessions, Log: st}
-	live = withRoutes("hyshys-live", proxy.NewLive(opts))
-	debug = withRoutes("hyshys-debug", proxy.NewDebug(opts))
+// logRules reports how many rules loaded and each build error. Error texts name the rule, never the pattern.
+func logRules(set *ruleset.Set) {
+	_, loaded, errs := set.Status()
+	log.Printf("rules: %d loaded", loaded)
+	for _, e := range errs {
+		log.Printf("rules: %s", e)
+	}
+}
+
+// buildHandlers returns the two top-level handlers, one per listener. Both read rules from set on every request.
+func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, set *ruleset.Set) (live, debug http.Handler) {
+	opts := proxy.Options{
+		Upstream:   cfg.Upstream,
+		Rules:      rules.Builtin(),
+		RuleSource: set.Rules,
+		RuleStatus: func() proxy.RuleStatus { return ruleStatus(set) },
+		Sessions:   sessions,
+		Log:        st,
+	}
+	live = withRoutes("hyshys-live", proxy.NewLive(opts), false)
+	debug = withRoutes("hyshys-debug", proxy.NewDebug(opts), true)
 	return live, debug
 }
 
-// withRoutes adds the health and version routes and mounts the API under /v1/.
-func withRoutes(name string, api http.Handler) http.Handler {
+// ruleStatus describes the current rule snapshot for GET /rules/status. Errors is never nil.
+func ruleStatus(set *ruleset.Set) proxy.RuleStatus {
+	ver, loaded, errs := set.Status()
+	if errs == nil {
+		errs = []string{}
+	}
+	return proxy.RuleStatus{Version: ver, Loaded: loaded, Errors: errs}
+}
+
+// withRoutes adds the health and version routes and mounts the API under /v1/. With tester set, the
+// rule routes (/rules/status, /rules/test) are mounted too; the live listener never serves them.
+func withRoutes(name string, api http.Handler, tester bool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health(name))
 	mux.HandleFunc("GET /version", version.Handler())
 	mux.Handle("/v1/", api)
+	if tester {
+		mux.Handle("/rules/", api)
+	}
 	return mux
 }
 

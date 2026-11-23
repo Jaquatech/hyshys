@@ -6,7 +6,7 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 ## Layout
 | Path | What |
 |---|---|
-| `cmd/hyshys/main.go` | Entry point. Wires the listeners: live `HYSHYS_ADDR` (8787) and debug `HYSHYS_DEBUG_ADDR` (8790). |
+| `cmd/hyshys/main.go` | Entry point. Wires the listeners: live `HYSHYS_ADDR` (8787) and debug `HYSHYS_DEBUG_ADDR` (8790). Loads rules via `ruleset` at start and refreshes them every second; `/rules/` (status, test) is mounted on the debug listener only. |
 | `internal/` | Go packages (config, rules, session, upstream, store). One package per concern. |
 | `internal/version` | Build version (`Version`, set with `-ldflags -X`); `GET /version` on both listeners. |
 | `internal/config` | `Load(getenv)`: settings from `HYSHYS_*` environment variables, with defaults and validation. |
