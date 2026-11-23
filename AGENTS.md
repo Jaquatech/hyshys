@@ -10,6 +10,7 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/` | Go packages (config, rules, session, upstream, store). One package per concern. |
 | `internal/version` | Build version (`Version`, set with `-ldflags -X`); `GET /version` on both listeners. |
 | `internal/config` | `Load(getenv)`: settings from `HYSHYS_*` environment variables, with defaults and validation. |
+| `internal/envfile` | Reads a `.env` file, keeps only `HYSHYS_*` keys (other lines are dropped unread), `Getenv` gives real env vars priority. |
 | `internal/rules` | Built-in detectors (email, IPv4, phone) and `Find`, which returns non-overlapping matches sorted by offset. |
 | `internal/store` | Opens the shared SQLite file (WAL), applies the schema, writes `events` (metadata) and `debug_events` (payload), purges old debug rows. |
 | `internal/session` | In-memory per-session placeholder map (`<EMAIL_1>` ↔ original) with TTL. Imports no other `hyshys` package. |
