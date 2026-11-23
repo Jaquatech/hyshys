@@ -234,13 +234,17 @@ func TestLiveChatAnonymizesForwardsAndRestores(t *testing.T) {
 	}
 
 	events, _ := log.snapshot()
-	want := store.Event{SessionID: "s1", Client: "agentdesk", Model: "m", Hits: 2, Status: 200}
+	want := store.Event{
+		SessionID: "s1", Client: "agentdesk", Model: "m", Hits: 2, Status: 200,
+		Upstream: strings.TrimPrefix(url, "http://"),
+		RuleHits: []store.RuleHit{{Name: "email", Label: "EMAIL", Hits: 1}, {Name: "ipv4", Label: "IPV4", Hits: 1}},
+	}
 	if len(events) != 1 {
 		t.Fatalf("events = %d, want 1", len(events))
 	}
 	got := events[0]
 	got.DurationMS = 0
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("event = %+v, want %+v", got, want)
 	}
 }
@@ -472,12 +476,13 @@ func TestDebugStoresPayloadWithoutUpstream(t *testing.T) {
 		Placeholder string `json:"placeholder"`
 		Start       int    `json:"start"`
 		End         int    `json:"end"`
+		Value       string `json:"value"`
 	}
 	var matches []wantMatch
 	if err := json.Unmarshal([]byte(d.Matches), &matches); err != nil {
 		t.Fatalf("Matches is not JSON: %v", err)
 	}
-	want := []wantMatch{{Message: 0, RuleName: "email", Label: "EMAIL", Placeholder: "<EMAIL_1>", Start: 5, End: 19}}
+	want := []wantMatch{{Message: 0, RuleName: "email", Label: "EMAIL", Placeholder: "<EMAIL_1>", Start: 5, End: 19, Value: "jan@example.fi"}}
 	if !reflect.DeepEqual(matches, want) {
 		t.Errorf("Matches = %+v, want %+v", matches, want)
 	}
