@@ -1,33 +1,69 @@
-import { useState } from "react";
-import { DebugDetail } from "@/components/debug/debug-detail";
-import { DebugList } from "@/components/debug/debug-list";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { DebugDialog } from "@/components/debug/debug-dialog";
 import { EmptyState } from "@/components/debug/empty-state";
+import { FilterBar } from "@/components/debug/filter-bar";
+import { type DebugFilters, debugFiltersToParams, filtersActive, parseDebugFilters } from "@/components/debug/filters";
+import { RunsTable } from "@/components/debug/runs-table";
 import { useDebugFeed } from "@/components/debug/use-debug-feed";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { clearDebug } from "@/lib/api";
+import { clearDebugRuns, getDebugFilters, type DebugFilterOptions } from "@/lib/api-debug";
 import { messageOf } from "@/lib/use-poll";
 
-// Master/detail view of the debug listener's stored payloads.
+// Debug runs: a filter bar, a table of runs and a dialog with one run's input and cleaned payload.
 export function DebugPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useMemo(() => parseDebugFilters(searchParams), [searchParams]);
   const [paused, setPaused] = useState(false);
-  const feed = useDebugFeed(paused);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [openId, setOpenId] = useState<number | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [options, setOptions] = useState<DebugFilterOptions | null>(null);
 
-  // Until a row is picked, the newest one is shown.
-  const selected = feed.events.find((e) => e.id === selectedId) ?? feed.events[0] ?? null;
+  const feed = useDebugFeed(filters, paused || openId !== null || confirmOpen);
+  const openRun = feed.runs.find((run) => run.id === openId) ?? null;
+  const active = filtersActive(filters);
+  const empty = feed.loaded && feed.runs.length === 0 && !feed.error;
+
+  useEffect(() => {
+    let current = true;
+    getDebugFilters().then(
+      (value) => {
+        if (current) setOptions(value);
+      },
+      (err: unknown) => {
+        if (current) setNotice(messageOf(err));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  // A change of one or more filters goes into the URL, so the view can be shared and reloaded.
+  const change = (patch: Partial<DebugFilters>) =>
+    setSearchParams((prev) => debugFiltersToParams({ ...parseDebugFilters(prev), ...patch }), { replace: true });
+  const reset = () => setSearchParams(new URLSearchParams(), { replace: true });
+
+  // Moves the dialog to the previous (-1) or next (+1) loaded run.
+  const step = (delta: -1 | 1) => {
+    if (openRun === null) return;
+    const index = feed.runs.findIndex((run) => run.id === openRun.id);
+    const next = feed.runs[index + delta];
+    if (next) setOpenId(next.id);
+  };
 
   const clearAll = async () => {
     setClearing(true);
     try {
-      const { deleted } = await clearDebug();
+      const { deleted } = await clearDebugRuns();
       feed.removeAll();
-      setSelectedId(null);
+      setOpenId(null);
       setNotice(`Deleted ${deleted} debug ${deleted === 1 ? "row" : "rows"}.`);
       setConfirmOpen(false);
     } catch (err) {
@@ -49,11 +85,13 @@ export function DebugPage() {
             <Switch id="debug-pause" checked={paused} onCheckedChange={setPaused} />
             <Label htmlFor="debug-pause">Pause auto refresh</Label>
           </div>
-          <Button variant="destructive" size="sm" onClick={() => setConfirmOpen(true)} disabled={feed.events.length === 0}>
+          <Button variant="destructive" size="sm" onClick={() => setConfirmOpen(true)} disabled={feed.runs.length === 0}>
             Clear all debug data
           </Button>
         </div>
       </div>
+
+      <FilterBar filters={filters} options={options} onChange={change} onReset={reset} />
 
       {notice && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -61,23 +99,38 @@ export function DebugPage() {
         </p>
       )}
 
-      {feed.loaded && feed.events.length === 0 && !feed.error ? (
-        <EmptyState />
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <DebugList
-            events={feed.events}
-            selectedId={selected?.id ?? null}
-            onSelect={setSelectedId}
-            loaded={feed.loaded}
-            error={feed.error}
-            hasMore={feed.hasMore}
-            loadingMore={feed.loadingMore}
-            onLoadMore={() => void feed.loadMore()}
-          />
-          {selected && <DebugDetail event={selected} />}
-        </div>
+      {empty && !active && <EmptyState />}
+      {empty && active && (
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm">
+            <p className="text-muted-foreground">No runs match these filters.</p>
+            <Button variant="ghost" size="sm" onClick={reset}>
+              Reset filters
+            </Button>
+          </CardContent>
+        </Card>
       )}
+      {!empty && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Runs</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RunsTable
+              runs={feed.runs}
+              selectedId={openRun?.id ?? null}
+              onOpen={setOpenId}
+              loaded={feed.loaded}
+              error={feed.error}
+              hasMore={feed.hasMore}
+              loadingMore={feed.loadingMore}
+              onLoadMore={() => void feed.loadMore()}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      <DebugDialog run={openRun} onClose={() => setOpenId(null)} onStep={step} />
 
       <Dialog open={confirmOpen} onOpenChange={(open) => !clearing && setConfirmOpen(open)}>
         <DialogContent>
