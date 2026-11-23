@@ -9,12 +9,12 @@ import (
 
 func TestHandler(t *testing.T) {
 	tests := []struct {
-		name    string
-		version string
-		want    string
+		name     string
+		override *string // nil leaves Version untouched (the build default)
+		want     string
 	}{
-		{name: "default", version: "0.0.1", want: "0.0.1"},
-		{name: "override", version: "9.9.9", want: "9.9.9"},
+		{name: "default", override: nil, want: "0.0.1"},
+		{name: "override", override: strPtr("9.9.9"), want: "9.9.9"},
 	}
 
 	orig := Version
@@ -22,7 +22,9 @@ func TestHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			Version = tt.version
+			if tt.override != nil {
+				Version = *tt.override
+			}
 
 			req := httptest.NewRequest(http.MethodGet, "/version", nil)
 			rec := httptest.NewRecorder()
@@ -50,3 +52,5 @@ func TestHandler(t *testing.T) {
 		})
 	}
 }
+
+func strPtr(s string) *string { return &s }
