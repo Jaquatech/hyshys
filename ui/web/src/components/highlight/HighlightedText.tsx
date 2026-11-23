@@ -43,7 +43,7 @@ export function HighlightedText({ text, matches, activeIndex = null, onHover }: 
   if (pos < text.length) nodes.push(text.slice(pos));
 
   return (
-    <pre className="min-h-16 whitespace-pre-wrap break-words rounded-md border border-border bg-background p-3 font-mono text-sm leading-relaxed text-foreground">
+    <pre className="whitespace-pre-wrap break-words font-mono text-sm leading-relaxed text-foreground">
       {nodes}
     </pre>
   );

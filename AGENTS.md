@@ -37,8 +37,9 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `ui/web/src/lib/rulebuilder.ts` | Pure helpers for the guided rule builder: pattern from an example, markers, prefix, the RE2 syntax check, label coercion, word list, `buildDrafts`. |
 | `ui/web/src/components/rules/` | Rules page: `RulesList` (table, enable switch with rollback, delete confirm), `RulesTable`, and the 3-step `RuleBuilder` dialog that checks drafts with `testRules`. |
 | `ui/web/src/lib/tester.ts` | Tester helpers (pure): request building, label coercion, label colours, valid char-offset matches, cleaned-text segments. |
-| `ui/web/src/pages/TesterPage.tsx` | Tester page: saved or draft rules (left), test text and live results (right), via `testRules`; nothing is saved. |
-| `ui/web/src/components/tester/` | Tester panels (`SavedRules`, `DraftRules`, `MatchTable`, `CleanedOutput`, `RuleStatsTable`) and `use-live-test.ts` (300 ms debounce, abort, stale answers ignored). `TesterPage.test.tsx` lives here. |
+| `ui/web/src/lib/api-tester.ts` | Tester contract (v2): types, `listBuiltinRules`, `runTester` (`POST /api/test`), `buildRunRules` (drafts first, then selected rules in engine order), `enginePriority`, `formatNanos` ("412 ns", "12.4 µs", "1.25 ms"), session storage of the selection. |
+| `ui/web/src/pages/TesterPage.tsx` | Tester page (regex101 style): saved rules with master checkbox and detail dialog (left), test text and run controls (centre), highlighted text and combined matches table (right), cleaned output below; nothing is saved. |
+| `ui/web/src/components/tester/` | Tester panels: `RulesPanel`, `RuleDialog`, `DraftRules`, `TextPanel`, `MatchesTable`, `CleanedOutput`; hooks `use-tester-rules.ts` (loads rules and built-ins, selection) and `use-tester-run.ts` (300 ms debounce, abort, stale answers ignored). `TesterPage.test.tsx` and `tester-helpers.test.ts` live here. |
 | `ui/web/src/components/highlight/HighlightedText.tsx` | Text with matches in `<mark>` (colour `hl-0`..`hl-5` per label); skips invalid or overlapping matches. |
 | `ui/web/src/index.css` | Aurora dark theme tokens (CSS variables) and the `hl-0`..`hl-5` highlight classes. |
 | `ui/web/src/components/ui/` | shadcn-style components (copy-paste model, hand-written). |
