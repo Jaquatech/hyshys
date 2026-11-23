@@ -48,7 +48,7 @@ describe("debug page: table", () => {
 });
 
 describe("debug page: dialog", () => {
-  it("opens on row click with side by side by default, marks the matched value and highlights the row", async () => {
+  it("opens on the compare tab, marks the matched value and highlights the row", async () => {
     stubApi({ runs: () => ({ items: [emailRun, rawRun], next_before: null }) });
     renderDebugPage();
     const table = await screen.findByRole("table", { name: "Debug runs" });
@@ -58,11 +58,94 @@ describe("debug page: dialog", () => {
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("claude-code · claude-sonnet");
-    expect(within(dialog).getByRole("tab", { name: "Side by side" })).toHaveAttribute("data-state", "active");
+    expect(within(dialog).getByRole("tab", { name: "Compare" })).toHaveAttribute("data-state", "active");
     // One changed line per side: the content line.
     expect(dialog.querySelectorAll('[data-changed="true"]')).toHaveLength(2);
     expect(within(dialog).getByText("anna@example.com", { selector: "mark" })).toBeInTheDocument();
     expect(row).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("stacks Original above Cleaned in one column, not side by side", async () => {
+    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
+    renderDebugPage();
+    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
+    const dialog = await screen.findByRole("dialog");
+
+    const original = within(dialog).getByRole("heading", { name: "Original" });
+    const cleaned = within(dialog).getByRole("heading", { name: "Cleaned" });
+    expect(original.compareDocumentPosition(cleaned) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const column = original.closest("section")?.parentElement;
+    expect(column).toBe(cleaned.closest("section")?.parentElement);
+    expect(column?.className).not.toContain("grid-cols-2");
+    expect(column?.className).toContain("flex-col");
+    expect(dialog.querySelector(".grid-cols-2")).toBeNull();
+  });
+
+  it("wraps long lines in the payload blocks and keeps the dialog inside the window", async () => {
+    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
+    renderDebugPage();
+    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
+    const dialog = await screen.findByRole("dialog");
+
+    const blocks = dialog.querySelectorAll("pre");
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      expect(block.className).toContain("whitespace-pre-wrap");
+      expect(block.className).toContain("break-words");
+    }
+    expect(dialog.className).toContain("max-h-[90dvh]");
+    expect(dialog.className).toContain("w-[min(96vw,1100px)]");
+    expect(dialog.className).not.toContain("overflow-x-auto");
+    expect(dialog.className).toContain("overflow-hidden");
+  });
+
+  it("puts the two copy buttons in one flex row and leaves room for the close button", async () => {
+    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
+    renderDebugPage();
+    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
+    const dialog = await screen.findByRole("dialog");
+
+    const copyOriginal = within(dialog).getByRole("button", { name: "Copy original" });
+    const copyCleaned = within(dialog).getByRole("button", { name: "Copy cleaned" });
+    expect(copyOriginal.parentElement).toBe(copyCleaned.parentElement);
+    expect(copyOriginal.parentElement?.className).toContain("flex");
+    expect(copyOriginal.parentElement?.className).toContain("gap-2");
+    const header = copyOriginal.closest("[class*='pr-12']");
+    expect(header).not.toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
+  it("switches tabs and shows the original and cleaned payloads alone", async () => {
+    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
+    renderDebugPage();
+    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.mouseDown(within(dialog).getByRole("tab", { name: "Cleaned" }), { button: 0, ctrlKey: false });
+    expect(within(dialog).getByRole("tab", { name: "Cleaned" })).toHaveAttribute("data-state", "active");
+    expect(within(dialog).queryByRole("heading", { name: "Original" })).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/<EMAIL_1>/, { selector: "pre" })).toBeInTheDocument();
+  });
+
+  it("truncates long matched values with a title in the matches table", async () => {
+    const longValue = "anna.with.a.very.long.address.that.goes.on.and.on@example.com";
+    const longRun = {
+      ...emailRun,
+      original: { messages: [{ role: "user", content: `write to ${longValue}` }] },
+      matches: [
+        { message: 0, rule_name: "email", label: "EMAIL", placeholder: "<EMAIL_1>", start: 9, end: 9 + longValue.length, part: null, value: longValue },
+      ],
+    };
+    stubApi({ runs: () => ({ items: [longRun], next_before: null }) });
+    renderDebugPage();
+    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.mouseDown(within(dialog).getByRole("tab", { name: "Matches" }), { button: 0, ctrlKey: false });
+
+    const cell = within(dialog).getByText(longValue, { selector: "code" });
+    expect(cell.closest("td")).toHaveAttribute("title", longValue);
+    expect(cell.closest("td")?.className).toContain("truncate");
+    expect(dialog.querySelector("table")?.className).toContain("table-fixed");
   });
 
   it("shows the matches with their original value", async () => {
