@@ -27,6 +27,12 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `ui/web/` | Frontend project (own `package.json`): Vite + React 18 + TypeScript + Tailwind v4, see "Frontend" below. |
 | `ui/web/src/lib/api.ts` | Typed fetch wrapper `api()` and one function per admin route; `ApiError` for non-2xx. Types in `lib/types.ts`. |
 | `ui/web/src/lib/offsets.ts` | `byteToCharOffsets`: the Go engine's UTF-8 byte offsets to JavaScript string indices. |
+| `ui/web/src/lib/linediff.ts` | `lineDiff`: line-based diff (LCS) for the debug side-by-side view; flags changed lines on both sides. |
+| `ui/web/src/lib/payload.ts` | Debug payload helpers: `formatPayload` (2-space JSON), `parseMatches`, `matchValue` (original text of a match). |
+| `ui/web/src/lib/time.ts` | `relativeTime` ("2 min ago"), `localTime`, `parseServerTime` (SQLite UTC text). |
+| `ui/web/src/lib/use-poll.ts`, `use-now.ts` | Hooks: `usePoll` (load now and every N ms, keeps last data on error), `useNow` (ticking clock). |
+| `ui/web/src/components/debug/` | Debug page parts: list, detail, side-by-side, matches table, copy button, empty state (curl), `use-debug-feed.ts` (paging, 5 s polling). |
+| `ui/web/src/components/dashboard/` | Dashboard cards: stat cards, top models bars, rules status (`/api/health`), recent requests; `status.ts` badge colours. |
 | `ui/web/src/index.css` | Aurora dark theme tokens (CSS variables) and the `hl-0`..`hl-5` highlight classes. |
 | `ui/web/src/components/ui/` | shadcn-style components (copy-paste model, hand-written). |
 | `ui/web/src/components/layout/app-shell.tsx` | Sidebar, header and `<Outlet/>`; routes are in `ui/web/src/App.tsx`, pages in `ui/web/src/pages/`. |
