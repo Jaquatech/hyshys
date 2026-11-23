@@ -1,37 +1,117 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DashboardPage } from "@/pages/DashboardPage";
-import { statusVariant } from "./status";
+import type { DashboardEvent, DashboardSession, DashboardStats, RuleStatus } from "@/lib/api-dashboard";
 
-const stats = {
+const series = [
+  { ts: "2026-01-10T10:00:00Z", events: 2, hits: 1, errors: 0 },
+  { ts: "2026-01-10T11:00:00Z", events: 5, hits: 3, errors: 1 },
+];
+
+const stats: DashboardStats = {
   events_total: 1234,
   events_last_hour: 12,
   hits_total: 56,
   debug_total: 7,
-  sessions_total: 3,
-  top_models: [
-    { model: "claude-sonnet", count: 10 },
-    { model: "gpt-4o", count: 5 },
+  sessions_total: 9,
+  top_models: [{ model: "claude-sonnet", count: 10 }],
+  window_hours: 24,
+  sessions_active: 3,
+  events_window: 40,
+  hits_window: 21,
+  errors_window: 2,
+  avg_duration_ms: 812.4,
+  series,
+  top_rules: [
+    { rule_name: "email", label: "EMAIL", hits: 8, events: 5 },
+    { rule_name: "ipv4", label: "IP", hits: 4, events: 2 },
+  ],
+  upstreams: [
+    { upstream: "api.anthropic.com", model: "claude-sonnet", count: 30, errors: 2, avg_ms: 700 },
+    { upstream: "api.openai.com", model: "gpt-4o", count: 10, errors: 0, avg_ms: null },
   ],
 };
 
-const events = [
-  { id: 4, session_id: "s", ts: "2026-01-10 11:59:00", client: "claude-code", model: "claude-sonnet", hits: 2, status: 200, duration_ms: 812 },
-  { id: 3, session_id: null, ts: "2026-01-10 11:58:00", client: null, model: null, hits: 0, status: 404, duration_ms: null },
-  { id: 2, session_id: null, ts: "2026-01-10 11:57:00", client: "cli", model: "gpt-4o", hits: 1, status: 502, duration_ms: 30 },
-  { id: 1, session_id: null, ts: "2026-01-10 11:56:00", client: "cli", model: "gpt-4o", hits: 0, status: null, duration_ms: 5 },
+const sessions: DashboardSession[] = [
+  {
+    id: "s1",
+    client: "claude-code",
+    model: "claude-sonnet",
+    upstream: "api.anthropic.com",
+    first_ts: "2026-01-10 11:00:00",
+    last_ts: "2026-01-10 11:59:00",
+    events: 4,
+    hits: 2,
+    errors: 1,
+    active: true,
+  },
+  {
+    id: "s2",
+    client: "cli",
+    model: "gpt-4o",
+    upstream: "api.openai.com",
+    first_ts: "2026-01-10 11:30:00",
+    last_ts: "2026-01-10 11:58:00",
+    events: 2,
+    hits: 0,
+    errors: 0,
+    active: true,
+  },
+];
+
+const rules: RuleStatus = { version: 3, loaded: 5, errors: [] };
+
+const failed: DashboardEvent[] = [
+  {
+    id: 3,
+    session_id: null,
+    ts: "2026-01-10 11:58:00",
+    client: null,
+    model: "gpt-4o",
+    hits: 0,
+    status: null,
+    duration_ms: null,
+    upstream: "api.openai.com",
+    error: "upstream_timeout",
+  },
+  {
+    id: 2,
+    session_id: null,
+    ts: "2026-01-10 11:57:00",
+    client: null,
+    model: "claude-sonnet",
+    hits: 1,
+    status: 502,
+    duration_ms: 30,
+    upstream: "api.anthropic.com",
+    error: "upstream_5xx",
+  },
+  {
+    id: 1,
+    session_id: null,
+    ts: "2026-01-10 11:56:00",
+    client: null,
+    model: "gpt-4o",
+    hits: 0,
+    status: 404,
+    duration_ms: 5,
+    upstream: "api.openai.com",
+    error: null,
+  },
 ];
 
 type Answer = { status: number; body: unknown };
+type Routes = Partial<Record<"/api/stats" | "/api/sessions" | "/api/rules/status" | "/api/events", Answer>>;
 
-// Answers each admin route; a route can be changed per test.
-function stubApi(routes: Partial<Record<"/api/stats" | "/api/events" | "/api/health", Answer>>) {
-  const defaults: Record<string, Answer> = {
+// Answers each admin route by path; a route can be overridden per test. Query strings are read from the URL.
+function stubApi(overrides: Routes = {}) {
+  const answers: Record<string, Answer> = {
     "/api/stats": { status: 200, body: stats },
-    "/api/events": { status: 200, body: { items: events, next_before: null } },
-    "/api/health": { status: 200, body: { status: "ok", name: "hyshys-ui" } },
+    "/api/sessions": { status: 200, body: sessions },
+    "/api/rules/status": { status: 200, body: rules },
+    "/api/events": { status: 200, body: { items: failed, next_before: null } },
+    ...overrides,
   };
-  const answers: Record<string, Answer | undefined> = { ...defaults, ...routes };
   const fetchMock = vi.fn(async (input: string) => {
     const path = new URL(input, "http://local").pathname;
     const answer = answers[path];
@@ -45,129 +125,303 @@ function stubApi(routes: Partial<Record<"/api/stats" | "/api/events" | "/api/hea
   return fetchMock;
 }
 
+// The request URLs sent to one path, with their query strings.
+function callsTo(fetchMock: ReturnType<typeof stubApi>, path: string): string[] {
+  return fetchMock.mock.calls
+    .map((c) => String(c[0]))
+    .filter((url) => new URL(url, "http://local").pathname === path);
+}
+
+// The Card whose title is given (CardTitle -> CardHeader -> Card).
+function card(title: string): HTMLElement {
+  const el = screen.getByText(title).parentElement?.parentElement;
+  if (!el) throw new Error(`no card titled ${title}`);
+  return el;
+}
+
+// One KPI tile inside the window card, found by its label.
+function tile(label: string): HTMLElement {
+  const el = within(card("Last 24 h")).getByText(label).parentElement;
+  if (!el) throw new Error(`no tile ${label}`);
+  return el;
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  delete (document as unknown as Record<string, unknown>).visibilityState;
 });
 
-describe("dashboard cards", () => {
-  it("shows the numbers from stats", async () => {
-    stubApi({});
+describe("hero and KPI tiles", () => {
+  it("shows sessions_active as the big number and the total under it", async () => {
+    stubApi();
     render(<DashboardPage />);
 
-    const card = (label: string) => screen.getByText(label).parentElement as HTMLElement;
-    expect(await screen.findByText("1,234")).toBeInTheDocument();
-    expect(card("Events")).toHaveTextContent("1,234");
-    expect(card("Last hour")).toHaveTextContent("12");
-    expect(card("Rule hits")).toHaveTextContent("56");
-    expect(card("Debug rows")).toHaveTextContent("7");
-    expect(card("Active sessions")).toHaveTextContent("3");
+    expect(await screen.findByText("9 sessions in total")).toBeInTheDocument();
+    expect(within(card("AI sessions")).getByText("3")).toBeInTheDocument();
+    expect(within(card("AI sessions")).getByText("active now")).toBeInTheDocument();
   });
 
-  it("scales the top model bars to the largest count", async () => {
-    stubApi({});
+  it("shows the window numbers in the KPI tiles", async () => {
+    stubApi();
     render(<DashboardPage />);
 
-    const bars = await screen.findAllByTestId("model-bar");
+    expect(await within(card("Last 24 h")).findByText("40")).toBeInTheDocument();
+    expect(within(tile("Requests")).getByText("40")).toBeInTheDocument();
+    expect(within(tile("Rule hits")).getByText("21")).toBeInTheDocument();
+    expect(within(tile("Avg upstream time")).getByText("812")).toBeInTheDocument();
+    expect(within(tile("Avg upstream time")).getByText("ms")).toBeInTheDocument();
+  });
+
+  it("marks the error tile red when errors are above zero", async () => {
+    stubApi();
+    render(<DashboardPage />);
+
+    const errors = await within(card("Last 24 h")).findByText("2");
+    expect(errors).toHaveClass("text-destructive");
+    expect(tile("Errors")).toHaveAttribute("data-danger", "true");
+  });
+
+  it("keeps the error tile neutral and shows '-' for a null average", async () => {
+    stubApi({ "/api/stats": { status: 200, body: { ...stats, errors_window: 0, avg_duration_ms: null } } });
+    render(<DashboardPage />);
+
+    const errors = await within(card("Last 24 h")).findByText("0");
+    expect(errors).not.toHaveClass("text-destructive");
+    expect(tile("Errors")).not.toHaveAttribute("data-danger");
+    expect(within(tile("Avg upstream time")).getByText("-")).toBeInTheDocument();
+  });
+});
+
+describe("activity chart", () => {
+  it("draws one point per hour and puts the hour numbers in a title", async () => {
+    stubApi();
+    render(<DashboardPage />);
+
+    const hero = card("AI sessions");
+    expect(await within(hero).findAllByTestId("chart-point")).toHaveLength(2);
+    const titles = Array.from(hero.querySelectorAll("title")).map((t) => t.textContent ?? "");
+    expect(titles[1]).toContain("5 events, 3 hits, 1 errors");
+  });
+
+  it("shows a tooltip with the hour's numbers on hover", async () => {
+    stubApi();
+    render(<DashboardPage />);
+
+    const points = await within(card("AI sessions")).findAllByTestId("chart-point");
+    const hoverArea = points[1].querySelector("rect");
+    if (!hoverArea) throw new Error("no hover area");
+    fireEvent.mouseEnter(hoverArea);
+    expect(within(card("AI sessions")).getByText("5 events")).toBeInTheDocument();
+  });
+
+  it("does not crash on an all-zero series", async () => {
+    const zeros = series.map((p) => ({ ...p, events: 0, hits: 0, errors: 0 }));
+    stubApi({ "/api/stats": { status: 200, body: { ...stats, series: zeros } } });
+    render(<DashboardPage />);
+
+    const hero = card("AI sessions");
+    expect(await within(hero).findAllByTestId("chart-point")).toHaveLength(2);
+    expect(hero.innerHTML).not.toContain("NaN");
+  });
+});
+
+describe("top rules and upstreams", () => {
+  it("scales the rule bars to the largest hit count", async () => {
+    stubApi();
+    render(<DashboardPage />);
+
+    const bars = await within(card("Top rules")).findAllByTestId("rule-bar");
     expect(bars.map((b) => b.style.width)).toEqual(["100%", "50%"]);
-    // "claude-sonnet" also appears in Recent requests, so look only inside the Top models card.
-    const topCard = screen.getByText("Top models").parentElement?.parentElement as HTMLElement;
-    expect(within(topCard).getByText("claude-sonnet")).toBeInTheDocument();
+    expect(within(card("Top rules")).getByText("EMAIL")).toBeInTheDocument();
   });
 
-  it("renders recent rows with status badge colours and dashes for missing values", async () => {
-    stubApi({});
+  it("shows the empty text when no rule hit in the window", async () => {
+    stubApi({ "/api/stats": { status: 200, body: { ...stats, top_rules: [] } } });
     render(<DashboardPage />);
 
-    const table = await screen.findByRole("table");
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(4);
-    expect(within(rows[0]).getByText("200")).toHaveClass("text-primary");
-    expect(within(rows[0]).getByText("812 ms")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("404")).toHaveClass("text-warning");
-    expect(within(rows[2]).getByText("502")).toHaveClass("text-destructive");
-    expect(within(rows[3]).getByText("—")).toHaveClass("text-muted-foreground");
-    expect(within(rows[1]).getAllByText("—").length).toBeGreaterThan(0);
+    expect(await within(card("Top rules")).findByText("No rule hits in this window yet.")).toBeInTheDocument();
   });
 
-  it("reports the API as online when health answers", async () => {
-    stubApi({});
+  it("renders upstream rows with a red error cell and '-' for a null average", async () => {
+    stubApi();
     render(<DashboardPage />);
 
-    expect(await screen.findByText("API online")).toBeInTheDocument();
-  });
-
-  it("reports the API as offline and shows the error when health fails", async () => {
-    stubApi({ "/api/health": { status: 500, body: { error: "db is locked" } } });
-    render(<DashboardPage />);
-
-    expect(await screen.findByText("API offline")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("db is locked");
+    const table = within(card("Upstreams and models"));
+    const rows = (await table.findAllByRole("row")).slice(1);
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText("2")).toHaveClass("text-destructive");
+    expect(within(rows[0]).getByText("700")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("api.openai.com")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("-")).toBeInTheDocument();
   });
 });
 
-describe("dashboard empty and error states", () => {
-  it("does not crash on zeros and shows empty messages", async () => {
+describe("active sessions", () => {
+  it("lists the sessions with an error badge where errors happened", async () => {
+    stubApi();
+    render(<DashboardPage />);
+
+    const list = within(card("Active sessions"));
+    expect(await list.findByText("claude-code")).toBeInTheDocument();
+    expect(list.getByText("cli")).toBeInTheDocument();
+    expect(list.getByText("1 errors")).toHaveClass("text-destructive");
+    expect(list.getAllByText("1 errors")).toHaveLength(1);
+  });
+
+  it("asks for active sessions with a limit of 8", async () => {
+    const fetchMock = stubApi();
+    render(<DashboardPage />);
+
+    await within(card("Active sessions")).findByText("claude-code");
+    expect(callsTo(fetchMock, "/api/sessions")).toEqual(["/api/sessions?active=1&limit=8"]);
+  });
+
+  it("shows the empty text when nothing is active", async () => {
+    stubApi({ "/api/sessions": { status: 200, body: [] } });
+    render(<DashboardPage />);
+
+    expect(await within(card("Active sessions")).findByText("No active sessions right now.")).toBeInTheDocument();
+  });
+});
+
+describe("problems", () => {
+  it("lists every rule compile error in a destructive line", async () => {
     stubApi({
-      "/api/stats": {
+      "/api/rules/status": {
         status: 200,
-        body: { events_total: 0, events_last_hour: 0, hits_total: 0, debug_total: 0, sessions_total: 0, top_models: [] },
+        body: { version: 4, loaded: 4, errors: ["rule 'card': bad pattern", "rule 'ipv4': bad pattern"] },
       },
-      "/api/events": { status: 200, body: { items: [], next_before: null } },
     });
     render(<DashboardPage />);
 
-    expect(await screen.findByText("No models yet.")).toBeInTheDocument();
-    expect(screen.getByText("No requests yet.")).toBeInTheDocument();
-    expect(screen.getAllByText("0")).toHaveLength(5);
+    const engine = within(await screen.findByRole("region", { name: "Rule engine" }));
+    expect(await engine.findByText("rule 'card': bad pattern")).toHaveClass("text-destructive");
+    expect(engine.getByText("rule 'ipv4': bad pattern")).toHaveClass("text-destructive");
+    expect(engine.queryByText("4 rules loaded")).not.toBeInTheDocument();
   });
 
-  it("shows the error text in the cards when stats fails", async () => {
+  it("shows 'Proxy not reachable' when the rules status answers 502", async () => {
+    stubApi({ "/api/rules/status": { status: 502, body: { error: "connect refused" } } });
+    render(<DashboardPage />);
+
+    const engine = within(await screen.findByRole("region", { name: "Rule engine" }));
+    expect(await engine.findByText("Proxy not reachable")).toBeInTheDocument();
+  });
+
+  it("shows the loaded count in green when the rules are clean", async () => {
+    stubApi();
+    render(<DashboardPage />);
+
+    expect(await screen.findByText("5 rules loaded")).toHaveClass("text-primary");
+  });
+
+  it("lists failed requests with readable error labels", async () => {
+    stubApi();
+    render(<DashboardPage />);
+
+    const failures = within(await screen.findByRole("region", { name: "Failed requests" }));
+    expect(await failures.findByText("Timeout")).toBeInTheDocument();
+    expect(failures.getByText("Upstream 5xx")).toBeInTheDocument();
+    expect(failures.getByText("Status 404")).toBeInTheDocument();
+    expect(failures.getByText("api.anthropic.com")).toBeInTheDocument();
+    expect(screen.queryByText("No problems")).not.toBeInTheDocument();
+  });
+
+  it("says 'No problems' when the rules are clean and nothing failed", async () => {
+    stubApi({ "/api/events": { status: 200, body: { items: [], next_before: null } } });
+    render(<DashboardPage />);
+
+    expect(await screen.findByText("No problems")).toBeInTheDocument();
+    expect(await within(card("Problems")).findByText("No failed requests.")).toBeInTheDocument();
+  });
+
+  it("asks for the five latest failed requests", async () => {
+    const fetchMock = stubApi();
+    render(<DashboardPage />);
+
+    await screen.findByText("Timeout");
+    expect(callsTo(fetchMock, "/api/events")).toEqual(["/api/events?errors=1&limit=5"]);
+  });
+});
+
+describe("time window", () => {
+  it("asks for 24 hours at first and for 7 days after the 7 d button", async () => {
+    const fetchMock = stubApi();
+    render(<DashboardPage />);
+
+    await screen.findByText("9 sessions in total");
+    expect(callsTo(fetchMock, "/api/stats")).toEqual(["/api/stats?hours=24"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "7 d" }));
+    expect(await screen.findByRole("button", { name: "7 d" })).toHaveAttribute("aria-pressed", "true");
+    await screen.findByText("Last 7 d");
+    expect(callsTo(fetchMock, "/api/stats")).toContain("/api/stats?hours=168");
+  });
+});
+
+describe("independent cards", () => {
+  it("shows the stats error in the stats cards only", async () => {
     stubApi({ "/api/stats": { status: 500, body: { error: "stats broke" } } });
     render(<DashboardPage />);
 
-    const alerts = await screen.findAllByText("stats broke");
-    expect(alerts.length).toBeGreaterThanOrEqual(6);
-    expect(screen.getByText("Recent requests")).toBeInTheDocument();
-    expect(screen.getByRole("table")).toBeInTheDocument();
-  });
-
-  it("shows the error text in recent requests when events fails", async () => {
-    stubApi({ "/api/events": { status: 503, body: { error: "events down" } } });
-    render(<DashboardPage />);
-
-    expect(await screen.findByText("events down")).toBeInTheDocument();
+    expect(await within(card("AI sessions")).findByRole("alert")).toHaveTextContent("stats broke");
+    expect(within(card("Last 24 h")).getByRole("alert")).toHaveTextContent("stats broke");
+    expect(within(card("Top rules")).getByRole("alert")).toHaveTextContent("stats broke");
+    expect(within(card("Upstreams and models")).getByRole("alert")).toHaveTextContent("stats broke");
+    expect(await within(card("Active sessions")).findByText("claude-code")).toBeInTheDocument();
+    expect(await within(card("Problems")).findByText("5 rules loaded")).toBeInTheDocument();
   });
 });
 
-describe("dashboard refresh", () => {
-  it("asks for stats again every 10 s", async () => {
-    vi.useFakeTimers();
-    const fetchMock = stubApi({});
+describe("refresh", () => {
+  it("asks again every 10 s while the tab is visible", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = stubApi();
     render(<DashboardPage />);
-    const statsCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]) === "/api/stats").length;
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(statsCalls()).toBe(1);
+    await screen.findByText("9 sessions in total");
+    const before = callsTo(fetchMock, "/api/stats").length;
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000);
     });
-    expect(statsCalls()).toBe(2);
+    expect(callsTo(fetchMock, "/api/stats").length).toBe(before + 1);
+  });
+
+  it("does not ask while the tab is hidden", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = stubApi();
+    render(<DashboardPage />);
+
+    await screen.findByText("9 sessions in total");
+    const before = callsTo(fetchMock, "/api/stats").length;
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(callsTo(fetchMock, "/api/stats").length).toBe(before);
   });
 });
 
-describe("status badge variants", () => {
-  it.each([
-    [200, "default"],
-    [204, "default"],
-    [404, "warning"],
-    [500, "destructive"],
-    [null, "outline"],
-    [302, "outline"],
-  ])("maps status %s to %s", (status, variant) => {
-    expect(statusVariant(status).variant).toBe(variant);
+describe("empty dashboard", () => {
+  it("shows every empty state without crashing", async () => {
+    stubApi({
+      "/api/stats": {
+        status: 200,
+        body: { ...stats, series: [], top_rules: [], upstreams: [], sessions_active: 0, sessions_total: 0 },
+      },
+      "/api/sessions": { status: 200, body: [] },
+      "/api/rules/status": { status: 200, body: { version: 1, loaded: 0, errors: [] } },
+      "/api/events": { status: 200, body: { items: [], next_before: null } },
+    });
+    render(<DashboardPage />);
+
+    expect(await screen.findByText("No rule hits in this window yet.")).toBeInTheDocument();
+    expect(screen.getByText("No upstream traffic in this window yet.")).toBeInTheDocument();
+    expect(screen.getByText("No data for this window.")).toBeInTheDocument();
+    expect(await screen.findByText("No active sessions right now.")).toBeInTheDocument();
+    expect(await screen.findByText("No problems")).toBeInTheDocument();
   });
 });

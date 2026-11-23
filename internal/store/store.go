@@ -34,9 +34,18 @@ func Open(path string) (*Store, error) {
 		conn.Close()
 		return nil, fmt.Errorf("store: set busy_timeout: %w", err)
 	}
+	// Foreign keys are per connection; the schema sets them too, this keeps it explicit.
+	if _, err := conn.Exec("PRAGMA foreign_keys = ON"); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: enable foreign keys: %w", err)
+	}
 	if _, err := conn.Exec(db.Schema); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("store: apply schema: %w", err)
+	}
+	if err := migrateEvents(conn); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: migrate events: %w", err)
 	}
 	if err := seedBuiltins(conn); err != nil {
 		conn.Close()
@@ -58,9 +67,19 @@ type Event struct {
 	Hits       int
 	Status     int
 	DurationMS int64
+	Upstream   string    // host of the upstream; empty -> NULL
+	Error      string    // empty -> NULL (ok), else upstream_unreachable, upstream_timeout, upstream_4xx or upstream_5xx
+	RuleHits   []RuleHit // hits per rule; stored in event_rules
 }
 
-// LogEvent records a proxied request. The session row is created on first use.
+// RuleHit is the number of matches one rule made in one event.
+type RuleHit struct {
+	Name  string
+	Label string
+	Hits  int
+}
+
+// LogEvent records a proxied request and its rule hits in one transaction. The session row is created on first use.
 func (s *Store) LogEvent(e Event) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -79,11 +98,24 @@ func (s *Store) LogEvent(e Event) error {
 		sessionID = sql.NullString{String: e.SessionID, Valid: true}
 	}
 
-	if _, err := tx.Exec(
-		`INSERT INTO events(session_id, client, model, hits, status, duration_ms) VALUES (?,?,?,?,?,?)`,
-		sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS,
-	); err != nil {
+	res, err := tx.Exec(
+		`INSERT INTO events(session_id, client, model, hits, status, duration_ms, upstream, error) VALUES (?,?,?,?,?,?,?,?)`,
+		sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS, nullIfEmpty(e.Upstream), nullIfEmpty(e.Error),
+	)
+	if err != nil {
 		return fmt.Errorf("store: insert event: %w", err)
+	}
+	eventID, err := res.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("store: event id: %w", err)
+	}
+	for _, rh := range e.RuleHits {
+		if _, err := tx.Exec(
+			`INSERT INTO event_rules(event_id, rule_name, label, hits) VALUES (?,?,?,?)`,
+			eventID, rh.Name, rh.Label, rh.Hits,
+		); err != nil {
+			return fmt.Errorf("store: insert rule hits: %w", err)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
