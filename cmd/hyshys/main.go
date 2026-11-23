@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"hyshys/internal/version"
 	"log"
 	"net/http"
 	"os"
@@ -28,12 +29,14 @@ func main() {
 	// Live: anonymize -> forward upstream -> deanonymize.
 	live := http.NewServeMux()
 	live.HandleFunc("GET /healthz", health("hyshys-live"))
+	live.HandleFunc("GET /version", version.Handler())
 	// TODO(Phase 1): POST /v1/chat/completions, GET /v1/models
 
 	// Debug: anonymize, record full detail to SQLite (debug_events), NEVER forward upstream.
 	// Replies with a minimal {"status":"ok"}; the details are viewed in the admin UI.
 	debug := http.NewServeMux()
 	debug.HandleFunc("GET /healthz", health("hyshys-debug"))
+	debug.HandleFunc("GET /version", version.Handler())
 	// TODO(Phase 1): POST /v1/chat/completions -> dry-run, store payload/matches, return ok
 
 	go func() {
