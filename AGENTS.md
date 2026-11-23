@@ -27,6 +27,10 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `ui/web/` | Frontend project (own `package.json`): Vite + React 18 + TypeScript + Tailwind v4, see "Frontend" below. |
 | `ui/web/src/lib/api.ts` | Typed fetch wrapper `api()` and one function per admin route; `ApiError` for non-2xx. Types in `lib/types.ts`. |
 | `ui/web/src/lib/offsets.ts` | `byteToCharOffsets`: the Go engine's UTF-8 byte offsets to JavaScript string indices. |
+| `ui/web/src/lib/tester.ts` | Tester helpers (pure): request building, label coercion, label colours, valid char-offset matches, cleaned-text segments. |
+| `ui/web/src/pages/TesterPage.tsx` | Tester page: saved or draft rules (left), test text and live results (right), via `testRules`; nothing is saved. |
+| `ui/web/src/components/tester/` | Tester panels (`SavedRules`, `DraftRules`, `MatchTable`, `CleanedOutput`, `RuleStatsTable`) and `use-live-test.ts` (300 ms debounce, abort, stale answers ignored). `TesterPage.test.tsx` lives here. |
+| `ui/web/src/components/highlight/HighlightedText.tsx` | Text with matches in `<mark>` (colour `hl-0`..`hl-5` per label); skips invalid or overlapping matches. |
 | `ui/web/src/index.css` | Aurora dark theme tokens (CSS variables) and the `hl-0`..`hl-5` highlight classes. |
 | `ui/web/src/components/ui/` | shadcn-style components (copy-paste model, hand-written). |
 | `ui/web/src/components/layout/app-shell.tsx` | Sidebar, header and `<Outlet/>`; routes are in `ui/web/src/App.tsx`, pages in `ui/web/src/pages/`. |
