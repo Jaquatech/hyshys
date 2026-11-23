@@ -65,6 +65,41 @@ describe("RuleBuilder", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 
+  it("retries after a partial failure without re-creating the words already saved", async () => {
+    let createCalls = 0;
+    const calls = stubApi({
+      "POST /api/test": (body) => ({ status: 200, body: engineAnswer(body) }),
+      "POST /api/rules": (body) => {
+        createCalls++;
+        if (createCalls === 2) return { status: 500, body: { error: "server busy" } };
+        return saved(body);
+      },
+    });
+    const { onSaved, onOpenChange } = renderBuilder();
+
+    choose(/Specific words or names/);
+    fireEvent.change(screen.getByLabelText(/Words or names, one per line/), {
+      target: { value: "Acme\nFalcon\nHarbor" },
+    });
+    next();
+
+    const save = await screen.findByRole("button", { name: "Save rules" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Saved 1 of 3 rules. server busy");
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    const names = creates(calls).map((c) => (c.body as { name: string }).name);
+    expect(names).toEqual(["Acme", "Falcon", "Falcon", "Harbor"]);
+    expect(names.filter((n) => n === "Acme")).toHaveLength(1);
+    expect(names.filter((n) => n === "Harbor")).toHaveLength(1);
+    expect(onSaved).toHaveBeenCalled();
+  });
+
   it("keeps Save disabled while the engine reports an error, and enables it after a clean result", async () => {
     stubApi({ "POST /api/test": (body) => ({ status: 200, body: engineAnswer(body) }) });
     renderBuilder();

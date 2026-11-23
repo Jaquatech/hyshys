@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -177,18 +177,23 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
 
   const canSave = step === 3 && result !== null && result.errors.length === 0 && built.error === null && !saving;
 
+  // Keys of the drafts already created in this dialog. A retry after a partial failure skips them, so
+  // no rule is created twice.
+  const savedKeys = useRef(new Set<string>());
+
   const save = async () => {
     setSaving(true);
     setSaveError(null);
-    let saved = 0;
+    // Drafts still to create. Counted before the loop, so the total in an error message covers all attempts.
+    const pending = editing === null ? drafts.filter((d) => !savedKeys.current.has(draftKeyOf(d))) : [];
+    const total = savedKeys.current.size + pending.length;
     try {
       if (editing !== null) {
         const draft = drafts[0];
         if (draft === undefined) return;
         await updateRule(editing.id, { name: draft.name, pattern: draft.pattern, label: draft.label });
-        saved = 1;
       } else {
-        for (const draft of drafts) {
+        for (const draft of pending) {
           await createRule({
             name: draft.name,
             kind: draft.kind,
@@ -196,15 +201,17 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
             label: draft.label,
             enabled: true,
           });
-          saved++;
+          savedKeys.current.add(draftKeyOf(draft));
         }
       }
       onSaved();
       onClose();
     } catch (err) {
       const message = errorMessage(err);
-      setSaveError(saved > 0 ? `Saved ${saved} of ${drafts.length} rules. ${message}` : message);
-      if (saved > 0) onSaved();
+      // An edit never adds to savedKeys, so a failed edit shows the plain message.
+      const count = savedKeys.current.size;
+      setSaveError(count > 0 ? `Saved ${count} of ${total} rules. ${message}` : message);
+      if (count > 0) onSaved();
     } finally {
       setSaving(false);
     }
@@ -426,6 +433,11 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
       )}
     </>
   );
+}
+
+// Identifies a draft across save attempts: the same draft has the same kind, name, pattern and label.
+function draftKeyOf(draft: { kind: string; name: string; pattern: string; label: string }): string {
+  return JSON.stringify([draft.kind, draft.name, draft.pattern, draft.label]);
 }
 
 // The name offered while the user has not typed one.
