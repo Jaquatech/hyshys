@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { runTester, type TesterRequest, type TesterResponse } from "@/lib/api-tester";
 import { describeTestError, LIVE_DEBOUNCE_MS } from "@/lib/tester";
 
@@ -23,7 +23,9 @@ export function useTesterRun(request: TesterRequest | null, auto: boolean) {
   const controller = useRef<AbortController | null>(null);
   const latestKey = useRef<string | null>(key);
 
-  useEffect(() => {
+  // Layout effect: the key must be current as soon as the DOM shows the Run button enabled. A passive
+  // effect could still be pending then, and a click in that window would run the previous request.
+  useLayoutEffect(() => {
     latestKey.current = key;
   });
 

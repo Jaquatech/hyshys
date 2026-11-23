@@ -87,6 +87,8 @@ function ruleNames(body: TesterRequest | undefined): string[] {
 async function renderManual() {
   render(<TesterPage />);
   fireEvent.click(screen.getByRole("switch", { name: "Run automatically" }));
+  // The rule rows render once the saved rules have loaded.
+  await screen.findByRole("checkbox", { name: "Select Email" });
   // The master checkbox is enabled only once the selection has been set from the loaded rules.
   await waitFor(() => expect(screen.getByRole("checkbox", { name: "Select all rules" })).toBeEnabled());
 }
@@ -161,18 +163,20 @@ describe("saved rules selection", () => {
     await renderManual();
 
     const master = screen.getByRole("checkbox", { name: "Select all rules" }) as HTMLInputElement;
+    // indeterminate is set by an effect after the DOM shows the selection, so wait for it.
+    await waitFor(() => expect(master.indeterminate).toBe(true));
     expect(screen.getByText("4 of 5 selected")).toBeInTheDocument();
-    expect(master.indeterminate).toBe(true);
     expect(master.checked).toBe(false);
 
     fireEvent.click(master);
-    expect(screen.getByText("5 of 5 selected")).toBeInTheDocument();
-    expect(master.checked).toBe(true);
-    expect(master.indeterminate).toBe(false);
+    await waitFor(() => expect(screen.getByText("5 of 5 selected")).toBeInTheDocument());
+    await waitFor(() => expect(master.checked).toBe(true));
+    await waitFor(() => expect(master.indeterminate).toBe(false));
 
     fireEvent.click(master);
-    expect(screen.getByText("0 of 5 selected")).toBeInTheDocument();
-    expect(master.checked).toBe(false);
+    await waitFor(() => expect(screen.getByText("0 of 5 selected")).toBeInTheDocument());
+    await waitFor(() => expect(master.checked).toBe(false));
+    await waitFor(() => expect(master.indeterminate).toBe(false));
   });
 
   it("sends the selected rules in engine order, built-ins as kind builtin", async () => {
