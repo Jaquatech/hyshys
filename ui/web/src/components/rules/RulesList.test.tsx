@@ -24,7 +24,8 @@ describe("RulesList", () => {
 
     render(<RulesList />);
 
-    await screen.findByText("Acme");
+    // "Acme" is both a name and a pattern, so wait on the row's Edit button rather than the text.
+    await screen.findByRole("button", { name: "Edit Acme" });
     const names = screen
       .getAllByRole("row")
       .slice(1)
