@@ -149,29 +149,28 @@ func withDefaults(o Options) Options {
 
 func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	start := h.o.Now()
-	req, ok := readChat(w, r)
-	if !ok {
-		return
-	}
 	who := h.resolve(r)
-	id := sessionID(r)
-	if req.stream {
-		writeError(w, http.StatusNotImplemented, "streaming is not supported yet", "not_implemented")
-		h.logEvent(store.Event{
-			SessionID:  id,
-			Client:     who.Client,
-			Model:      req.model,
-			Status:     http.StatusNotImplemented,
-			DurationMS: h.o.Now().Sub(start).Milliseconds(),
-			Upstream:   h.upstream,
-		})
+	req, rej := parseChat(w, r)
+	model := ""
+	if req != nil {
+		model = req.model
+	}
+	if rej == nil && len(req.messages) == 0 {
+		rej = &rejectNoMessages
+	}
+	if rej == nil && req.stream {
+		rej = &rejectStreaming
+	}
+	if rej != nil {
+		h.reject(w, start, who, model, *rej)
 		return
 	}
+	id := sessionID(r)
 
 	sess := h.o.Sessions.Get(id)
 	sc := newScrubber(h.rulesFor(who.Client), sess)
 	if err := sc.anonymize(req.messages); err != nil {
-		writeInvalid(w)
+		h.reject(w, start, who, model, rejectProcessing)
 		return
 	}
 	msgs := req.messages
@@ -180,35 +179,50 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	}
 	messages, err := encodeJSON(msgs)
 	if err != nil {
-		writeInvalid(w)
+		h.reject(w, start, who, model, rejectProcessing)
 		return
 	}
 	req.fields["messages"] = messages
 	body, err := encodeJSON(req.fields)
 	if err != nil {
-		writeInvalid(w)
+		h.reject(w, start, who, model, rejectProcessing)
 		return
 	}
 
 	var status int
-	var failure string
+	var class, detail string
 	resp, err := h.forward(r, who, http.MethodPost, chatPath, body)
 	if err != nil {
 		status = writeUnreachable(w)
-		failure = transportError(err)
+		class, detail = transportFailure(err)
 	} else {
-		status, failure = relay(w, resp, sess)
+		status, class, detail = relay(w, resp, sess)
 	}
 	h.logEvent(store.Event{
-		SessionID:  id,
-		Client:     who.Client,
-		Model:      req.model,
-		Hits:       sc.hits,
-		Status:     status,
-		DurationMS: h.o.Now().Sub(start).Milliseconds(),
-		Upstream:   h.upstream,
-		Error:      failure,
-		RuleHits:   sc.ruleHits(),
+		SessionID:   id,
+		Client:      who.Client,
+		Model:       req.model,
+		Hits:        sc.hits,
+		Status:      status,
+		DurationMS:  h.o.Now().Sub(start).Milliseconds(),
+		Upstream:    h.upstream,
+		Error:       class,
+		ErrorDetail: detail,
+		RuleHits:    sc.ruleHits(),
+	})
+}
+
+// reject answers a refused live request and logs it as an event. Nothing was forwarded, so there is
+// no upstream, no session and no hits.
+func (h *handler) reject(w http.ResponseWriter, start time.Time, who identity, model string, rej rejection) {
+	writeError(w, rej.status, rej.message, rej.typ)
+	h.logEvent(store.Event{
+		Client:      who.Client,
+		Model:       model,
+		Status:      rej.status,
+		DurationMS:  h.o.Now().Sub(start).Milliseconds(),
+		Error:       rej.class,
+		ErrorDetail: rej.detail,
 	})
 }
 
@@ -221,14 +235,51 @@ func (h *handler) models(w http.ResponseWriter, r *http.Request) {
 	relay(w, resp, nil)
 }
 
-// transportError classifies a failed forward: upstream_timeout for a timeout, else upstream_unreachable.
-// It never returns the error text, which may contain the address.
-func transportError(err error) string {
+// transportFailure classifies a failed forward: upstream_timeout for a timeout, else upstream_unreachable.
+// Each has a fixed detail. The error text is never used, since it may contain the address.
+func transportFailure(err error) (class, detail string) {
 	var ne net.Error
 	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
-		return "upstream_timeout"
+		return "upstream_timeout", "timeout waiting for upstream"
 	}
-	return "upstream_unreachable"
+	return "upstream_unreachable", "connection to upstream failed"
+}
+
+// upstreamDetail is the event detail for an upstream answer: empty for 2xx and 3xx, else the upstream's own
+// message (see upstreamMessage), stored as a short single line.
+func upstreamDetail(status int, body []byte) string {
+	if statusError(status) == "" {
+		return ""
+	}
+	if msg := jsonErrorMessage(body); msg != "" {
+		return store.TruncateDetail(msg)
+	}
+	// Only the first characters are needed: four bytes per character is the most UTF-8 can take.
+	if limit := 4 * store.MaxDetailRunes; len(body) > limit {
+		body = body[:limit]
+	}
+	return store.TruncateDetail(string(body))
+}
+
+// jsonErrorMessage returns a string at error.message or at error (OpenAI and Ollama shapes), or "" for any other body.
+func jsonErrorMessage(body []byte) string {
+	var shape struct {
+		Error json.RawMessage `json:"error"`
+	}
+	if json.Unmarshal(body, &shape) != nil || len(shape.Error) == 0 {
+		return ""
+	}
+	var text string
+	if json.Unmarshal(shape.Error, &text) == nil {
+		return text
+	}
+	var obj struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(shape.Error, &obj) == nil {
+		return obj.Message
+	}
+	return ""
 }
 
 // statusError classifies an upstream answer: upstream_4xx or upstream_5xx, else empty (ok).
@@ -310,26 +361,28 @@ func (h *handler) logEvent(e store.Event) {
 
 // relay answers with the upstream response. With a session, the message contents of a
 // successful chat reply are restored; otherwise, and for anything else, the body is unchanged.
-// It returns the status sent to the client and the event error class (see statusError and transportError).
-// An oversized upstream reply is answered with 502, so it is classed as upstream_5xx.
-func relay(w http.ResponseWriter, resp *http.Response, sess *session.Session) (int, string) {
+// It returns the status sent to the client, the event error class (see statusError and transportFailure)
+// and the event error detail (see upstreamDetail). An oversized upstream reply is answered with 502, so it
+// is classed as upstream_5xx.
+func relay(w http.ResponseWriter, resp *http.Response, sess *session.Session) (int, string, string) {
 	defer resp.Body.Close()
 	data, err := readUpstream(resp.Body)
 	if errors.Is(err, errTooLarge) {
 		writeError(w, http.StatusBadGateway, "upstream response too large", "upstream_error")
-		return http.StatusBadGateway, statusError(http.StatusBadGateway)
+		return http.StatusBadGateway, statusError(http.StatusBadGateway), "upstream response too large"
 	}
 	if err != nil {
-		return writeUnreachable(w), transportError(err)
+		class, detail := transportFailure(err)
+		return writeUnreachable(w), class, detail
 	}
 	if sess != nil && resp.StatusCode/100 == 2 {
 		if out, err := restoreReply(data, sess); err == nil {
 			writeBody(w, resp.StatusCode, "application/json", out)
-			return resp.StatusCode, statusError(resp.StatusCode)
+			return resp.StatusCode, statusError(resp.StatusCode), ""
 		}
 	}
 	writeBody(w, resp.StatusCode, resp.Header.Get("Content-Type"), data)
-	return resp.StatusCode, statusError(resp.StatusCode)
+	return resp.StatusCode, statusError(resp.StatusCode), upstreamDetail(resp.StatusCode, data)
 }
 
 func readUpstream(body io.Reader) ([]byte, error) {

@@ -5,7 +5,10 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"hyshys/db"
 
@@ -65,15 +68,41 @@ func (s *Store) Close() error {
 
 // Event is one proxied request. It holds metadata only: no prompt text, headers or keys.
 type Event struct {
-	SessionID  string // may be empty
-	Client     string
-	Model      string
-	Hits       int
-	Status     int
-	DurationMS int64
-	Upstream   string    // host of the upstream; empty -> NULL
-	Error      string    // empty -> NULL (ok), else upstream_unreachable, upstream_timeout, upstream_4xx or upstream_5xx
-	RuleHits   []RuleHit // hits per rule; stored in event_rules
+	SessionID   string // may be empty
+	Client      string
+	Model       string
+	Hits        int
+	Status      int
+	DurationMS  int64
+	Upstream    string    // host of the upstream; empty -> NULL
+	Error       string    // empty -> NULL (ok), else upstream_unreachable, upstream_timeout, upstream_4xx, upstream_5xx, rejected or not_implemented
+	ErrorDetail string    // empty -> NULL; a short reason, cut by TruncateDetail when stored
+	RuleHits    []RuleHit // hits per rule; stored in event_rules
+}
+
+// MaxDetailRunes is the longest stored error detail, in characters.
+const MaxDetailRunes = 200
+
+// TruncateDetail makes s a stored error detail: control characters (newlines, tabs) become spaces, the text is
+// cut to at most MaxDetailRunes characters at a rune boundary, and surrounding spaces are trimmed.
+func TruncateDetail(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	if utf8.RuneCountInString(s) > MaxDetailRunes {
+		n := 0
+		for i := range s {
+			if n == MaxDetailRunes {
+				s = s[:i]
+				break
+			}
+			n++
+		}
+	}
+	return strings.TrimSpace(s)
 }
 
 // RuleHit is the number of matches one rule made in one event.
@@ -103,8 +132,9 @@ func (s *Store) LogEvent(e Event) error {
 	}
 
 	res, err := tx.Exec(
-		`INSERT INTO events(session_id, client, model, hits, status, duration_ms, upstream, error) VALUES (?,?,?,?,?,?,?,?)`,
+		`INSERT INTO events(session_id, client, model, hits, status, duration_ms, upstream, error, error_detail) VALUES (?,?,?,?,?,?,?,?,?)`,
 		sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS, nullIfEmpty(e.Upstream), nullIfEmpty(e.Error),
+		nullIfEmpty(TruncateDetail(e.ErrorDetail)),
 	)
 	if err != nil {
 		return fmt.Errorf("store: insert event: %w", err)

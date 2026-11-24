@@ -47,37 +47,63 @@ type chatRequest struct {
 }
 
 // readChat reads and validates the body. On failure it writes the error answer and returns false.
+// rejection is a live request that HysHys refuses before anything is forwarded. Every field is fixed text
+// chosen by the code, never request content.
+type rejection struct {
+	status  int    // HTTP status sent
+	typ     string // error type in the answer
+	message string // answer text
+	class   string // event error class: rejected or not_implemented
+	detail  string // event error detail
+}
+
+var (
+	rejectTooLarge  = rejection{http.StatusRequestEntityTooLarge, "invalid_request_error", "request too large", "rejected", "body too large"}
+	rejectUnreadable = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "body could not be read"}
+	rejectNotJSON    = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "body is not valid JSON"}
+	rejectNoMessages = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "messages missing or empty"}
+	rejectBadEntry   = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "messages contain an invalid entry"}
+	rejectProcessing = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "could not process the request"}
+	rejectStreaming  = rejection{http.StatusNotImplemented, "not_implemented", "streaming is not supported yet", "not_implemented", "streaming is not supported yet"}
+)
+
+// readChat is parseChat for the debug listener: a refused request is answered and nothing else happens.
 func readChat(w http.ResponseWriter, r *http.Request) (*chatRequest, bool) {
+	req, rej := parseChat(w, r)
+	if rej != nil {
+		writeError(w, rej.status, rej.message, rej.typ)
+		return nil, false
+	}
+	return req, true
+}
+
+// parseChat reads and validates a chat request body. It writes nothing; a refused request comes back as a
+// rejection for the caller to answer. An empty messages list is accepted here (the debug listener keeps that).
+func parseChat(w http.ResponseWriter, r *http.Request) (*chatRequest, *rejection) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBytes))
 	var tooBig *http.MaxBytesError
 	if errors.As(err, &tooBig) {
-		writeError(w, http.StatusRequestEntityTooLarge, "request too large", "invalid_request_error")
-		return nil, false
+		return nil, &rejectTooLarge
 	}
 	if err != nil {
-		writeInvalid(w)
-		return nil, false
+		return nil, &rejectUnreadable
 	}
 
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(body, &fields) != nil || fields == nil {
-		writeInvalid(w)
-		return nil, false
+		return nil, &rejectNotJSON
 	}
 	raw := fields["messages"]
 	if t := bytes.TrimSpace(raw); len(t) == 0 || t[0] != '[' {
-		writeInvalid(w)
-		return nil, false
+		return nil, &rejectNoMessages
 	}
 	var messages []map[string]json.RawMessage
 	if json.Unmarshal(raw, &messages) != nil {
-		writeInvalid(w)
-		return nil, false
+		return nil, &rejectBadEntry
 	}
 	for _, msg := range messages {
 		if msg == nil {
-			writeInvalid(w)
-			return nil, false
+			return nil, &rejectBadEntry
 		}
 	}
 
@@ -85,7 +111,7 @@ func readChat(w http.ResponseWriter, r *http.Request) (*chatRequest, bool) {
 	_ = json.Unmarshal(fields["model"], &req.model) // missing or non-string: stays empty
 	var stream bool
 	req.stream = json.Unmarshal(fields["stream"], &stream) == nil && stream
-	return req, true
+	return req, nil
 }
 
 // matchRecord describes one match in the debug payload.
