@@ -1,6 +1,7 @@
 // Types and calls for the Dashboard page (contract v2). Kept apart from lib/api.ts and lib/types.ts.
 import { api } from "@/lib/api";
-import type { EventRecord, Page, Stats } from "@/lib/types";
+import type { LogEvent } from "@/lib/api-log";
+import type { Page, Stats } from "@/lib/types";
 
 export interface SeriesPoint {
   ts: string; // ISO hour start, UTC
@@ -50,12 +51,8 @@ export interface DashboardSession {
   active: boolean;
 }
 
-export type ErrorKind = "upstream_unreachable" | "upstream_timeout" | "upstream_4xx" | "upstream_5xx";
-
-export interface DashboardEvent extends EventRecord {
-  upstream: string | null;
-  error: ErrorKind | null;
-}
+// A failed request from GET /api/events?errors=1: the same row as the Log page.
+export type DashboardEvent = LogEvent;
 
 // GET /api/rules/status. 502 when the proxy is not running.
 export interface RuleStatus {

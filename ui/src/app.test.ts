@@ -21,7 +21,7 @@ interface Env {
 // Fresh temp database per test, schema applied, built-in rules inserted.
 async function withEnv(
   fn: (env: Env) => Promise<void>,
-  opts: { debugUrl?: string; fetch?: typeof fetch; webDir?: string } = {},
+  opts: { debugUrl?: string; fetch?: typeof fetch; webDir?: string; beforeApp?: (db: DatabaseSync) => void } = {},
 ): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "hyshys-ui-test-"));
   const db = new DatabaseSync(join(dir, "test.db"));
@@ -30,6 +30,7 @@ async function withEnv(
     ('Email address', 'builtin', 'email', 'EMAIL'),
     ('IPv4 address', 'builtin', 'ipv4', 'IPV4'),
     ('Phone number', 'builtin', 'phone', 'PHONE')`);
+  opts.beforeApp?.(db);
   const app = buildApp(
     { db, debugUrl: opts.debugUrl ?? "http://127.0.0.1:1", fetch: opts.fetch },
     { webDir: opts.webDir },
@@ -609,6 +610,80 @@ test("GET /api/events filters by client, model, session, upstream, errors and si
       assert.equal(res.statusCode, 400, url);
     }
   }));
+
+test("GET /api/events filters by status class (ok, 4xx, 5xx, rejected), combined with other filters", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (id, client, status, error) VALUES
+      (1, 'cli', 200, NULL),
+      (2, 'cli', 404, 'upstream_4xx'),
+      (3, 'web', 502, 'upstream_5xx'),
+      (4, 'cli', NULL, 'upstream_unreachable'),
+      (5, 'web', NULL, 'rejected'),
+      (6, 'cli', 501, 'not_implemented')`);
+    const ids = async (qs: string): Promise<number[]> => {
+      const res = await app.inject({ method: "GET", url: `/api/events?${qs}` });
+      assert.equal(res.statusCode, 200, qs);
+      return res.json().items.map((i: { id: number }) => i.id);
+    };
+    assert.deepEqual(await ids("status=ok"), [1]);
+    assert.deepEqual(await ids("status=4xx"), [2]);
+    // 501 not_implemented is a 5xx status as well as a rejected request, so it is in both classes.
+    assert.deepEqual(await ids("status=5xx"), [6, 3]);
+    assert.deepEqual(await ids("status=rejected"), [6, 5]);
+    assert.deepEqual(await ids("status=5xx&client=web"), [3]);
+    assert.deepEqual(await ids("status=rejected&client=cli"), [6]);
+    assert.deepEqual(await ids("status=4xx&errors=1"), [2]);
+    assert.deepEqual(await ids("status=ok&errors=1"), []);
+
+    for (const url of ["/api/events?status=200", "/api/events?status=constructor", "/api/events?status=ok&status=4xx"]) {
+      const res = await app.inject({ method: "GET", url });
+      assert.equal(res.statusCode, 400, url);
+    }
+  }));
+
+test("GET /api/events returns error_detail (null when none) and hit_rules per row, without matched text", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (id, client, status, error, error_detail, hits) VALUES
+      (1, 'cli', 502, 'upstream_5xx', 'upstream said: overloaded', 2),
+      (2, 'cli', 200, NULL, NULL, 0)`);
+    db.exec(`INSERT INTO event_rules (event_id, rule_name, label, hits) VALUES
+      (1, 'email', 'EMAIL', 1),
+      (1, 'ipv4', 'IPV4', 3),
+      (1, 'phone', 'PHONE', 1)`);
+    const res = await app.inject({ method: "GET", url: "/api/events" });
+    assert.equal(res.statusCode, 200);
+    const [second, first] = res.json().items;
+    assert.equal(first.error_detail, "upstream said: overloaded");
+    assert.equal(second.error_detail, null);
+    assert.deepEqual(first.hit_rules, [
+      { rule_name: "ipv4", label: "IPV4", hits: 3 },
+      { rule_name: "email", label: "EMAIL", hits: 1 },
+      { rule_name: "phone", label: "PHONE", hits: 1 },
+    ]);
+    assert.deepEqual(second.hit_rules, []);
+  }));
+
+test("GET /api/events works on a database without the error_detail column (older proxy schema)", () =>
+  withEnv(
+    async ({ app, db }) => {
+      db.exec(`INSERT INTO events (id, client, status, error) VALUES
+        (1, 'cli', 200, NULL),
+        (2, 'cli', 503, 'upstream_5xx')`);
+      db.exec("INSERT INTO event_rules (event_id, rule_name, label, hits) VALUES (2, 'email', 'EMAIL', 1)");
+      const res = await app.inject({ method: "GET", url: "/api/events?status=5xx" });
+      assert.equal(res.statusCode, 200);
+      const body = res.json();
+      assert.deepEqual(
+        body.items.map((i: { id: number }) => i.id),
+        [2],
+      );
+      assert.equal(body.items[0].error_detail, null);
+      assert.deepEqual(body.items[0].hit_rules, [{ rule_name: "email", label: "EMAIL", hits: 1 }]);
+      assert.equal(body.items.length, 1);
+      assert.equal(body.next_before, null);
+    },
+    { beforeApp: (db) => db.exec("ALTER TABLE events DROP COLUMN error_detail") },
+  ));
 
 test("GET /api/filters lists distinct non-empty clients, models and upstreams, sorted", () =>
   withEnv(async ({ app, db }) => {

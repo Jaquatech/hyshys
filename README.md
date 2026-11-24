@@ -68,6 +68,9 @@ sent upstream in place of such a proxy key; without it no Authorization is sent.
 Detection rules are stored in the database and edited there (through the admin API). The proxy reloads them
 about every second, so a change applies without a restart. Rules that fail to build are logged by name and skipped.
 
+The Log page of the admin UI (`/log`) shows what the proxy is doing now: the events newest first, updating about once a
+second, with the status, duration, hits and the reason for each failure, and filters by client, model, upstream and status class. It shows metadata only, never prompt text or keys.
+
 ### Rule sets
 
 Each client can be cleaned with its own set of rules. A client with no assignment uses the set `default`, which always

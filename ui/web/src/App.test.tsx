@@ -3,11 +3,21 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
-// The shell polls /api/health; answer it so the tests stay offline and quiet.
+// The shell polls /api/health and the pages load their lists; answer each path in its own shape so the tests
+// stay offline and quiet.
+const ANSWERS: Record<string, unknown> = {
+  "/api/health": { status: "ok", name: "hyshys-ui" },
+  "/api/events": { items: [], next_before: null },
+  "/api/filters": { clients: [], models: [], upstreams: [] },
+};
+
 beforeEach(() => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response('{"status":"ok","name":"hyshys-ui"}', { status: 200 })),
+    vi.fn(async (input: string) => {
+      const path = new URL(input, "http://local").pathname;
+      return new Response(JSON.stringify(ANSWERS[path] ?? {}), { status: 200 });
+    }),
   );
 });
 
@@ -30,7 +40,17 @@ describe("app shell", () => {
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Tester" })).toHaveAttribute("href", "/tester");
     expect(screen.getByRole("link", { name: "Rules" })).toHaveAttribute("href", "/rules");
+    expect(screen.getByRole("link", { name: "Log" })).toHaveAttribute("href", "/log");
     expect(screen.getByRole("link", { name: "Debug" })).toHaveAttribute("href", "/debug");
+  });
+
+  it("navigates to the Log page and shows its title", async () => {
+    renderAt("/");
+
+    fireEvent.click(screen.getByRole("link", { name: "Log" }));
+
+    expect(await screen.findByRole("heading", { name: "Log" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Log" })).toHaveAttribute("aria-current", "page");
   });
 
   it("navigates to /tester and shows its placeholder title", () => {

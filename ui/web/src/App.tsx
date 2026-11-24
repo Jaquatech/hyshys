@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/app-shell";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { DebugPage } from "@/pages/DebugPage";
+import { LogPage } from "@/pages/LogPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { RulesPage } from "@/pages/RulesPage";
 import { TesterPage } from "@/pages/TesterPage";
@@ -14,6 +15,7 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="tester" element={<TesterPage />} />
         <Route path="rules" element={<RulesPage />} />
+        <Route path="log" element={<LogPage />} />
         <Route path="debug" element={<DebugPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
