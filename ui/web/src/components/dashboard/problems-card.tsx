@@ -1,25 +1,16 @@
+import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { ApiError } from "@/lib/api";
 import type { DashboardEvent, RuleStatus } from "@/lib/api-dashboard";
+import { errorLabel, failureFilters, logFiltersToParams } from "@/lib/log";
 import { relativeTime } from "@/lib/time";
 import { useNow } from "@/lib/use-now";
 import { Body, Panel } from "./panel";
 import type { Refreshing } from "./use-refresh";
 
-// The error label in words; a status code when the proxy did not name the failure.
-export function errorLabel(e: DashboardEvent): string {
-  switch (e.error) {
-    case "upstream_unreachable":
-      return "Unreachable";
-    case "upstream_timeout":
-      return "Timeout";
-    case "upstream_4xx":
-      return "Upstream 4xx";
-    case "upstream_5xx":
-      return "Upstream 5xx";
-    default:
-      return e.status === null ? "Failed" : `Status ${e.status}`;
-  }
+// Where a failed request leads: the Log page with its status class (or errors) and its client and model.
+export function logHref(e: DashboardEvent): string {
+  return `/log?${logFiltersToParams(failureFilters(e)).toString()}`;
 }
 
 function RuleEngineStatus({ rules }: { rules: Refreshing<RuleStatus> }) {
@@ -62,20 +53,35 @@ export function ProblemsCard({
           <RuleEngineStatus rules={rules} />
         </section>
         <section aria-label="Failed requests" className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Failed requests</h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Failed requests</h3>
+            <Link to="/log?errors=1" className="text-xs text-primary hover:underline">
+              All in Log
+            </Link>
+          </div>
           <Body state={failures} isEmpty={(list) => list.length === 0} emptyText="No failed requests.">
             {(list) => (
               <ul className="flex flex-col divide-y divide-border">
-                {list.map((e) => (
-                  <li key={e.id} className="flex items-center gap-3 py-2">
-                    <time dateTime={e.ts} className="shrink-0 text-xs text-muted-foreground">
-                      {relativeTime(e.ts, now)}
-                    </time>
-                    <span className="min-w-0 flex-1 truncate">{e.model ?? "—"}</span>
-                    <span className="min-w-0 truncate text-muted-foreground">{e.upstream ?? "—"}</span>
-                    <Badge variant="destructive">{errorLabel(e)}</Badge>
-                  </li>
-                ))}
+                {list.map((e) => {
+                  const detail = e.error_detail ?? errorLabel(e);
+                  return (
+                    <li key={e.id}>
+                      <Link to={logHref(e)} className="flex items-center gap-3 py-2 hover:bg-accent/50">
+                        <time dateTime={e.ts} className="shrink-0 text-xs text-muted-foreground">
+                          {relativeTime(e.ts, now)}
+                        </time>
+                        <span className="w-20 shrink-0 truncate">{e.client ?? "—"}</span>
+                        <span className="w-28 shrink-0 truncate text-muted-foreground">{e.model ?? "—"}</span>
+                        <Badge variant="destructive" className="shrink-0">
+                          {e.status ?? "—"}
+                        </Badge>
+                        <span className="min-w-0 flex-1 truncate" title={detail}>
+                          {detail}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </Body>
