@@ -51,7 +51,7 @@ describe("Version page", () => {
     expect(within(proxyCard).getByText("def5678")).toBeInTheDocument();
     expect(within(proxyCard).getByText("2026-11-23T09:00:00Z")).toBeInTheDocument();
     expect(screen.queryByRole("note")).toBeNull();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByTestId("proxy-status")).toBeNull();
   });
 
   it("shows unknown values as a muted dash", async () => {
@@ -71,7 +71,7 @@ describe("Version page", () => {
     renderAt("/version");
 
     expect(await screen.findByText("Not reachable.")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("The proxy did not answer (proxy not reachable)");
+    expect(screen.getByTestId("proxy-status")).toHaveTextContent("The proxy did not answer (proxy not reachable)");
   });
 
   it("notes when the admin UI and the proxy versions differ", async () => {

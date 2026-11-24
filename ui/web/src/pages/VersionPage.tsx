@@ -72,7 +72,7 @@ export function VersionPage() {
           </div>
 
           {proxy === null && (
-            <p role="status" className="text-sm text-warning">
+            <p role="status" data-testid="proxy-status" className="text-sm text-warning">
               The proxy did not answer{info.proxyError ? ` (${info.proxyError})` : ""}. Its version is unknown until it is
               reachable again.
             </p>
