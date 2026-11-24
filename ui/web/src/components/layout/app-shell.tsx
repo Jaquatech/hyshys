@@ -57,7 +57,7 @@ export function AppShell() {
             {section}
           </div>
         </header>
-        <main className={cn("flex-1 p-6", fillHeight && "flex min-h-0 flex-col")}>
+        <main className={cn("min-w-0 flex-1 p-6", fillHeight && "flex min-h-0 flex-col")}>
           <Outlet />
         </main>
       </div>
