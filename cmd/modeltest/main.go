@@ -50,7 +50,7 @@ func run(args []string, stdout, stderr io.Writer, getenv func(string) string) in
 	runs := fs.Int("runs", 3, "runs per model, scenario and hint setting")
 	out := fs.String("out", "", "Markdown report path (default modeltest-report-<label>.md)")
 	timeout := fs.Duration("timeout", 180*time.Second, "timeout per request")
-	hint := fs.String("hint", "both", "placeholder hint: off, on or both")
+	hint := fs.String("hint", "both", "placeholder hint the proxy is asked for per request (X-HysHys-Hint): off, on or both")
 	key := fs.String("key", "", "bearer token sent to the proxy (prefer -key-env)")
 	keyEnv := fs.String("key-env", "", "name of the environment variable holding the bearer token")
 	temperature := fs.Float64("temperature", 0, "sampling temperature; a negative value leaves the field out")

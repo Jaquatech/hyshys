@@ -66,6 +66,7 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
   It stores no prompt text and no keys. Events only: client, model, hit count, status, duration, upstream host, error class, hits per rule (names and labels, no values).
 - Debug listener: same pipeline, NEVER forwards upstream, stores payload and matches in `debug_events`
   (no headers, no keys), replies `{"status":"ok"}`. Rows are purged after `HYSHYS_DEBUG_RETENTION_HOURS`.
+- Placeholder hint: `HYSHYS_PLACEHOLDER_HINT` (default on); header `X-HysHys-Hint: on|off` overrides it per request. Live `liveChat` adds the system message `proxy.PlaceholderHint` only when at least one value was replaced; the debug payload does not contain it.
 - Never print, log or commit keys, `.env` values, prompt text or placeholder maps.
 - Go: standard library first; only extra dependency is `modernc.org/sqlite`. Table-driven tests.
 - Node: built-in `node:sqlite`, Fastify. No ORM.

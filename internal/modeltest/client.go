@@ -18,8 +18,8 @@ const (
 	// ClientHeader identifies the tool's traffic in the proxy's event log.
 	ClientHeader = "X-HysHys-Client"
 	ClientName   = "modeltest"
-	// PlaceholderHint is the system message added with hint on.
-	PlaceholderHint = "Placeholders such as <EMAIL_1> stand for redacted values. Reuse them exactly as written, including the angle brackets."
+	// HintHeader sets the proxy's placeholder hint for one request: "on" or "off".
+	HintHeader = "X-HysHys-Hint"
 )
 
 // Message is one chat message in the OpenAI request format.
@@ -60,6 +60,15 @@ type RequestOptions struct {
 	Key         string   // bearer token; empty = no Authorization header
 	Temperature float64  // negative = the field is not sent
 	Headers     []Header // extra headers
+	Hint        string   // X-HysHys-Hint value, "on" or "off"; empty = header not sent
+}
+
+// HintValue is the X-HysHys-Hint value for one hint setting.
+func HintValue(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }
 
 // chatRequest is the request body. stream and seed are always sent so runs are repeatable.
@@ -72,13 +81,10 @@ type chatRequest struct {
 	Seed        int       `json:"seed"`
 }
 
-// Messages builds the chat messages for a prompt. With hint true, the placeholder hint comes first.
-func Messages(prompt string, hint bool) []Message {
-	var msgs []Message
-	if hint {
-		msgs = append(msgs, Message{Role: "system", Content: PlaceholderHint})
-	}
-	return append(msgs, Message{Role: "user", Content: prompt})
+// Messages builds the chat messages for a prompt: the prompt as one user message. The placeholder
+// hint is not added here; the proxy adds it, as set by the HintHeader.
+func Messages(prompt string) []Message {
+	return []Message{{Role: "user", Content: prompt}}
 }
 
 // NewRequest builds the POST to the proxy. The bearer token is sent only when opts.Key is not empty.
@@ -100,6 +106,9 @@ func NewRequest(ctx context.Context, proxy, model string, msgs []Message, opts R
 	req.Header.Set(ClientHeader, ClientName)
 	if opts.Key != "" {
 		req.Header.Set("Authorization", "Bearer "+opts.Key)
+	}
+	if opts.Hint != "" {
+		req.Header.Set(HintHeader, opts.Hint)
 	}
 	for _, h := range opts.Headers {
 		req.Header.Set(h.Name, h.Value)

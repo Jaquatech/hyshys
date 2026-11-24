@@ -119,6 +119,7 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 		RuleSource: set.Rules,
 		RuleStatus: func() proxy.RuleStatus { return ruleStatus(set) },
 		Sessions:   sessions,
+		Hint:       cfg.PlaceholderHint,
 		Log:        st,
 	}
 	live = withRoutes("hyshys-live", proxy.NewLive(opts), false)

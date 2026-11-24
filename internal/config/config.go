@@ -15,6 +15,8 @@ type Config struct {
 	Upstream       string
 	DBPath         string
 	DebugRetention time.Duration
+	// PlaceholderHint adds the placeholder hint message to live requests that had values replaced.
+	PlaceholderHint bool
 }
 
 const (
@@ -23,6 +25,7 @@ const (
 	defaultUpstream  = "https://api.openai.com"
 	defaultDBPath    = "hyshys.db"
 	defaultRetention = 24
+	defaultHint      = true
 )
 
 // Load builds a Config from getenv. An empty value counts as not set.
@@ -49,12 +52,24 @@ func Load(getenv func(string) string) (Config, error) {
 		hours = n
 	}
 
+	hint := defaultHint
+	switch strings.ToLower(getenv("HYSHYS_PLACEHOLDER_HINT")) {
+	case "":
+	case "on", "true", "1":
+		hint = true
+	case "off", "false", "0":
+		hint = false
+	default:
+		return Config{}, errors.New("HYSHYS_PLACEHOLDER_HINT must be on or off")
+	}
+
 	cfg := Config{
-		LiveAddr:       get("HYSHYS_ADDR", defaultLiveAddr),
-		DebugAddr:      get("HYSHYS_DEBUG_ADDR", defaultDebugAddr),
-		Upstream:       upstream,
-		DBPath:         get("HYSHYS_DB", defaultDBPath),
-		DebugRetention: time.Duration(hours) * time.Hour,
+		LiveAddr:        get("HYSHYS_ADDR", defaultLiveAddr),
+		DebugAddr:       get("HYSHYS_DEBUG_ADDR", defaultDebugAddr),
+		Upstream:        upstream,
+		DBPath:          get("HYSHYS_DB", defaultDBPath),
+		DebugRetention:  time.Duration(hours) * time.Hour,
+		PlaceholderHint: hint,
 	}
 	if cfg.LiveAddr == cfg.DebugAddr {
 		return Config{}, errors.New("live and debug addresses must differ")
