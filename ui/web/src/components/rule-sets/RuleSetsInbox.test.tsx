@@ -73,6 +73,11 @@ function editorSection(): HTMLElement {
   return screen.getByRole("region", { name: "Rule set editor" });
 }
 
+// The editor has loaded the set once its name field shows the set's name.
+const loadedName = (name: string) => waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(name));
+
+const saveButtons = () => screen.queryAllByRole("button", { name: "Save" });
+
 beforeEach(() => {
   stubResizeObserver();
 });
@@ -117,7 +122,7 @@ describe("RuleSetsInbox editor", () => {
     renderPage();
 
     fireEvent.click(await setButton(/^Ops/));
-    expect(await screen.findByRole("heading", { level: 2, name: "Ops" })).toBeInTheDocument();
+    await loadedName("Ops");
     expect(screen.getByLabelText("Name")).toHaveValue("Ops");
     expect(screen.getByRole("checkbox", { name: "Include Email" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Include Project codes" })).not.toBeChecked();
@@ -129,7 +134,7 @@ describe("RuleSetsInbox editor", () => {
     stubApi(routes());
     renderPage("/rule-sets?set=1");
 
-    await screen.findByRole("heading", { level: 2, name: "default" });
+    await loadedName("default");
     expect(screen.getByLabelText("Name")).toBeDisabled();
     const email = screen.getByRole("checkbox", { name: "Include Email" });
     expect(email).toBeChecked();
@@ -143,7 +148,7 @@ describe("RuleSetsInbox editor", () => {
     stubApi(routes());
     renderPage("/rule-sets?set=1");
 
-    await screen.findByRole("heading", { level: 2, name: "default" });
+    await loadedName("default");
     const rulesList = within(screen.getByRole("region", { name: "Rules in this set" })).getByRole("group", {
       name: "Rules",
     });
@@ -156,22 +161,125 @@ describe("RuleSetsInbox editor", () => {
     expect(screen.getByRole("region", { name: "Clients in this set" })).toBeInTheDocument();
   });
 
-  it("puts the rules, the clients and the Save button in the editor columns, rules first", async () => {
+  it("puts the header with the name, Delete and Save at the top of the rules column, clients beside it", async () => {
     stubApi(routes());
     renderPage();
 
     fireEvent.click(await setButton(/^Ops/));
-    await screen.findByRole("heading", { level: 2, name: "Ops" });
+    await loadedName("Ops");
     const columns = screen.getByTestId("rule-set-columns");
     const [rulesColumn, clientsColumn] = Array.from(columns.children);
+    const header = rulesColumn.querySelector("header");
     const rulesRegion = screen.getByRole("region", { name: "Rules in this set" });
     const clientsRegion = screen.getByRole("region", { name: "Clients in this set" });
-    const save = screen.getByRole("button", { name: "Save" });
 
+    expect(header).not.toBeNull();
+    expect(header?.firstElementChild).toContainElement(screen.getByLabelText("Name"));
+    expect(header).toContainElement(screen.getByRole("button", { name: "Delete" }));
+    expect(header).toContainElement(screen.getByRole("button", { name: "Save" }));
+    expect(rulesColumn.firstElementChild).toBe(header);
     expect(rulesColumn).toContainElement(rulesRegion);
     expect(clientsColumn).toContainElement(clientsRegion);
-    expect(clientsColumn).toContainElement(save);
+    expect(clientsColumn).not.toContainElement(screen.getByRole("button", { name: "Save" }));
     expect(rulesRegion.compareDocumentPosition(clientsRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps one Save button in the DOM", async () => {
+    stubApi(routes());
+    renderPage("/rule-sets?set=2");
+
+    await loadedName("Ops");
+    expect(saveButtons()).toHaveLength(1);
+  });
+
+  it("the default set has a Save button but no Delete", async () => {
+    stubApi(routes());
+    renderPage("/rule-sets?set=1");
+
+    await loadedName("default");
+    expect(saveButtons()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
+  it("Save is disabled without changes and says why", async () => {
+    stubApi(routes());
+    renderPage("/rule-sets?set=2");
+
+    await loadedName("Ops");
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("title", "No changes to save");
+  });
+
+  it("Ctrl+S in the editor saves the changes", async () => {
+    const calls = stubApi(
+      routes({
+        "PUT /api/rule-sets/2": () => ({ status: 200, body: { ...OPS, rule_ids: [1, 9], moved: [] } }),
+      }),
+    );
+    renderPage("/rule-sets?set=2");
+
+    await loadedName("Ops");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include Project codes" }));
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "s", ctrlKey: true });
+
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
+    expect(callsOf(calls, "PUT")[0].body).toEqual({ name: "Ops", rule_ids: [1, 9], clients: ["agentdesk"] });
+  });
+
+  it("Enter in the client field adds the client", async () => {
+    stubApi(routes());
+    renderPage("/rule-sets?set=2");
+
+    await loadedName("Ops");
+    fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "cli" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Add client" }), { key: "Enter" });
+
+    expect(screen.getByRole("button", { name: "Remove cli" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Add client" })).toHaveValue("");
+  });
+
+  it("Save sends a valid client still in the add field", async () => {
+    const calls = stubApi(
+      routes({
+        "PUT /api/rule-sets/2": () => ({ status: 200, body: { ...OPS, clients: ["agentdesk", "cli"], moved: [] } }),
+      }),
+    );
+    renderPage("/rule-sets?set=2");
+
+    await loadedName("Ops");
+    fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "cli" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
+    expect(callsOf(calls, "PUT")[0].body).toEqual({ name: "Ops", rule_ids: [1], clients: ["agentdesk", "cli"] });
+  });
+
+  it("Save with an invalid client in the add field sends nothing and shows the message", async () => {
+    const calls = stubApi(routes());
+    renderPage("/rule-sets?set=2");
+
+    await loadedName("Ops");
+    fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "agent desk" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(/Client names are 1 to 64 characters/)).toBeInTheDocument();
+    expect(callsOf(calls, "PUT")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Remove agent desk" })).not.toBeInTheDocument();
+  });
+
+  it("the editor and its columns have min-w-0 so they never grow past their column", async () => {
+    stubApi(routes());
+    renderPage("/rule-sets?set=2");
+
+    await loadedName("Ops");
+    const columns = screen.getByTestId("rule-set-columns");
+    expect(columns).toHaveClass("min-w-0");
+    expect(editorSection()).toHaveClass("min-w-0");
+    for (const column of Array.from(columns.children)) {
+      expect(column).toHaveClass("min-w-0");
+    }
+    expect(screen.getByRole("combobox", { name: "Add client" })).toHaveClass("min-w-[10rem]", "flex-1");
   });
 
   it("warns when a set has no rules", async () => {
@@ -222,7 +330,7 @@ describe("RuleSetsInbox editor", () => {
     );
     renderPage("/rule-sets?set=2");
 
-    await screen.findByRole("heading", { level: 2, name: "Ops" });
+    await loadedName("Ops");
     fireEvent.click(screen.getByRole("checkbox", { name: "Include Project codes" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove agentdesk" }));
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
@@ -236,7 +344,7 @@ describe("RuleSetsInbox editor", () => {
     stubApi(routes());
     renderPage("/rule-sets?set=3");
 
-    await screen.findByRole("heading", { level: 2, name: "Support" });
+    await loadedName("Support");
     fireEvent.click(screen.getByRole("button", { name: "Select none" }));
     expect(screen.getByRole("checkbox", { name: "Include Email" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Include Project codes" })).not.toBeChecked();
@@ -254,7 +362,7 @@ describe("RuleSetsInbox editor", () => {
     );
     renderPage("/rule-sets?set=2");
 
-    await screen.findByRole("heading", { level: 2, name: "Ops" });
+    await loadedName("Ops");
     fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "web" } });
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Add client" }), { key: "Enter" });
     expect(screen.getByText("web is on Support. Saving moves it to Ops.")).toBeInTheDocument();
@@ -268,7 +376,7 @@ describe("RuleSetsInbox editor", () => {
     stubApi(routes());
     renderPage("/rule-sets?set=2");
 
-    await screen.findByRole("heading", { level: 2, name: "Ops" });
+    await loadedName("Ops");
     fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "agent desk" } });
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Add client" }), { key: "Enter" });
     expect(screen.getByText(/Client names are 1 to 64 characters/)).toBeInTheDocument();
@@ -283,7 +391,7 @@ describe("RuleSetsInbox editor", () => {
     );
     renderPage("/rule-sets?set=2");
 
-    await screen.findByRole("heading", { level: 2, name: "Ops" });
+    await loadedName("Ops");
     fireEvent.click(screen.getByRole("checkbox", { name: "Include Card" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not save: unknown rule ids: 99");
@@ -308,14 +416,14 @@ describe("RuleSetsInbox editor", () => {
     stubApi(routes());
     renderPage("/rule-sets?set=2");
 
-    await screen.findByRole("heading", { level: 2, name: "Ops" });
+    await loadedName("Ops");
     fireEvent.click(screen.getByRole("checkbox", { name: "Include Card" }));
     fireEvent.click(await setButton(/^Support/));
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Your changes to \"Ops\" will be lost.")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
-    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Ops" })).toBeInTheDocument());
+    await loadedName("Ops");
   });
 });
 
@@ -326,7 +434,7 @@ describe("RuleSetsInbox delete", () => {
     );
     renderPage("/rule-sets?set=2");
 
-    await screen.findByRole("heading", { level: 2, name: "Ops" });
+    await loadedName("Ops");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/agentdesk will fall back to default/)).toBeInTheDocument();
@@ -344,7 +452,7 @@ describe("RuleSetsInbox delete", () => {
     );
     renderPage("/rule-sets?set=3");
 
-    await screen.findByRole("heading", { level: 2, name: "Support" });
+    await loadedName("Support");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));

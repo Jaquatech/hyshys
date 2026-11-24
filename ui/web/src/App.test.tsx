@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -43,6 +43,20 @@ describe("app shell", () => {
     expect(screen.getByRole("link", { name: "Rules" })).toHaveAttribute("href", "/rules");
     expect(screen.getByRole("link", { name: "Log" })).toHaveAttribute("href", "/log");
     expect(screen.getByRole("link", { name: "Debug" })).toHaveAttribute("href", "/debug");
+  });
+
+  it("lists the sidebar entries in the order Dashboard, Log, Rule sets, Rules, Tester, Debug", () => {
+    renderAt("/");
+
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("aria-label"))).toEqual([
+      "Dashboard",
+      "Log",
+      "Rule sets",
+      "Rules",
+      "Tester",
+      "Debug",
+    ]);
   });
 
   it("navigates to the Log page and shows its title", async () => {

@@ -143,6 +143,7 @@ export function RuleSetsInbox() {
       rules={rules}
       sets={sets}
       known={known}
+      notice={notice}
       onDirtyChange={setDirty}
       onSaved={onSaved}
       onRequestDelete={requestDelete}
@@ -154,6 +155,7 @@ export function RuleSetsInbox() {
       rules={rules}
       sets={sets}
       known={known}
+      notice={notice}
       onDirtyChange={setDirty}
       onSaved={onSaved}
       onRequestDelete={requestDelete}
@@ -163,7 +165,7 @@ export function RuleSetsInbox() {
   );
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 gap-4">
       <p className="max-w-3xl text-sm text-muted-foreground xl:max-w-none">
         A rule set decides which rules clean a client&apos;s prompts. A client without an assignment uses{" "}
         {DEFAULT_SET}, which holds every rule. Changes reach the proxy within about a second.
@@ -174,7 +176,8 @@ export function RuleSetsInbox() {
           Could not refresh rule sets: {loadError}
         </p>
       )}
-      {notice !== null && (
+      {/* The notice sits under the editor's header row; it is shown here only when no editor is open. */}
+      {selected === null && !isNew && notice !== null && (
         <p role="status" className="rounded-md border border-border bg-background px-3 py-2 text-sm">
           {notice}
         </p>
