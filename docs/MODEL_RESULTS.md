@@ -10,7 +10,63 @@ runs almost identical, so treat the result as one sample: a difference of one or
 `mangled` means the model changed a placeholder so restore could not handle it (for example `EMAIL_1` without the angle
 brackets). `unrestored` means an exact `<LABEL_N>` stayed in the answer. `dropped` means the value is not in the answer.
 
-## 2026-11-24 - first run: local Ollama and Ollama cloud
+## 2026-11-24 - second run: scenario fixes (same models)
+
+- HysHys commit: e00f61f (main after PR #36). Same settings and models as the first run: 2 runs per scenario and hint
+  setting, temperature 0, seed 7. Local and cloud as before.
+- What changed in the test: `reply_email` now requires a `To: <address>` line (the first run counted a missing
+  address as `dropped` even when the model had simply written "Dear Customer"). JSON validity now accepts JSON
+  wrapped in a code fence and counts the fenced answers separately.
+
+### Summary (ok rate, run 1 in brackets)
+
+| Provider | Model | Hint off | Hint on |
+|---|---|---:|---:|
+| local | qwen3:4b | 80.0% (24/30) [66.7%] | 100.0% (30/30) [93.3%] |
+| local | ministral-3:3b | 93.3% (28/30) [86.7%] | 100.0% (30/30) [93.3%] |
+| local | phi4-mini:3.8b-q4_K_M | 86.7% (26/30) [93.3%] | 100.0% (30/30) [93.3%] |
+| local | lfm3:1.7b-q4_K_M | 80.0% (24/30) [80.0%] | 100.0% (30/30) [100.0%] |
+| local | granite4.1:3b | 93.3% (28/30) [93.3%] | 100.0% (30/30) [93.3%] |
+| local | qwen3.5:4b | 80.0% (24/30) [73.3%] | 100.0% (30/30) [100.0%] |
+| cloud | glm-5.3-flash:cloud | 100.0% (30/30) [96.7%] | 100.0% (30/30) [96.7%] |
+| cloud | mistral-large-4:cloud | 83.3% (25/30) [80.0%] | 100.0% (30/30) [100.0%] |
+| cloud | kimi-k3.1-pro:cloud | 100.0% (30/30) [100.0%] | 100.0% (30/30) [100.0%] |
+
+### Where the failures came from (hint off; hint on had none)
+
+| Failure | Models |
+|---|---|
+| `json_extract`: placeholder inside a JSON string loses its angle brackets (`"EMAIL_1"`), 6 of 6 values `mangled` | qwen3:4b, lfm3:1.7b, qwen3.5:4b (same three as run 1) |
+| `reply_email`: the model invents a different address on the `To:` line (`customer@example.com`) or writes its own `<redacted>` / `[Customer's Name]` style text instead of using the placeholder | phi4-mini (4 of 4 `dropped`), granite4.1 (2 of 4, address only), ministral-3:3b (IBAN `mangled`, 2 of 4) |
+| `echo`: the model refuses to repeat text with placeholders ("I can't repeat personal data") and answers with its own `[EMAIL]` labels, 5 of 10 `dropped` | mistral-large-4:cloud (same as run 1) |
+
+### Findings
+
+- **With the hint on, all nine models passed every check.** The hint raised six of nine models and lowered none. The 93% hint-on
+  scores of run 1 came from the flawed `reply_email` test, not from the models.
+- **The hint-off failures are now all real placeholder problems**: stripped brackets in JSON, the model replacing a
+  placeholder with an invented or generic value, and one refusal. They repeat run to run (temperature 0).
+- **Fenced JSON explains the earlier invalid-JSON results.** All answers now parse as JSON. ministral-3:3b fenced its JSON
+  in both runs with either hint setting, phi4-mini only with the hint on, mistral-large-4 in 1 of 2 runs with the hint off;
+  the others did not fence. A client that expects bare JSON has to strip fences itself.
+- **The cloud models were more robust without the hint** (glm and kimi 100%), but mistral-large-4 still needed it.
+- **phi4-mini got worse without the hint (93% to 87%)** because the corrected scenario is harder: it must reproduce the
+  address on a header line, and the model wrote its own address instead.
+
+### Open question: placeholder format
+
+The tests so far only use `<LABEL_N>`. Angle brackets may clash with inputs that contain XML or HTML (an XML body in
+Relay mode, XML pasted into a prompt) and with clients that render Markdown/HTML (an unknown tag can be hidden). Not
+tested yet; the planned format comparison run should include bare `EMAIL_1`, `[EMAIL_1]`, `{{EMAIL_1}}` and a Unicode
+bracket pair, with an XML scenario, hint off and on.
+
+### Caveats
+
+- Same small sample as run 1 (2 runs, deterministic at temperature 0, 30 checks per model); do not rank models closer than
+  about 10 points. Short prompts only. Anthropic models still not tested.
+- Raw reports: `C:\Tools\hyshys-dev\state\modeltest\reports\` (overwritten by the next run; this file is the history).
+
+## 2026-11-24 - first run: local Ollama and Ollama cloud (original scenarios)
 
 - HysHys commit: 16ba245 (main after PR #34). Built-in rules only. Non-streaming.
 - Settings: 2 runs per scenario and hint setting, temperature 0, seed 7, hint `both` (off and on).
