@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -142,7 +143,13 @@ test("GET /api/version reports the UI build and the proxy build", async () => {
       assert.equal(res.statusCode, 200);
       assert.equal(asked, "http://127.0.0.1:8790/version");
       assert.deepEqual(res.json(), {
-        ui: { name: "hyshys-ui", version: UI_VERSION, commit: "ui5678", built: "2026-11-25T08:00:00Z" },
+        ui: {
+          name: "hyshys-ui",
+          version: UI_VERSION,
+          commit: "ui5678",
+          built: "2026-11-25T08:00:00Z",
+          builtSource: "env",
+        },
         proxy: { name: "hyshys", version: "0.0.1", commit: "abc1234", built: "2026-11-24T10:00:00Z" },
       });
     },
@@ -154,18 +161,70 @@ test("GET /api/version reports the UI build and the proxy build", async () => {
   );
 });
 
+// A directory outside any git checkout: git finds no HEAD there.
+function makePlainRoot(): string {
+  return mkdtempSync(join(tmpdir(), "hyshys-plain-test-"));
+}
+
+test("GET /api/version reads the UI build date from the commit date of HEAD without HYSHYS_BUILT", async () => {
+  const root = mkdtempSync(join(tmpdir(), "hyshys-git-test-"));
+  try {
+    const git = (args: string[]) =>
+      execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], {
+        cwd: root,
+        env: { ...process.env, GIT_COMMITTER_DATE: "2026-11-20T10:00:00+00:00" },
+        stdio: "ignore",
+      });
+    git(["init", "-q"]);
+    git(["commit", "-q", "--allow-empty", "-m", "fixture"]);
+
+    await withApp(
+      async (app) => {
+        const body = (await app.inject({ method: "GET", url: "/api/version" })).json();
+        assert.equal(body.ui.built, "2026-11-20T10:00:00Z");
+        assert.equal(body.ui.builtSource, "commit");
+      },
+      { docsRoot: root, env: {} },
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/version reads unknown build date and source without HYSHYS_BUILT or git", async () => {
+  const root = makePlainRoot();
+  try {
+    await withApp(
+      async (app) => {
+        const body = (await app.inject({ method: "GET", url: "/api/version" })).json();
+        assert.equal(body.ui.built, "unknown");
+        assert.equal(body.ui.builtSource, "unknown");
+        assert.equal(body.ui.commit, "unknown");
+      },
+      { docsRoot: root, env: {} },
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("GET /api/version reads unknown for missing proxy fields and a missing commit", async () => {
-  await withApp(
-    async (app) => {
-      const res = await app.inject({ method: "GET", url: "/api/version" });
-      assert.equal(res.statusCode, 200);
-      const body = res.json();
-      assert.equal(body.ui.built, "unknown");
-      assert.ok(typeof body.ui.commit === "string" && body.ui.commit.length > 0);
-      assert.deepEqual(body.proxy, { name: "hyshys", version: "0.0.1", commit: "unknown", built: "unknown" });
-    },
-    { fetch: proxyAnswer({ name: "hyshys", version: "0.0.1" }), env: {} },
-  );
+  const root = makePlainRoot();
+  try {
+    await withApp(
+      async (app) => {
+        const res = await app.inject({ method: "GET", url: "/api/version" });
+        assert.equal(res.statusCode, 200);
+        const body = res.json();
+        assert.equal(body.ui.built, "unknown");
+        assert.ok(typeof body.ui.commit === "string" && body.ui.commit.length > 0);
+        assert.deepEqual(body.proxy, { name: "hyshys", version: "0.0.1", commit: "unknown", built: "unknown" });
+      },
+      { docsRoot: root, fetch: proxyAnswer({ name: "hyshys", version: "0.0.1" }), env: {} },
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("GET /api/version answers proxy null with proxyError when the proxy is down", async () => {

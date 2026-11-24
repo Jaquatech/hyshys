@@ -11,6 +11,14 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Proxy `/version` reports the commit and build time.
 - Admin API: `GET /api/docs`, `GET /api/docs/:name` (allowlisted README and docs), `GET /api/version` (admin UI and proxy builds), `GET /api/changelog`.
 - Documentation page (`/docs`, `/docs/:name`): README and the docs rendered as Markdown (no raw HTML, external links in a new tab, relative doc links stay in the page). Version page (`/version`): admin UI and proxy builds side by side, and the version history from the changelog.
+- Sidebar version line under the health indicator (`v<version> · <commit>`, linking to the Version page), with an amber dot when the proxy reports another version.
+- Version page: a "running" badge on the changelog heading of the running admin UI version, a "To update" note, and a hint to start the proxy with `go run -buildvcs=true` when its commit is unknown.
+- Third-party packages on the Version page: licence summary, a searchable table of npm packages and the Go modules (`GET /api/licenses`).
+- `scripts/run-proxy.ps1` runs the proxy from source with VCS info (commit and build time on `/version`).
+
+### Changed
+
+- The admin UI's build date falls back to the commit date of HEAD when `HYSHYS_BUILT` is not set (`GET /api/version` reports `builtSource`).
 
 ## [0.0.1] - 2026-11-24
 

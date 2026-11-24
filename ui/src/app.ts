@@ -8,6 +8,7 @@ import { ApiError } from "./http.js";
 import { registerDebug } from "./routes/debug.js";
 import { registerDocs } from "./routes/docs.js";
 import { registerEvents } from "./routes/events.js";
+import { registerLicenses } from "./routes/licenses.js";
 import { registerRules } from "./routes/rules.js";
 import { registerRuleSets } from "./routes/rule-sets.js";
 import { registerRuleStatus } from "./routes/rule-status.js";
@@ -63,6 +64,7 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
   registerRuleStatus(app, { debugUrl: deps.debugUrl, fetch: deps.fetch });
   const root = options.docsRoot ?? DEFAULT_DOCS_ROOT;
   registerDocs(app, { root });
+  registerLicenses(app, { root });
   registerVersion(app, {
     debugUrl: deps.debugUrl,
     fetch: deps.fetch,

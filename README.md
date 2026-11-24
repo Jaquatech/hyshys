@@ -56,6 +56,16 @@ Status: early development (Phase 1, core proxy).
    go build -o bin/hyshys.exe ./cmd/hyshys
    ```
 
+5. Show the commit and build time on `/version`. `go run` leaves them out unless VCS info is requested, so use the
+   script (from any folder), which runs `go run -buildvcs=true ./cmd/hyshys` from the repository root and passes extra
+   arguments on:
+
+   ```powershell
+   .\scripts\run-proxy.ps1
+   ```
+
+   Or run the command yourself: `go run -buildvcs=true ./cmd/hyshys`. A built binary has the same information.
+
 Settings come from `HYSHYS_*` environment variables, or from `.env` when a variable is not set: `HYSHYS_ADDR`,
 `HYSHYS_DEBUG_ADDR`, `HYSHYS_UPSTREAM` (default `https://api.openai.com`), `HYSHYS_DB` (default `hyshys.db`),
 `HYSHYS_DEBUG_RETENTION_HOURS` (default `24`), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
