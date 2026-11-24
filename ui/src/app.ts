@@ -8,6 +8,7 @@ import { ApiError } from "./http.js";
 import { registerDebug } from "./routes/debug.js";
 import { registerEvents } from "./routes/events.js";
 import { registerRules } from "./routes/rules.js";
+import { registerRuleSets } from "./routes/rule-sets.js";
 import { registerRuleStatus } from "./routes/rule-status.js";
 import { registerSessions } from "./routes/sessions.js";
 import { registerStats } from "./routes/stats.js";
@@ -46,6 +47,7 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
   app.get("/api/health", async () => ({ status: "ok", name: "hyshys-ui" }));
 
   registerRules(app, deps.db);
+  registerRuleSets(app, deps.db);
   registerDebug(app, deps.db);
   registerEvents(app, deps.db);
   registerStats(app, deps.db);

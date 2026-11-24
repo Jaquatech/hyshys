@@ -72,26 +72,12 @@ The Log page of the admin UI (`/log`) shows what the proxy is doing: a bar chart
 
 ### Rule sets
 
-Each client can be cleaned with its own set of rules. A client with no assignment uses the set `default`, which always
-holds every rule, so behaviour is unchanged until a client is assigned to another set. Sets and assignments are made in
-SQL for now (no admin UI yet). Each set keeps the usual rule priority; a set only filters which rules run.
-
-| Table | Columns | Meaning |
-|---|---|---|
-| `rule_sets` | `id`, `name` (unique), `all_rules` (1 = every rule, memberships ignored) | A named set of rules. `default` has `all_rules = 1`. |
-| `rule_set_rules` | `rule_set_id`, `rule_id` | Members of a set. Deleting a rule or a set removes its rows. |
-| `client_rule_sets` | `client` (primary key), `rule_set_id` | The set used for a client name (exact, case-sensitive). |
-
-Example: a set `secrets-only` with the password and secret rule, used by the client `agentdesk`:
-
-```sql
-INSERT INTO rule_sets(name) VALUES ('secrets-only');
-INSERT INTO rule_set_rules(rule_set_id, rule_id)
-  SELECT s.id, r.id FROM rule_sets s, rules r
-  WHERE s.name = 'secrets-only' AND r.kind = 'builtin' AND r.pattern = 'secret_assign';
-INSERT INTO client_rule_sets(client, rule_set_id)
-  SELECT 'agentdesk', id FROM rule_sets WHERE name = 'secrets-only';
-```
+A rule set decides which rules clean a client's prompts; clients are matched by their exact name. The set named `default`
+holds every rule and is used by any client without an assignment, so nothing changes until a client is assigned to
+another set. Sets are managed on the Rule sets page of the admin UI (`/rule-sets`): create a set, tick its rules, add its
+clients, and see which set each known client is on. Assigning a client that is on another set moves it, and deleting a
+set sends its clients back to `default`. A set only filters which rules run (priority stays global), disabled rules are
+in no set, and the proxy picks up changes within about a second.
 
 ## License
 

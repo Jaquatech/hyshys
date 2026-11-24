@@ -928,3 +928,250 @@ test("GET /api/rules/5 still answers 404 (the static rule paths do not catch num
     const res = await app.inject({ method: "GET", url: "/api/rules/5" });
     assert.equal(res.statusCode, 404);
   }));
+
+// Rule sets. The proxy seeds the default row; schema.sql does not, so tests that need it insert it.
+const WITH_DEFAULT = {
+  beforeApp: (db: DatabaseSync) => db.exec("INSERT INTO rule_sets (id, name, all_rules) VALUES (1, 'default', 1)"),
+};
+
+const createSet = (app: FastifyInstance, payload: Record<string, unknown>) =>
+  app.inject({ method: "POST", url: "/api/rule-sets", payload });
+
+// The list without created_at, which differs per run.
+const withoutCreated = (set: Record<string, unknown>) => {
+  const { created_at: _created, ...rest } = set;
+  return rest;
+};
+
+test("GET /api/rule-sets synthesizes the default set when the database has no default row", () =>
+  withEnv(async ({ app }) => {
+    const res = await app.inject({ method: "GET", url: "/api/rule-sets" });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.json(), [
+      { id: null, name: "default", all_rules: true, rule_ids: [], clients: [], created_at: null },
+    ]);
+  }));
+
+test("GET /api/rule-sets lists default first, then by name, with members and clients", () =>
+  withEnv(
+    async ({ app, db }) => {
+      db.exec(`INSERT INTO rule_sets (id, name, all_rules) VALUES (2, 'beta', 0), (3, 'Alpha', 0), (4, 'everything', 1)`);
+      db.exec("INSERT INTO rule_set_rules (rule_set_id, rule_id) VALUES (2, 3), (2, 1), (4, 2)");
+      db.exec("INSERT INTO client_rule_sets (client, rule_set_id) VALUES ('agentdesk', 2)");
+      const list = (await app.inject({ method: "GET", url: "/api/rule-sets" })).json();
+      assert.deepEqual(
+        list.map((s: { name: string }) => s.name),
+        ["default", "Alpha", "beta", "everything"],
+      );
+      assert.deepEqual(withoutCreated(list[0]), { id: 1, name: "default", all_rules: true, rule_ids: [], clients: [] });
+      assert.deepEqual(withoutCreated(list[2]), {
+        id: 2,
+        name: "beta",
+        all_rules: false,
+        rule_ids: [1, 3],
+        clients: ["agentdesk"],
+      });
+      assert.deepEqual(list[3].rule_ids, [], "an all_rules set lists no rule ids");
+    },
+    WITH_DEFAULT,
+  ));
+
+test("POST /api/rule-sets creates a set with rules and clients", () =>
+  withEnv(async ({ app }) => {
+    const res = await createSet(app, { name: "Support", rule_ids: [3, 1], clients: ["web-ui", "agentdesk"] });
+    assert.equal(res.statusCode, 201);
+    assert.equal(res.json().name, "Support");
+    assert.deepEqual(res.json().rule_ids, [1, 3]);
+    assert.deepEqual(res.json().clients, ["agentdesk", "web-ui"]);
+    assert.deepEqual(res.json().moved, []);
+    const list = (await app.inject({ method: "GET", url: "/api/rule-sets" })).json();
+    assert.equal(list.length, 2);
+    assert.equal(list[1].name, "Support");
+  }));
+
+test("POST /api/rule-sets validates names: length, characters, reserved default and duplicates", () =>
+  withEnv(async ({ app }) => {
+    const bad = ["", "x".repeat(65), " padded", "trailing ", "bad/name", "default", "Default", "DEFAULT"];
+    for (const name of bad) {
+      const res = await createSet(app, { name });
+      assert.equal(res.statusCode, 400, `name ${JSON.stringify(name)} should be refused`);
+    }
+    assert.equal((await createSet(app, { name: "x".repeat(64) })).statusCode, 201);
+    assert.equal((await createSet(app, { name: "Support" })).statusCode, 201);
+    const dup = await createSet(app, { name: "support" });
+    assert.equal(dup.statusCode, 400);
+    assert.equal(dup.json().error, "a rule set with this name already exists");
+    const missing = await createSet(app, {});
+    assert.equal(missing.statusCode, 400);
+  }));
+
+test("POST /api/rule-sets rejects unknown or malformed rule ids and bad client names, and stores nothing", () =>
+  withEnv(async ({ app }) => {
+    const unknown = await createSet(app, { name: "Mixed", rule_ids: [1, 9, 10] });
+    assert.equal(unknown.statusCode, 400);
+    assert.equal(unknown.json().error, "unknown rule ids: 9, 10");
+    assert.equal((await createSet(app, { name: "Fraction", rule_ids: [1.5] })).statusCode, 400);
+    assert.equal((await createSet(app, { name: "Text", rule_ids: ["abc"] })).statusCode, 400);
+    assert.equal((await createSet(app, { name: "Spaced", clients: ["agent desk"] })).statusCode, 400);
+    assert.equal((await createSet(app, { name: "Empty", clients: [""] })).statusCode, 400);
+    assert.equal((await createSet(app, { name: "Nested", clients: [["a"]] })).statusCode, 400);
+    const list = (await app.inject({ method: "GET", url: "/api/rule-sets" })).json();
+    assert.deepEqual(
+      list.map((s: { name: string }) => s.name),
+      ["default"],
+      "refused requests leave no set behind",
+    );
+  }));
+
+test("POST /api/rule-sets moves a client that belonged to another set and says so", () =>
+  withEnv(async ({ app }) => {
+    await createSet(app, { name: "A", clients: ["agentdesk"] });
+    const res = await createSet(app, { name: "B", clients: ["agentdesk"] });
+    assert.equal(res.statusCode, 201);
+    assert.deepEqual(res.json().moved, [{ client: "agentdesk", from: "A" }]);
+    const list = (await app.inject({ method: "GET", url: "/api/rule-sets" })).json();
+    assert.deepEqual(list.find((s: { name: string }) => s.name === "A").clients, []);
+    assert.deepEqual(list.find((s: { name: string }) => s.name === "B").clients, ["agentdesk"]);
+  }));
+
+test("PUT /api/rule-sets/:id replaces name, members and clients in one step", () =>
+  withEnv(async ({ app }) => {
+    await createSet(app, { name: "A", rule_ids: [1], clients: ["x1"] });
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/rule-sets/1",
+      payload: { name: "Renamed", rule_ids: [2, 3], clients: ["y1"] },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().name, "Renamed");
+    assert.deepEqual(res.json().rule_ids, [2, 3]);
+    assert.deepEqual(res.json().clients, ["y1"]);
+    const cleared = await app.inject({ method: "PUT", url: "/api/rule-sets/1", payload: { name: "renamed" } });
+    assert.equal(cleared.statusCode, 200, "a set may change the case of its own name");
+    assert.deepEqual(cleared.json().rule_ids, []);
+    assert.deepEqual(cleared.json().clients, []);
+  }));
+
+test("PUT /api/rule-sets/:id reports moved clients, and an error leaves the set unchanged", () =>
+  withEnv(
+    async ({ app }) => {
+      await createSet(app, { name: "A", clients: ["agentdesk"] });
+      await createSet(app, { name: "B", rule_ids: [1] });
+      const moved = await app.inject({
+        method: "PUT",
+        url: "/api/rule-sets/2",
+        payload: { name: "B", rule_ids: [1], clients: ["agentdesk"] },
+      });
+      assert.equal(moved.statusCode, 200);
+      assert.deepEqual(moved.json().moved, [{ client: "agentdesk", from: "A" }]);
+
+      const failed = await app.inject({
+        method: "PUT",
+        url: "/api/rule-sets/2",
+        payload: { name: "Changed", rule_ids: [1, 99], clients: [] },
+      });
+      assert.equal(failed.statusCode, 400);
+      assert.equal(failed.json().error, "unknown rule ids: 99");
+      const kept = (await app.inject({ method: "GET", url: "/api/rule-sets" })).json();
+      const b = kept.find((s: { id: number }) => s.id === 2);
+      assert.equal(b.name, "B");
+      assert.deepEqual(b.clients, ["agentdesk"]);
+    },
+  ));
+
+test("PUT /api/rule-sets/:id answers 404 for unknown ids, 400 for bad ids and for a taken name", () =>
+  withEnv(async ({ app }) => {
+    await createSet(app, { name: "A" });
+    await createSet(app, { name: "B" });
+    const unknown = await app.inject({ method: "PUT", url: "/api/rule-sets/999", payload: { name: "C" } });
+    assert.equal(unknown.statusCode, 404);
+    const text = await app.inject({ method: "PUT", url: "/api/rule-sets/abc", payload: { name: "C" } });
+    assert.equal(text.statusCode, 400);
+    const fraction = await app.inject({ method: "PUT", url: "/api/rule-sets/1.5", payload: { name: "C" } });
+    assert.equal(fraction.statusCode, 400);
+    const taken = await app.inject({ method: "PUT", url: "/api/rule-sets/2", payload: { name: "a" } });
+    assert.equal(taken.statusCode, 400);
+    const noName = await app.inject({ method: "PUT", url: "/api/rule-sets/2", payload: { rule_ids: [] } });
+    assert.equal(noName.statusCode, 400);
+  }));
+
+test("the default set: only its clients can change; name and rules are refused; it cannot be deleted", () =>
+  withEnv(
+    async ({ app }) => {
+      await createSet(app, { name: "B", rule_ids: [1], clients: ["agentdesk"] });
+      const put = await app.inject({ method: "PUT", url: "/api/rule-sets/1", payload: { clients: ["agentdesk"] } });
+      assert.equal(put.statusCode, 200);
+      assert.deepEqual(put.json().moved, [{ client: "agentdesk", from: "B" }]);
+      assert.equal(put.json().all_rules, true);
+      assert.deepEqual(put.json().rule_ids, []);
+      assert.deepEqual(put.json().clients, [], "assigning a client to default removes its assignment");
+      const list = (await app.inject({ method: "GET", url: "/api/rule-sets" })).json();
+      assert.deepEqual(list.find((s: { name: string }) => s.name === "B").clients, []);
+
+      const renamed = await app.inject({ method: "PUT", url: "/api/rule-sets/1", payload: { name: "other" } });
+      assert.equal(renamed.statusCode, 400);
+      const rules = await app.inject({ method: "PUT", url: "/api/rule-sets/1", payload: { rule_ids: [1] } });
+      assert.equal(rules.statusCode, 400);
+      const same = await app.inject({ method: "PUT", url: "/api/rule-sets/1", payload: { name: "default" } });
+      assert.equal(same.statusCode, 200);
+      const del = await app.inject({ method: "DELETE", url: "/api/rule-sets/1" });
+      assert.equal(del.statusCode, 400);
+      assert.equal(del.json().error, "the default rule set cannot be deleted");
+    },
+    WITH_DEFAULT,
+  ));
+
+test("DELETE /api/rule-sets/:id removes memberships and assignments; clients fall back to default", () =>
+  withEnv(
+    async ({ app, db }) => {
+      await createSet(app, { name: "A", rule_ids: [1, 2], clients: ["agentdesk"] });
+      const res = await app.inject({ method: "DELETE", url: "/api/rule-sets/1" });
+      assert.equal(res.statusCode, 204);
+      const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
+      assert.equal(count("SELECT COUNT(*) AS n FROM rule_set_rules"), 0);
+      assert.equal(count("SELECT COUNT(*) AS n FROM client_rule_sets"), 0);
+      const clients = (await app.inject({ method: "GET", url: "/api/clients" })).json();
+      assert.deepEqual(clients, [], "no events and no assignment left");
+      assert.equal((await app.inject({ method: "DELETE", url: "/api/rule-sets/1" })).statusCode, 404);
+      assert.equal((await app.inject({ method: "DELETE", url: "/api/rule-sets/abc" })).statusCode, 400);
+      assert.equal((await app.inject({ method: "DELETE", url: "/api/rule-sets/1.5" })).statusCode, 400);
+    },
+  ));
+
+test("a database without the default row: the default is shown read-only and other sets still work", () =>
+  withEnv(async ({ app }) => {
+    const created = await createSet(app, { name: "Support", clients: ["agentdesk"] });
+    assert.equal(created.statusCode, 201);
+    const list = (await app.inject({ method: "GET", url: "/api/rule-sets" })).json();
+    assert.equal(list[0].id, null);
+    assert.equal(list[0].name, "default");
+    assert.equal(list[0].all_rules, true);
+    assert.equal(list[1].name, "Support");
+    assert.deepEqual(list[1].clients, ["agentdesk"]);
+  }));
+
+test("GET /api/clients lists names from events, debug events and assignments, with set and last seen", () =>
+  withEnv(async ({ app, db }) => {
+    await createSet(app, { name: "Support", clients: ["agentdesk", "ghost"] });
+    db.exec(`INSERT INTO events (client, ts) VALUES
+      ('agentdesk', '2026-11-20 10:00:00'), ('web', '2026-11-21 09:00:00'), ('web', '2026-11-22 08:00:00')`);
+    db.exec(`INSERT INTO debug_events (client, ts, original, cleaned, matches) VALUES
+      ('cli', '2026-11-23 07:00:00', '[]', '[]', '[]')`);
+    const res = await app.inject({ method: "GET", url: "/api/clients" });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.json(), [
+      { name: "agentdesk", rule_set_id: 1, last_seen: "2026-11-20 10:00:00" },
+      { name: "cli", rule_set_id: null, last_seen: "2026-11-23 07:00:00" },
+      { name: "ghost", rule_set_id: 1, last_seen: null },
+      { name: "web", rule_set_id: null, last_seen: "2026-11-22 08:00:00" },
+    ]);
+  }));
+
+test("GET /api/clients returns at most 200 names", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)
+      INSERT INTO events (client) SELECT 'c' || printf('%03d', i) FROM n`);
+    const list = (await app.inject({ method: "GET", url: "/api/clients" })).json();
+    assert.equal(list.length, 200);
+    assert.equal(list[0].name, "c001");
+  }));

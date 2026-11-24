@@ -4,6 +4,7 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { DebugPage } from "@/pages/DebugPage";
 import { LogPage } from "@/pages/LogPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
+import { RuleSetsPage } from "@/pages/RuleSetsPage";
 import { RulesPage } from "@/pages/RulesPage";
 import { TesterPage } from "@/pages/TesterPage";
 
@@ -15,6 +16,7 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="tester" element={<TesterPage />} />
         <Route path="rules" element={<RulesPage />} />
+        <Route path="rule-sets" element={<RuleSetsPage />} />
         <Route path="log" element={<LogPage />} />
         <Route path="debug" element={<DebugPage />} />
         <Route path="*" element={<NotFoundPage />} />
