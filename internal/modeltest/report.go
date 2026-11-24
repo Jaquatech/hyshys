@@ -10,8 +10,8 @@ import (
 // Meta is the header information of a report. Secrets are redacted from all output.
 type Meta struct {
 	When    time.Time
-	Label   string   // provider label, for example ollama-cloud
-	Where   string   // "local" or "cloud", see ParseWhere
+	Label   string // provider label, for example ollama-cloud
+	Where   string // "local" or "cloud", see ParseWhere
 	Proxy   string
 	Models  []string
 	Runs    int

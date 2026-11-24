@@ -15,16 +15,16 @@ import (
 
 // Config describes one measurement: every model x scenario x hint x run, sequentially.
 type Config struct {
-	Proxy     string
-	Models    []string
-	Runs      int
-	Timeout   time.Duration // per request
-	Hints     []bool
+	Proxy       string
+	Models      []string
+	Runs        int
+	Timeout     time.Duration // per request
+	Hints       []bool
 	Key         string   // bearer token for the proxy; empty = no Authorization header
 	Temperature float64  // negative = the temperature field is not sent
 	Headers     []Header // extra request headers
 	Scenarios   []Scenario
-	HTTP      *http.Client // nil = a plain client
+	HTTP        *http.Client // nil = a plain client
 }
 
 // Check is the outcome for one expected value in one run.
