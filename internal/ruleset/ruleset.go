@@ -15,17 +15,23 @@ import (
 	"hyshys/internal/store"
 )
 
-// Source is where rule rows and the change counter come from. *store.Store satisfies it.
+// Source is where rule rows, rule sets, client assignments and the change counter come from.
+// *store.Store satisfies it.
 type Source interface {
 	ListRules() ([]store.RuleRow, error)
+	ListRuleSets() ([]store.RuleSetRow, error)
+	ListClientRuleSets() (map[string]int64, error)
 	DataVersion() (int64, error)
 }
 
 // state is one published snapshot. It is never modified after it is stored.
 type state struct {
-	rules   []rules.Rule
-	errs    []string
-	version int64
+	all      []rules.Rule           // every enabled rule, in priority order
+	defaults []rules.Rule           // rules of the default rule set
+	sets     map[int64][]rules.Rule // rules per rule set id, shared compiled rules
+	clients  map[string]int64       // client name -> rule set id
+	errs     []string
+	version  int64
 }
 
 // Set holds the current compiled rules.
@@ -58,26 +64,95 @@ func (s *Set) Refresh() (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("ruleset: list rules: %w", err)
 	}
+	setRows, err := s.src.ListRuleSets()
+	if err != nil {
+		return false, fmt.Errorf("ruleset: list rule sets: %w", err)
+	}
+	clients, err := s.src.ListClientRuleSets()
+	if err != nil {
+		return false, fmt.Errorf("ruleset: list client rule sets: %w", err)
+	}
 
-	compiled, buildErrs := rules.Build(defs(rows))
-	if compiled == nil {
-		compiled = []rules.Rule{}
+	// Each enabled row is compiled once. Rows that fail to build are reported and left out of every set.
+	var all []rules.Rule
+	var allIDs []int64
+	var msgs []string
+	for _, r := range enabledByPriority(rows) {
+		compiled, buildErrs := rules.Build([]rules.Def{{Name: r.Name, Kind: r.Kind, Pattern: r.Pattern, Label: r.Label}})
+		for _, e := range buildErrs {
+			msgs = append(msgs, e.Error())
+		}
+		for _, c := range compiled {
+			all = append(all, c)
+			allIDs = append(allIDs, r.ID)
+		}
 	}
-	msgs := make([]string, 0, len(buildErrs))
-	for _, e := range buildErrs {
-		msgs = append(msgs, e.Error())
+	if all == nil {
+		all = []rules.Rule{}
 	}
-	s.cur.Store(&state{rules: compiled, errs: msgs, version: version})
+
+	sets := make(map[int64][]rules.Rule, len(setRows))
+	var defaults []rules.Rule
+	haveDefault := false
+	for _, set := range setRows {
+		members := make(map[int64]bool, len(set.RuleIDs))
+		for _, id := range set.RuleIDs {
+			members[id] = true
+		}
+		picked := make([]rules.Rule, 0, len(all))
+		for i, r := range all {
+			if set.AllRules || members[allIDs[i]] {
+				picked = append(picked, r)
+			}
+		}
+		sets[set.ID] = picked
+		if set.Name == store.DefaultRuleSet {
+			defaults = picked
+			haveDefault = true
+		}
+	}
+	if !haveDefault {
+		// The store always seeds the default set. Without it, fall back to every rule rather than
+		// sending prompts through unanonymized.
+		defaults = all
+	}
+
+	s.cur.Store(&state{
+		all:      all,
+		defaults: defaults,
+		sets:     sets,
+		clients:  clients,
+		errs:     msgs,
+		version:  version,
+	})
 	return true, nil
 }
 
-// Rules returns the current compiled rules in priority order. It never returns nil, and the slice must
+// Rules returns the default rule set's rules in priority order. It never returns nil, and the slice must
 // not be modified.
 func (s *Set) Rules() []rules.Rule {
 	if cur := s.cur.Load(); cur != nil {
-		return cur.rules
+		return cur.defaults
 	}
 	return []rules.Rule{}
+}
+
+// RulesFor returns the rules for one client: its assigned rule set when it has one and the set exists,
+// otherwise the default rule set. The client name is matched exactly. It never returns nil, and the slice
+// must not be modified.
+func (s *Set) RulesFor(client string) []rules.Rule {
+	cur := s.cur.Load()
+	if cur == nil {
+		return []rules.Rule{}
+	}
+	if client != "" {
+		if id, ok := cur.clients[client]; ok {
+			if picked, ok := cur.sets[id]; ok {
+				return picked
+			}
+		}
+	}
+	return cur.defaults
 }
 
 // Status reports the data version of the current snapshot, how many rules loaded, and the build errors.
@@ -86,7 +161,7 @@ func (s *Set) Status() (version int64, loaded int, errs []string) {
 	if cur == nil {
 		return 0, 0, nil
 	}
-	return cur.version, len(cur.rules), append([]string(nil), cur.errs...)
+	return cur.version, len(cur.all), append([]string(nil), cur.errs...)
 }
 
 // Run refreshes once immediately and then every `every` until ctx is done. Errors are ignored, so the
@@ -117,8 +192,8 @@ const (
 	rankOther // unknown kinds; rules.Build reports them as errors
 )
 
-// defs keeps the enabled rows, orders them by priority and converts them to rule definitions.
-func defs(rows []store.RuleRow) []rules.Def {
+// enabledByPriority keeps the enabled rows and orders them by priority.
+func enabledByPriority(rows []store.RuleRow) []store.RuleRow {
 	builtinPos := make(map[string]int)
 	for i, b := range rules.Builtin() {
 		builtinPos[strings.ToLower(b.Name)] = i
@@ -158,10 +233,5 @@ func defs(rows []store.RuleRow) []rules.Def {
 		}
 		return enabled[i].ID < enabled[j].ID
 	})
-
-	out := make([]rules.Def, 0, len(enabled))
-	for _, r := range enabled {
-		out = append(out, rules.Def{Name: r.Name, Kind: r.Kind, Pattern: r.Pattern, Label: r.Label})
-	}
-	return out
+	return enabled
 }

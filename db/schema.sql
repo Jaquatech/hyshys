@@ -55,3 +55,25 @@ CREATE TABLE IF NOT EXISTS debug_events (
   matches      TEXT NOT NULL    -- JSON: [{rule_id, rule_name, label, placeholder, start, end}]
 );
 CREATE INDEX IF NOT EXISTS idx_debug_events_ts ON debug_events(ts);
+
+-- Rule sets: which rules a client's prompts are cleaned with. The set named 'default' (all_rules = 1) is
+-- used for clients without an assignment. A set with all_rules = 1 holds every rule; its rule_set_rules
+-- rows are ignored. Other sets hold exactly their rule_set_rules rows.
+CREATE TABLE IF NOT EXISTS rule_sets (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL UNIQUE,
+  all_rules  INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS rule_set_rules (
+  rule_set_id INTEGER NOT NULL REFERENCES rule_sets(id) ON DELETE CASCADE,
+  rule_id     INTEGER NOT NULL REFERENCES rules(id) ON DELETE CASCADE,
+  PRIMARY KEY (rule_set_id, rule_id)
+);
+
+-- Client name (as resolved by the proxy, exact match) to the rule set used for its requests.
+CREATE TABLE IF NOT EXISTS client_rule_sets (
+  client      TEXT PRIMARY KEY,
+  rule_set_id INTEGER NOT NULL REFERENCES rule_sets(id) ON DELETE CASCADE
+);
