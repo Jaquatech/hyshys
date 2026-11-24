@@ -61,6 +61,9 @@ Settings come from `HYSHYS_*` environment variables, or from `.env` when a varia
 `HYSHYS_DEBUG_RETENTION_HOURS` (default `24`), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
 the live listener adds a system message that tells the model to keep placeholders such as `<EMAIL_1>` intact when it
 replaced something in the request; a client can switch it off per request with the header `X-HysHys-Hint: off`.
+`HYSHYS_CLIENT_KEYS` maps proxy keys to client names (`key=client`, comma-separated); a request whose Bearer token matches
+a key is named by it, which lets tools that cannot send `X-HysHys-Client` be identified. `HYSHYS_UPSTREAM_KEY` is the key
+sent upstream in place of such a proxy key; without it no Authorization is sent.
 
 Detection rules are stored in the database and edited there (through the admin API). The proxy reloads them
 about every second, so a change applies without a restart. Rules that fail to build are logged by name and skipped.

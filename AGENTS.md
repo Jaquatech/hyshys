@@ -62,6 +62,7 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 - Dark theme only. All colour tokens live in `ui/web/src/index.css`; use the tokens (`bg-card`, `text-primary`), not raw hex.
 
 ## Rules
+- Client identity: a Bearer token matching `HYSHYS_CLIENT_KEYS` names the client (else header `X-HysHys-Client`); a matched key is never sent upstream, `HYSHYS_UPSTREAM_KEY` is sent instead if set.
 - Live listener: anonymize, forward upstream with the client's own `Authorization` header, restore values.
   It stores no prompt text and no keys. Events only: client, model, hit count, status, duration, upstream host, error class, hits per rule (names and labels, no values).
 - Debug listener: same pipeline, NEVER forwards upstream, stores payload and matches in `debug_events`
