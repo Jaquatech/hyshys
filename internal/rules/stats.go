@@ -1,7 +1,6 @@
 package rules
 
 import (
-	"sort"
 	"time"
 )
 
@@ -21,32 +20,9 @@ func FindDetailed(text string, rs []Rule) ([]Match, []RuleStat) {
 	for _, r := range rs {
 		began := time.Now()
 		st := RuleStat{Name: r.Name, Label: r.Label}
-		var locs [][]int
-		if r.mayMatch(text) {
-			locs = r.spans(text)
-		}
-		for _, loc := range locs {
-			start, end := loc[0], loc[1]
-			value := text[start:end]
-			if r.Keep != nil && !r.Keep(value) {
-				continue
-			}
-			st.Candidates++
-			if overlaps(matches, start, end) {
-				continue
-			}
-			matches = append(matches, Match{
-				Rule:  r.Name,
-				Label: r.Label,
-				Start: start,
-				End:   end,
-				Value: value,
-			})
-			st.Accepted++
-		}
+		matches, st.Candidates, st.Accepted = addRule(matches, r, text)
 		st.Duration = time.Since(began)
 		stats = append(stats, st)
 	}
-	sort.Slice(matches, func(i, j int) bool { return matches[i].Start < matches[j].Start })
 	return matches, stats
 }

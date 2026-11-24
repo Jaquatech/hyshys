@@ -26,6 +26,7 @@ type Session struct {
 	byValue       map[pair]string
 	byPlaceholder map[string]string
 	counters      map[string]int
+	replacer      *strings.Replacer // built from byPlaceholder by Restore; nil when stale (guarded by mu)
 }
 
 type pair struct {
@@ -108,6 +109,7 @@ func (x *Session) Placeholder(label, original string) string {
 	ph := fmt.Sprintf("<%s_%d>", label, x.counters[label])
 	x.byValue[k] = ph
 	x.byPlaceholder[ph] = original
+	x.replacer = nil
 	return ph
 }
 
@@ -115,14 +117,27 @@ func (x *Session) Placeholder(label, original string) string {
 // The replacement is a single pass, so restored text is never scanned again.
 // Unknown placeholders are left as they are.
 func (x *Session) Restore(text string) string {
-	x.mu.Lock()
-	args := make([]string, 0, 2*len(x.byPlaceholder))
-	for ph, original := range x.byPlaceholder {
-		args = append(args, ph, original)
+	if !strings.Contains(text, "<") {
+		return text
 	}
+
+	x.mu.Lock()
+	if len(x.byPlaceholder) == 0 {
+		x.mu.Unlock()
+		return text
+	}
+	if x.replacer == nil {
+		args := make([]string, 0, 2*len(x.byPlaceholder))
+		for ph, original := range x.byPlaceholder {
+			args = append(args, ph, original)
+		}
+		x.replacer = strings.NewReplacer(args...)
+	}
+	r := x.replacer
 	x.mu.Unlock()
 
-	return strings.NewReplacer(args...).Replace(text)
+	// A strings.Replacer is safe for concurrent use, so the mutex is not held while replacing.
+	return r.Replace(text)
 }
 
 // Len reports the number of distinct (label, original) pairs in the session.
