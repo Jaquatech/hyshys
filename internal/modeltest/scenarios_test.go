@@ -34,6 +34,28 @@ func TestScenarios(t *testing.T) {
 	}
 }
 
+func TestReplyEmailPromptHasToLine(t *testing.T) {
+	var sc Scenario
+	for _, s := range Scenarios() {
+		if s.Name == "reply_email" {
+			sc = s
+		}
+	}
+	if sc.Name == "" {
+		t.Fatal("no reply_email scenario")
+	}
+	for _, want := range []string{"To: maija.meikalainen@example.fi", "FI21 1234 5600 0007 85"} {
+		if !strings.Contains(sc.Prompt, want) {
+			t.Errorf("reply_email prompt misses %q", want)
+		}
+	}
+	for _, want := range sc.Expect {
+		if !strings.Contains(sc.Prompt, want) {
+			t.Errorf("reply_email expected value %q does not occur in the prompt", want)
+		}
+	}
+}
+
 func TestScenariosAreFresh(t *testing.T) {
 	a := Scenarios()
 	a[0].Expect[0] = "changed"

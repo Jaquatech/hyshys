@@ -28,7 +28,7 @@ func TestReportContents(t *testing.T) {
 		"- Runs per setting: 2",
 		"## Model good",
 		"## Model bad",
-		"| Scenario | Hint | Runs | ok | mangled | unrestored | dropped | error | Median latency | Median chars | JSON valid |",
+		"| Scenario | Hint | Runs | ok | mangled | unrestored | dropped | error | Median latency | Median chars | JSON valid | JSON fenced |",
 		"| json_extract | on | 2 |",
 		"## Summary",
 		"| Provider | Model | Hint off ok rate | Hint on ok rate |",
@@ -44,6 +44,17 @@ func TestReportContents(t *testing.T) {
 	}
 	if strings.Contains(report, testKey) {
 		t.Error("report contains the bearer token")
+	}
+
+	// JSON columns: json_extract shows valid and fenced counts (no answer here is JSON, so 0/2 each),
+	// and the other scenarios show "-" in both.
+	for _, line := range strings.Split(report, "\n") {
+		switch {
+		case strings.HasPrefix(line, "| json_extract |") && !strings.HasSuffix(line, "| 0/2 | 0/2 |"):
+			t.Errorf("json_extract row has wrong JSON columns: %s", line)
+		case strings.HasPrefix(line, "| echo |") && !strings.HasSuffix(line, "| - | - |"):
+			t.Errorf("echo row has wrong JSON columns: %s", line)
+		}
 	}
 
 	// The broken model answered HTTP 500 for every request: 2 runs x 5 values = 10 error checks.
