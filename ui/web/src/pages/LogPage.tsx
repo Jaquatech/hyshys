@@ -28,9 +28,11 @@ function isEditable(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']") !== null;
 }
 
-// The side panel: beside the list on wide screens, a full-width overlay on narrow ones.
+// The side panel: beside the list on wide screens (a width that grows with the window, 420 to 640 px), a full-width
+// overlay on narrow ones. The grid column and the panel use the same width. Tailwind needs whole class names here.
 const PANEL_CLASS =
-  "fixed inset-0 z-40 overflow-y-auto rounded-none border-0 lg:sticky lg:top-4 lg:inset-auto lg:z-auto lg:max-h-[calc(100dvh-2rem)] lg:rounded-md lg:border";
+  "fixed inset-0 z-40 overflow-y-auto rounded-none border-0 lg:sticky lg:top-4 lg:inset-auto lg:z-auto lg:max-h-[calc(100dvh-2rem)] lg:rounded-md lg:border lg:w-[clamp(420px,34vw,640px)]";
+const GRID_WITH_PANEL = "lg:grid-cols-[minmax(0,1fr)_clamp(420px,34vw,640px)]";
 
 // The proxy's events, newest first: a time range with a histogram, filters and search in the URL, and a side panel
 // for the selected row. The list holds still while a row is open, so the rows do not move under the selection.
@@ -108,11 +110,11 @@ export function LogPage() {
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-1">
           <CardTitle>Requests over time</CardTitle>
           <RangeSelect range={range} onChange={changeRange} />
         </CardHeader>
-        <CardContent>
+        <CardContent className="pb-3">
           <LogHistogram
             data={chart.data}
             error={chart.error}
@@ -171,7 +173,7 @@ export function LogPage() {
         </Card>
       )}
 
-      <div className={cn("grid items-start gap-6", openRow !== null && "lg:grid-cols-[minmax(0,1fr)_380px]")}>
+      <div className={cn("grid items-start gap-6", openRow !== null && GRID_WITH_PANEL)}>
         {feed.rows.length > 0 && (
           <Card className="min-w-0">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
