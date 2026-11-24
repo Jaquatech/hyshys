@@ -1,0 +1,241 @@
+import type { FastifyInstance } from "fastify";
+import type { DatabaseSync } from "node:sqlite";
+import { badRequest, notFound, objectBody, parseId } from "../http.js";
+
+// Rule sets decide which rules a client's prompts are cleaned with (see db/schema.sql). The set named
+// `default` holds every rule and is the fallback for clients without an assignment. Assigning a client to
+// `default` from here just removes its assignment, because unassigned means default.
+const DEFAULT = "default";
+const NAME_RE = /^[A-Za-z0-9._-](?:[A-Za-z0-9 ._-]{0,62}[A-Za-z0-9._-])?$/;
+const CLIENT_RE = /^[A-Za-z0-9._-]{1,64}$/;
+
+interface SetRow {
+  id: number;
+  name: string;
+  all_rules: number;
+  created_at: string;
+}
+
+interface Moved {
+  client: string;
+  from: string;
+}
+
+export interface RuleSetView {
+  id: number | null; // null only when the database has no default row (older proxy); it is never created here
+  name: string;
+  all_rules: boolean;
+  rule_ids: number[];
+  clients: string[];
+  created_at: string | null;
+}
+
+export function validateSetName(v: unknown): string {
+  if (typeof v !== "string" || !NAME_RE.test(v)) {
+    throw badRequest("name must be 1 to 64 characters: letters, digits, space, . _ or -");
+  }
+  if (v.toLowerCase() === DEFAULT) throw badRequest("the name default is reserved");
+  return v;
+}
+
+export function validateClients(v: unknown): string[] {
+  if (!Array.isArray(v) || v.some((c) => typeof c !== "string" || !CLIENT_RE.test(c))) {
+    throw badRequest("clients must be a list of names: 1 to 64 of a-z A-Z 0-9 . _ -");
+  }
+  return [...new Set(v as string[])];
+}
+
+export function validateRuleIds(v: unknown): number[] {
+  if (!Array.isArray(v) || v.some((id) => typeof id !== "number" || !Number.isSafeInteger(id) || id < 1)) {
+    throw badRequest("rule_ids must be a list of whole numbers");
+  }
+  return [...new Set(v as number[])];
+}
+
+// Runs fn in one write transaction; an ApiError thrown inside rolls everything back.
+function inTransaction<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
+  const sets = db.prepare(
+    "SELECT id, name, all_rules, created_at FROM rule_sets ORDER BY (name = 'default') DESC, name COLLATE NOCASE",
+  );
+  const findSet = db.prepare("SELECT id, name, all_rules, created_at FROM rule_sets WHERE id = ?");
+  const nameTaken = db.prepare("SELECT 1 FROM rule_sets WHERE lower(name) = lower(?) AND id <> ?");
+  const insertSet = db.prepare("INSERT INTO rule_sets (name, all_rules) VALUES (?, 0)");
+  const renameSet = db.prepare("UPDATE rule_sets SET name = ? WHERE id = ?");
+  const deleteSet = db.prepare("DELETE FROM rule_sets WHERE id = ?");
+
+  const memberRows = db.prepare("SELECT rule_set_id, rule_id FROM rule_set_rules ORDER BY rule_id");
+  const clearMembers = db.prepare("DELETE FROM rule_set_rules WHERE rule_set_id = ?");
+  const addMember = db.prepare("INSERT INTO rule_set_rules (rule_set_id, rule_id) VALUES (?, ?)");
+  const knownRuleIds = db.prepare("SELECT id FROM rules");
+
+  const clientRows = db.prepare("SELECT client, rule_set_id FROM client_rule_sets ORDER BY client");
+  const ownerOf = db.prepare(
+    "SELECT c.rule_set_id AS id, s.name FROM client_rule_sets c JOIN rule_sets s ON s.id = c.rule_set_id WHERE c.client = ?",
+  );
+  const clearClientsOf = db.prepare("DELETE FROM client_rule_sets WHERE rule_set_id = ?");
+  const unassign = db.prepare("DELETE FROM client_rule_sets WHERE client = ?");
+  const assign = db.prepare("INSERT INTO client_rule_sets (client, rule_set_id) VALUES (?, ?)");
+
+  const clientNames = db.prepare(`
+    WITH seen AS (
+      SELECT client, ts FROM events WHERE client IS NOT NULL AND client <> ''
+      UNION ALL
+      SELECT client, ts FROM debug_events WHERE client IS NOT NULL AND client <> ''
+    ), last AS (
+      SELECT client, MAX(ts) AS last_seen FROM seen GROUP BY client
+    ), names AS (
+      SELECT client FROM last UNION SELECT client FROM client_rule_sets
+    )
+    SELECT n.client AS name, c.rule_set_id, l.last_seen
+    FROM names n
+    LEFT JOIN client_rule_sets c ON c.client = n.client
+    LEFT JOIN last l ON l.client = n.client
+    ORDER BY n.client
+    LIMIT 200`);
+
+  // All sets with their members and clients, default first. A missing default row is synthesized.
+  const views = (): RuleSetView[] => {
+    const members = new Map<number, number[]>();
+    for (const r of memberRows.all() as { rule_set_id: number; rule_id: number }[]) {
+      members.set(r.rule_set_id, [...(members.get(r.rule_set_id) ?? []), r.rule_id]);
+    }
+    const clients = new Map<number, string[]>();
+    for (const r of clientRows.all() as { client: string; rule_set_id: number }[]) {
+      clients.set(r.rule_set_id, [...(clients.get(r.rule_set_id) ?? []), r.client]);
+    }
+    const out = (sets.all() as unknown as SetRow[]).map((row): RuleSetView => ({
+      id: row.id,
+      name: row.name,
+      all_rules: row.all_rules !== 0,
+      rule_ids: row.all_rules !== 0 ? [] : (members.get(row.id) ?? []),
+      clients: clients.get(row.id) ?? [],
+      created_at: row.created_at,
+    }));
+    if (!out.some((v) => v.name === DEFAULT)) {
+      out.unshift({ id: null, name: DEFAULT, all_rules: true, rule_ids: [], clients: [], created_at: null });
+    }
+    return out;
+  };
+
+  const viewOf = (id: number): RuleSetView => {
+    const view = views().find((v) => v.id === id);
+    if (!view) throw notFound("rule set not found");
+    return view;
+  };
+
+  const get = (id: number): SetRow => {
+    const row = findSet.get(id) as unknown as SetRow | undefined;
+    if (!row) throw notFound("rule set not found");
+    return row;
+  };
+
+  // Every rule id must exist. Runs inside the write transaction.
+  const checkRuleIds = (ids: number[]): void => {
+    const known = new Set((knownRuleIds.all() as { id: number }[]).map((r) => r.id));
+    const unknown = ids.filter((id) => !known.has(id));
+    if (unknown.length > 0) throw badRequest(`unknown rule ids: ${unknown.join(", ")}`);
+  };
+
+  const checkName = (name: string, id: number): void => {
+    if (nameTaken.get(name, id)) throw badRequest("a rule set with this name already exists");
+  };
+
+  // Replaces the members of a set (non-default only).
+  const setMembers = (id: number, ruleIds: number[]): void => {
+    clearMembers.run(id);
+    for (const ruleId of ruleIds) addMember.run(id, ruleId);
+  };
+
+  // Replaces the clients of a set. Returns the clients that came from another set. For the default set
+  // every listed client is unassigned instead, so it falls back to default.
+  const setClients = (id: number, isDefault: boolean, clients: string[]): Moved[] => {
+    const moved: Moved[] = [];
+    for (const client of clients) {
+      const owner = ownerOf.get(client) as unknown as { id: number; name: string } | undefined;
+      if (owner && owner.id !== id) moved.push({ client, from: owner.name });
+    }
+    clearClientsOf.run(id);
+    for (const client of clients) {
+      unassign.run(client);
+      if (!isDefault) assign.run(client, id);
+    }
+    return moved;
+  };
+
+  app.get("/api/rule-sets", async () => views());
+
+  app.get("/api/clients", async () =>
+    (clientNames.all() as { name: string; rule_set_id: number | null; last_seen: string | null }[]).map((r) => ({
+      name: r.name,
+      rule_set_id: r.rule_set_id ?? null,
+      last_seen: r.last_seen ?? null,
+    })),
+  );
+
+  app.post("/api/rule-sets", async (req, reply) => {
+    const body = objectBody(req.body);
+    const name = validateSetName(body.name);
+    const ruleIds = body.rule_ids === undefined ? [] : validateRuleIds(body.rule_ids);
+    const clients = body.clients === undefined ? [] : validateClients(body.clients);
+
+    const { id, moved } = inTransaction(db, () => {
+      checkName(name, -1);
+      checkRuleIds(ruleIds);
+      const created = Number(insertSet.run(name).lastInsertRowid);
+      setMembers(created, ruleIds);
+      return { id: created, moved: setClients(created, false, clients) };
+    });
+    reply.code(201);
+    return { ...viewOf(id), moved };
+  });
+
+  app.put<{ Params: { id: string } }>("/api/rule-sets/:id", async (req) => {
+    const id = parseId(req.params.id);
+    const body = objectBody(req.body);
+    const row = get(id);
+    const isDefault = row.name === DEFAULT;
+
+    if (isDefault) {
+      if (Object.hasOwn(body, "name") && body.name !== DEFAULT) {
+        throw badRequest("the default rule set cannot be renamed");
+      }
+      if (Object.hasOwn(body, "rule_ids")) {
+        throw badRequest("the default rule set contains every rule; only its clients can be changed");
+      }
+    }
+    const name = isDefault ? DEFAULT : validateSetName(body.name);
+    const ruleIds = isDefault || body.rule_ids === undefined ? [] : validateRuleIds(body.rule_ids);
+    const clients = body.clients === undefined ? [] : validateClients(body.clients);
+
+    const moved = inTransaction(db, () => {
+      if (!isDefault) {
+        checkName(name, id);
+        checkRuleIds(ruleIds);
+        renameSet.run(name, id);
+        setMembers(id, ruleIds);
+      }
+      return setClients(id, isDefault, clients);
+    });
+    return { ...viewOf(id), moved };
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/rule-sets/:id", async (req, reply) => {
+    const id = parseId(req.params.id);
+    const row = get(id);
+    if (row.name === DEFAULT) throw badRequest("the default rule set cannot be deleted");
+    deleteSet.run(id); // memberships and client assignments cascade; those clients fall back to default
+    return reply.code(204).send();
+  });
+}
