@@ -24,10 +24,10 @@ export interface BuildInfo {
   built: string;
 }
 
-// Short commit of the checkout, run once at start. Any failure (no git, no repository) reads as unknown.
-function gitShortHead(root: string): string {
+// One line of git output for the checkout, run once at start. Any failure (no git, no repository) reads as unknown.
+function gitLine(root: string, args: string[]): string {
   try {
-    const out = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+    const out = execFileSync("git", args, {
       cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
@@ -39,15 +39,29 @@ function gitShortHead(root: string): string {
   }
 }
 
+// Where the admin UI's build time comes from: HYSHYS_BUILT when set, else the committer date of HEAD.
+export type BuiltSource = "env" | "commit" | "unknown";
+
+export interface UiBuildInfo extends BuildInfo {
+  builtSource: BuiltSource;
+}
+
 // The admin UI's own build info. The version comes from ui/package.json.
-function uiBuildInfo(deps: VersionDeps): BuildInfo {
+function uiBuildInfo(deps: VersionDeps): UiBuildInfo {
   const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version?: string };
   const fromEnv = deps.env.HYSHYS_COMMIT?.trim();
+  const builtFromEnv = deps.env.HYSHYS_BUILT?.trim();
+  const commitDate = builtFromEnv ? UNKNOWN : gitLine(deps.root, ["log", "-1", "--format=%cI", "HEAD"]);
+  const built = builtFromEnv || commitDate;
+  let builtSource: BuiltSource = "unknown";
+  if (builtFromEnv) builtSource = "env";
+  else if (commitDate !== UNKNOWN) builtSource = "commit";
   return {
     name: "hyshys-ui",
     version: pkg.version ?? UNKNOWN,
-    commit: fromEnv || gitShortHead(deps.root),
-    built: deps.env.HYSHYS_BUILT?.trim() || UNKNOWN,
+    commit: fromEnv || gitLine(deps.root, ["rev-parse", "--short", "HEAD"]),
+    built,
+    builtSource,
   };
 }
 

@@ -19,8 +19,15 @@ export interface BuildInfo {
   built: string;
 }
 
+// Where the admin UI's build date comes from: "env" (HYSHYS_BUILT), "commit" (committer date of HEAD) or unknown.
+export type BuiltSource = "env" | "commit" | "unknown";
+
+export interface UiBuildInfo extends BuildInfo {
+  builtSource: BuiltSource;
+}
+
 export interface VersionInfo {
-  ui: BuildInfo;
+  ui: UiBuildInfo;
   // null when the proxy's /version does not answer; proxyError then says why.
   proxy: BuildInfo | null;
   proxyError?: string;
@@ -44,4 +51,33 @@ export function getVersion(): Promise<VersionInfo> {
 
 export function getChangelog(): Promise<Changelog> {
   return api<Changelog>("GET", "/changelog");
+}
+
+// Third-party packages (ui/src/routes/licenses.ts). Scope is "ui", "web" or "ui, web".
+export interface NpmPackage {
+  name: string;
+  version: string;
+  license: string;
+  scope: string;
+}
+
+export interface GoModule {
+  name: string;
+  version: string;
+  indirect: boolean;
+}
+
+export interface LicenseSummary {
+  license: string;
+  count: number;
+}
+
+export interface Licenses {
+  npm: NpmPackage[];
+  go: GoModule[];
+  summary: LicenseSummary[];
+}
+
+export function getLicenses(): Promise<Licenses> {
+  return api<Licenses>("GET", "/licenses");
 }

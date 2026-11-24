@@ -10,6 +10,9 @@ interface MarkdownProps {
   // Names of the docs the page can open (as in /api/docs). A relative link to one of them becomes an in-page
   // link to /docs/<name>; any other relative link is shown as plain text.
   docNames?: readonly string[];
+  // Optional overrides for single elements (the version page marks its running release). They are merged over the
+  // defaults below, so a page that passes none renders exactly as before.
+  components?: Components;
 }
 
 // Relative links to a markdown file: ./docs/PERFORMANCE.md, PERFORMANCE.md, ../README.md, README.md.
@@ -33,7 +36,7 @@ export function linkTarget(href: string | undefined, docNames: readonly string[]
 
 // Renders markdown as React elements. No raw HTML (skipHtml), no images (their alt text is shown instead, so the
 // page makes no requests of its own), external links open in a new tab, code and tables scroll inside their block.
-export function Markdown({ children, docNames = [] }: MarkdownProps) {
+export function Markdown({ children, docNames = [], components: overrides }: MarkdownProps) {
   const components: Components = {
     a: ({ href, children: label }) => {
       const target = linkTarget(href, docNames);
@@ -54,6 +57,7 @@ export function Markdown({ children, docNames = [] }: MarkdownProps) {
         <table>{rows}</table>
       </div>
     ),
+    ...overrides,
   };
 
   return (
