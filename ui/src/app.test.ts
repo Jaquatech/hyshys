@@ -685,6 +685,152 @@ test("GET /api/events works on a database without the error_detail column (older
     { beforeApp: (db) => db.exec("ALTER TABLE events DROP COLUMN error_detail") },
   ));
 
+// Events for the range and search tests: fixed times on 2026-01-10 (UTC), so the assertions do not depend on the clock.
+const SEARCH_EVENTS = `INSERT INTO events (id, client, model, upstream, status, error, error_detail, ts) VALUES
+  (1, 'cli', 'gpt-x', 'api.openai.com', 200, NULL, NULL, '2026-01-10 10:00:00'),
+  (2, 'web', 'claude-x', 'api.anthropic.com', 502, 'upstream_5xx', 'Overloaded_Now', '2026-01-10 11:00:00'),
+  (3, 'cli', 'claude-x', 'api.anthropic.com', NULL, 'upstream_timeout', NULL, '2026-01-10 11:30:00'),
+  (4, 'CLI', 'a_b', 'api.openai.com', 404, 'upstream_4xx', NULL, '2026-01-10 12:00:00'),
+  (5, 'web', NULL, NULL, NULL, 'rejected', NULL, '2026-01-10 12:00:00'),
+  (6, 'web', 'axb', 'api.openai.com', 200, NULL, NULL, '2026-01-10 10:00:00'),
+  (7, 'pct%', 'gpt-x', 'api.openai.com', 200, NULL, NULL, '2026-01-10 10:30:00')`;
+
+test("GET /api/events: until is exclusive, q searches the text columns literally, status takes a list, unreachable", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(SEARCH_EVENTS);
+    const ids = async (qs: string): Promise<number[]> => {
+      const res = await app.inject({ method: "GET", url: `/api/events?${qs}` });
+      assert.equal(res.statusCode, 200, qs);
+      return res.json().items.map((i: { id: number }) => i.id);
+    };
+    assert.deepEqual(await ids("until=2026-01-10T11:30:00Z"), [7, 6, 2, 1]);
+    assert.deepEqual(await ids("until=2026-01-10T11:30:00Z&q=cli"), [1]);
+    assert.deepEqual(await ids("q=overloaded"), [2]);
+    assert.deepEqual(await ids("q=CLI"), [4, 3, 1]);
+    assert.deepEqual(await ids("q=a_b"), [4]);
+    assert.deepEqual(await ids("q=%25"), [7]);
+    assert.deepEqual(await ids("q=timeout"), [3]);
+    assert.deepEqual(await ids("q=api.openai"), [7, 6, 4, 1]);
+    assert.deepEqual(await ids("q=nothing-like-this"), []);
+    assert.deepEqual(await ids("status=4xx,5xx"), [4, 2]);
+    assert.deepEqual(await ids("status=unreachable"), [3]);
+    assert.deepEqual(await ids("status=unreachable,rejected"), [5, 3]);
+    assert.deepEqual(await ids("status=ok,unreachable&client=web"), [6]);
+
+    for (const url of [
+      `/api/events?q=${"x".repeat(101)}`,
+      "/api/events?status=ok,",
+      "/api/events?status=ok,bogus",
+      "/api/events?until=yesterday",
+    ]) {
+      const res = await app.inject({ method: "GET", url });
+      assert.equal(res.statusCode, 400, url);
+    }
+  }));
+
+test("GET /api/events/histogram counts events per bucket by status class, zero-fills and applies the filters", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (id, client, status, error, ts) VALUES
+      (1, 'cli', 200, NULL, '2026-01-10 10:10:00'),
+      (2, 'web', 200, NULL, '2026-01-10 10:20:00'),
+      (3, 'cli', 502, 'upstream_5xx', '2026-01-10 10:30:00'),
+      (4, 'cli', 404, 'upstream_4xx', '2026-01-10 10:40:00'),
+      (5, 'web', 501, 'not_implemented', '2026-01-10 10:50:00'),
+      (6, 'cli', NULL, 'upstream_unreachable', '2026-01-10 11:15:00'),
+      (7, 'web', 400, 'rejected', '2026-01-10 11:20:00'),
+      (8, 'web', 200, NULL, '2026-01-10 11:30:00'),
+      (9, 'cli', NULL, 'upstream_timeout', '2026-01-10 12:45:00'),
+      (10, 'cli', 200, NULL, '2026-01-10 13:00:00'),
+      (11, 'cli', 200, NULL, '2026-01-10 09:59:59')`);
+    type Row = [string, number, number, number, number, number];
+    const get = async (qs: string) => {
+      const res = await app.inject({ method: "GET", url: `/api/events/histogram?${qs}` });
+      assert.equal(res.statusCode, 200, qs);
+      return res.json() as {
+        bucket: string;
+        buckets: { start: string; ok: number; client_error: number; server_error: number; rejected: number; unreachable: number }[];
+      };
+    };
+    const rows = (body: Awaited<ReturnType<typeof get>>): Row[] =>
+      body.buckets.map((b) => [b.start, b.ok, b.client_error, b.server_error, b.rejected, b.unreachable]);
+
+    // Hour buckets: `until` is exclusive (event 10 at 13:00 is out), `since` inclusive (event 11 at 09:59:59 is out).
+    // 501 not_implemented counts as rejected, not as a server error.
+    const hours = await get("since=2026-01-10T10:00:00Z&until=2026-01-10T13:00:00Z");
+    assert.equal(hours.bucket, "hour");
+    assert.deepEqual(rows(hours), [
+      ["2026-01-10T10:00:00.000Z", 2, 1, 1, 1, 0],
+      ["2026-01-10T11:00:00.000Z", 1, 0, 0, 1, 1],
+      ["2026-01-10T12:00:00.000Z", 0, 0, 0, 0, 1],
+    ]);
+
+    // Zero fill: 14:00 and 15:00 have no events but still get a bucket.
+    assert.deepEqual(rows(await get("since=2026-01-10T13:00:00Z&until=2026-01-10T16:00:00Z")), [
+      ["2026-01-10T13:00:00.000Z", 1, 0, 0, 0, 0],
+      ["2026-01-10T14:00:00.000Z", 0, 0, 0, 0, 0],
+      ["2026-01-10T15:00:00.000Z", 0, 0, 0, 0, 0],
+    ]);
+
+    // The same range with the client filter; the filters apply to the counts.
+    assert.deepEqual(rows(await get("since=2026-01-10T10:00:00Z&until=2026-01-10T13:00:00Z&client=web")), [
+      ["2026-01-10T10:00:00.000Z", 1, 0, 0, 1, 0],
+      ["2026-01-10T11:00:00.000Z", 1, 0, 0, 1, 0],
+      ["2026-01-10T12:00:00.000Z", 0, 0, 0, 0, 0],
+    ]);
+    assert.deepEqual(rows(await get("since=2026-01-10T10:00:00Z&until=2026-01-10T13:00:00Z&q=timeout")).at(-1), [
+      "2026-01-10T12:00:00.000Z", 0, 0, 0, 0, 1,
+    ]);
+
+    // Day buckets (chosen by default for a range over 48 hours, UTC days). Event 11 is on the 10th too.
+    const days = await get("since=2026-01-08T00:00:00Z&until=2026-01-11T00:00:00Z");
+    assert.equal(days.bucket, "day");
+    assert.deepEqual(rows(days), [
+      ["2026-01-08T00:00:00.000Z", 0, 0, 0, 0, 0],
+      ["2026-01-09T00:00:00.000Z", 0, 0, 0, 0, 0],
+      ["2026-01-10T00:00:00.000Z", 5, 1, 1, 2, 2],
+    ]);
+    assert.equal((await get("since=2026-01-10T00:00:00Z&until=2026-01-12T00:00:00Z&bucket=hour")).buckets.length, 48);
+
+    // An empty or reversed range has no buckets; a bad bucket or too many buckets is a 400.
+    assert.deepEqual((await get("since=2026-01-10T10:00:00Z&until=2026-01-10T10:00:00Z")).buckets, []);
+    assert.deepEqual((await get("since=2026-01-10T13:00:00Z&until=2026-01-10T10:00:00Z")).buckets, []);
+    for (const url of [
+      "/api/events/histogram?bucket=week",
+      "/api/events/histogram?since=2000-01-01&until=2026-01-10&bucket=hour",
+      "/api/events/histogram?status=ok,bogus",
+      "/api/events/histogram?since=yesterday",
+    ]) {
+      const res = await app.inject({ method: "GET", url });
+      assert.equal(res.statusCode, 400, url);
+    }
+  }));
+
+test("GET /api/events and /api/events/histogram work on a database without the error_detail column", () =>
+  withEnv(
+    async ({ app, db }) => {
+      // The seed rows without error_detail, because the column is dropped before the app is built.
+      db.exec(`INSERT INTO events (id, client, model, upstream, status, error, ts) VALUES
+        (1, 'cli', 'gpt-x', 'api.openai.com', 200, NULL, '2026-01-10 10:00:00'),
+        (2, 'web', 'claude-x', 'api.anthropic.com', 502, 'upstream_5xx', '2026-01-10 11:00:00'),
+        (3, 'cli', 'claude-x', 'api.anthropic.com', NULL, 'upstream_timeout', '2026-01-10 11:30:00')`);
+      const list = await app.inject({ method: "GET", url: "/api/events?q=timeout&status=unreachable" });
+      assert.equal(list.statusCode, 200);
+      assert.deepEqual(list.json().items.map((i: { id: number }) => i.id), [3]);
+      const hist = await app.inject({
+        method: "GET",
+        url: "/api/events/histogram?since=2026-01-10T10:00:00Z&until=2026-01-10T13:00:00Z&q=claude",
+      });
+      assert.equal(hist.statusCode, 200);
+      // Events 2 and 3 have model claude-x: one server error and one unreachable.
+      const counted = hist.json().buckets.reduce(
+        (n: number, b: Record<string, number>) => n + b.ok + b.client_error + b.server_error + b.rejected + b.unreachable,
+        0,
+      );
+      assert.equal(counted, 2);
+    },
+    { beforeApp: (db) => db.exec("ALTER TABLE events DROP COLUMN error_detail") },
+  ));
+
 test("GET /api/filters lists distinct non-empty clients, models and upstreams, sorted", () =>
   withEnv(async ({ app, db }) => {
     db.exec(`INSERT INTO events (client, model, upstream) VALUES

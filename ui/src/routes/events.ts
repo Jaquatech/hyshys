@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { DatabaseSync } from "node:sqlite";
-import { badRequest, pageOf, readFlag, readPaging, readString, readTime, SqlWhere } from "../http.js";
+import { badRequest, pageOf, readFlag, readInstant, readPaging, readString, readTime, SqlWhere } from "../http.js";
 
 interface EventRow {
   id: number;
@@ -23,13 +23,81 @@ export interface HitRule {
   hits: number;
 }
 
-// The classes of the `status` filter. `rejected` covers requests the handler refused, not upstream answers.
+// The classes of the `status` filter; it takes one or more, comma-separated. `rejected` covers requests the
+// handler refused, not upstream answers; `unreachable` is an upstream that could not be reached or timed out.
 const STATUS_FILTERS = new Map<string, string>([
   ["ok", "status BETWEEN 200 AND 299"],
   ["4xx", "status BETWEEN 400 AND 499"],
   ["5xx", "status BETWEEN 500 AND 599"],
   ["rejected", "error IN ('rejected', 'not_implemented')"],
+  ["unreachable", "error IN ('upstream_unreachable', 'upstream_timeout')"],
 ]);
+
+const SEARCH_COLUMNS = ["client", "model", "upstream", "error"];
+const SEARCH_MAX = 100;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+const MAX_BUCKETS = 1000;
+
+// Histogram classes, one per status row in the chart. Each event falls in exactly one: rejected first, then
+// unreachable, then the HTTP status. Events with another status (for example 3xx) are not counted.
+const HISTOGRAM_CLASS_SQL =
+  "CASE WHEN error IN ('rejected', 'not_implemented') THEN 'rejected' " +
+  "WHEN error IN ('upstream_unreachable', 'upstream_timeout') THEN 'unreachable' " +
+  "WHEN status BETWEEN 400 AND 499 THEN 'client_error' " +
+  "WHEN status BETWEEN 500 AND 599 THEN 'server_error' " +
+  "WHEN status BETWEEN 200 AND 299 THEN 'ok' ELSE NULL END";
+const HISTOGRAM_CLASSES = ["ok", "client_error", "server_error", "rejected", "unreachable"] as const;
+type HistogramClass = (typeof HISTOGRAM_CLASSES)[number];
+
+// SQLite strftime formats that cut `ts` to the start of its bucket (UTC).
+const BUCKET_FORMAT = { hour: "%Y-%m-%d %H:00:00", day: "%Y-%m-%d 00:00:00" } as const;
+const BUCKET_MS = { hour: HOUR_MS, day: DAY_MS } as const;
+
+// The stored UTC text for a time in milliseconds ("YYYY-MM-DD HH:MM:SS").
+const sqlTime = (ms: number): string => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
+
+// Escapes the LIKE wildcards and the escape character, so the search text matches literally.
+export function likeEscape(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+// The filters shared by the event list and the histogram: client, model, session, upstream, status, errors and
+// the text search. Paging and the time range are added by each route. Values are bound parameters.
+function eventFilters(query: unknown, hasErrorDetail: boolean): SqlWhere {
+  const where = new SqlWhere();
+  const client = readString(query, "client");
+  if (client !== undefined) where.add("client = ?", client);
+  const model = readString(query, "model");
+  if (model !== undefined) where.add("model = ?", model);
+  const session = readString(query, "session");
+  if (session !== undefined) where.add("session_id = ?", session);
+  const upstream = readString(query, "upstream");
+  if (upstream !== undefined) where.add("upstream = ?", upstream);
+  const status = readString(query, "status", 80);
+  if (status !== undefined) {
+    const clauses = status.split(",").map((name) => {
+      const clause = STATUS_FILTERS.get(name);
+      if (clause === undefined) {
+        throw badRequest("status must be one or more of ok, 4xx, 5xx, rejected, unreachable (comma-separated)");
+      }
+      return clause;
+    });
+    where.add(`(${clauses.join(" OR ")})`);
+  }
+  if (readFlag(query, "errors")) where.add("error IS NOT NULL");
+  const q = readString(query, "q", SEARCH_MAX);
+  if (q !== undefined) {
+    // error_detail is missing on databases from an older proxy; the search then covers the other columns.
+    const columns = hasErrorDetail ? [...SEARCH_COLUMNS, "error_detail"] : SEARCH_COLUMNS;
+    const pattern = `%${likeEscape(q)}%`;
+    where.add(
+      `(${columns.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(" OR ")})`,
+      ...columns.map(() => pattern),
+    );
+  }
+  return where;
+}
 
 // Recent events (live listener metadata) with optional filters, plus the values for the filter menus.
 export function registerEvents(app: FastifyInstance, db: DatabaseSync): void {
@@ -50,24 +118,12 @@ export function registerEvents(app: FastifyInstance, db: DatabaseSync): void {
   app.get("/api/events", async (req) => {
     const q = req.query;
     const { limit, before } = readPaging(q);
-    const where = new SqlWhere();
-    const client = readString(q, "client");
-    if (client !== undefined) where.add("client = ?", client);
-    const model = readString(q, "model");
-    if (model !== undefined) where.add("model = ?", model);
-    const session = readString(q, "session");
-    if (session !== undefined) where.add("session_id = ?", session);
-    const upstream = readString(q, "upstream");
-    if (upstream !== undefined) where.add("upstream = ?", upstream);
-    const status = readString(q, "status", 10);
-    if (status !== undefined) {
-      const clause = STATUS_FILTERS.get(status);
-      if (clause === undefined) throw badRequest("status must be one of ok, 4xx, 5xx, rejected");
-      where.add(clause);
-    }
-    if (readFlag(q, "errors")) where.add("error IS NOT NULL");
+    const where = eventFilters(q, hasErrorDetail);
     const since = readTime(q, "since");
     if (since !== undefined) where.add("ts >= ?", since);
+    // `until` is exclusive: an event at exactly that second is not included.
+    const until = readTime(q, "until");
+    if (until !== undefined) where.add("ts < ?", until);
     if (before !== null) where.add("id < ?", before);
 
     const rows = db
@@ -86,6 +142,64 @@ export function registerEvents(app: FastifyInstance, db: DatabaseSync): void {
     }
     for (const row of page.items) row.hit_rules = byEvent.get(row.id) ?? [];
     return page;
+  });
+
+  // Event counts per bucket by status class over a time range, with empty buckets filled with zeros.
+  // The range is [since, until): by default the last 24 hours up to now.
+  app.get("/api/events/histogram", async (req) => {
+    const q = req.query;
+    const until = readInstant(q, "until") ?? Date.now();
+    const since = readInstant(q, "since") ?? until - DAY_MS;
+    const bucketName = readString(q, "bucket", 4);
+    if (bucketName !== undefined && bucketName !== "hour" && bucketName !== "day") {
+      throw badRequest("bucket must be hour or day");
+    }
+    const bucket = (bucketName ?? (until - since <= 48 * HOUR_MS ? "hour" : "day")) as keyof typeof BUCKET_MS;
+    const size = BUCKET_MS[bucket];
+
+    // Bucket starts from the one holding `since` up to `until`, aligned to UTC hours or days.
+    const starts: number[] = [];
+    if (until > since) {
+      const first = Math.floor(since / size) * size;
+      const count = Math.ceil((until - first) / size);
+      if (count > MAX_BUCKETS) {
+        throw badRequest(`the range has more than ${MAX_BUCKETS} buckets; use a larger bucket or a shorter range`);
+      }
+      for (let i = 0; i < count; i++) starts.push(first + i * size);
+    }
+
+    const counts = new Map<string, Record<HistogramClass, number>>();
+    if (starts.length > 0) {
+      const where = eventFilters(q, hasErrorDetail);
+      where.add("ts >= ?", sqlTime(since));
+      where.add("ts < ?", sqlTime(until));
+      const rows = db
+        .prepare(
+          `SELECT strftime('${BUCKET_FORMAT[bucket]}', ts) AS bucket, ${HISTOGRAM_CLASS_SQL} AS cls, COUNT(*) AS n ` +
+            `FROM events${where.sql} GROUP BY bucket, cls`,
+        )
+        .all(...where.params) as unknown as { bucket: string; cls: string | null; n: number }[];
+      for (const row of rows) {
+        if (!(HISTOGRAM_CLASSES as readonly string[]).includes(row.cls ?? "")) continue;
+        const entry = counts.get(row.bucket) ?? { ok: 0, client_error: 0, server_error: 0, rejected: 0, unreachable: 0 };
+        entry[row.cls as HistogramClass] = row.n;
+        counts.set(row.bucket, entry);
+      }
+    }
+
+    const buckets = starts.map((start) => {
+      // Starts are aligned to the hour or the day, so they read the same as the strftime key of their rows.
+      const entry = counts.get(sqlTime(start));
+      return {
+        start: new Date(start).toISOString(),
+        ok: entry?.ok ?? 0,
+        client_error: entry?.client_error ?? 0,
+        server_error: entry?.server_error ?? 0,
+        rejected: entry?.rejected ?? 0,
+        unreachable: entry?.unreachable ?? 0,
+      };
+    });
+    return { bucket, buckets };
   });
 
   // Distinct non-empty values for the filter menus, sorted, at most 200 each.

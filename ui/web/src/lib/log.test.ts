@@ -3,17 +3,23 @@ import type { LogEvent } from "@/lib/api-log";
 import {
   appendOlder,
   DEFAULT_LOG_FILTERS,
+  DEFAULT_VIEW,
   errorLabel,
+  errorText,
   failureFilters,
   failureStatusClass,
+  groupRows,
   logFiltersKey,
   logFiltersToParams,
   logQuery,
+  logViewToParams,
   mergeNewest,
   parseLogFilters,
+  parseLogView,
   startsOver,
   statusLabel,
   statusTone,
+  toggleStatus,
   truncate,
 } from "./log";
 
@@ -34,23 +40,27 @@ const event = (id: number, over: Partial<LogEvent> = {}): LogEvent => ({
 });
 
 describe("filters in the URL", () => {
-  it("reads every filter and ignores an unknown status", () => {
-    expect(parseLogFilters(new URLSearchParams("client=cli&model=gpt&upstream=api.openai.com&status=4xx&errors=1"))).toEqual({
+  it("reads every filter, the status list in chip order, and ignores unknown statuses", () => {
+    expect(
+      parseLogFilters(new URLSearchParams("client=cli&model=gpt&upstream=api.openai.com&status=5xx,4xx,nope&errors=1&q=a%25b")),
+    ).toEqual({
       client: "cli",
       model: "gpt",
       upstream: "api.openai.com",
-      status: "4xx",
+      status: ["4xx", "5xx"],
       errors: true,
+      q: "a%b",
     });
-    expect(parseLogFilters(new URLSearchParams("status=200&errors=0"))).toEqual(DEFAULT_LOG_FILTERS);
+    expect(parseLogFilters(new URLSearchParams("status=bogus&errors=0"))).toEqual(DEFAULT_LOG_FILTERS);
   });
 
   it("writes only the filters that are set, so the default view has an empty query", () => {
     expect(logFiltersToParams(DEFAULT_LOG_FILTERS).toString()).toBe("");
-    expect(logFiltersToParams({ ...DEFAULT_LOG_FILTERS, client: "cli", status: "5xx" }).toString()).toBe(
-      "client=cli&status=5xx",
+    expect(logFiltersToParams({ ...DEFAULT_LOG_FILTERS, client: "cli", status: ["4xx", "5xx"] }).toString()).toBe(
+      "client=cli&status=4xx%2C5xx",
     );
     expect(logFiltersKey({ ...DEFAULT_LOG_FILTERS, errors: true })).toBe("errors=1");
+    expect(logFiltersKey({ ...DEFAULT_LOG_FILTERS, q: "cli" })).toBe("q=cli");
   });
 
   it("turns filters into the API query without empty values", () => {
@@ -60,8 +70,61 @@ describe("filters in the URL", () => {
       upstream: undefined,
       status: undefined,
       errors: undefined,
+      q: undefined,
     });
-    expect(logQuery({ ...DEFAULT_LOG_FILTERS, model: "gpt", errors: true })).toMatchObject({ model: "gpt", errors: true });
+    expect(
+      logQuery({ ...DEFAULT_LOG_FILTERS, model: "gpt", errors: true, status: ["rejected", "unreachable"], q: "timeout" }),
+    ).toMatchObject({ model: "gpt", errors: true, status: "rejected,unreachable", q: "timeout" });
+  });
+
+  it("toggles one status chip and keeps the chip order", () => {
+    expect(toggleStatus([], "5xx")).toEqual(["5xx"]);
+    expect(toggleStatus(["5xx"], "ok")).toEqual(["ok", "5xx"]);
+    expect(toggleStatus(["ok", "5xx"], "ok")).toEqual(["5xx"]);
+  });
+
+  it("keeps the filters, the time range and the grouping in one URL", () => {
+    const params = logViewToParams({
+      filters: { ...DEFAULT_LOG_FILTERS, client: "cli", status: ["ok"] },
+      range: { kind: "preset", preset: "7d" },
+      group: true,
+    });
+    expect(params.toString()).toBe("client=cli&status=ok&range=7d&group=status");
+    expect(parseLogView(params)).toEqual({
+      filters: { ...DEFAULT_LOG_FILTERS, client: "cli", status: ["ok"] },
+      range: { kind: "preset", preset: "7d" },
+      group: true,
+    });
+    // The default range is written too, so a shared link shows it.
+    expect(logViewToParams(DEFAULT_VIEW).toString()).toBe("range=24h");
+  });
+});
+
+describe("error text and status groups", () => {
+  it("shows the label once when it already says the code", () => {
+    expect(errorText({ error: "rejected", status: null })).toBe("Rejected");
+    expect(errorText({ error: "upstream_5xx", status: 502 })).toBe("Upstream 5xx");
+    expect(errorText({ error: "not_implemented", status: 501 })).toBe("Not implemented");
+    expect(errorText({ error: "upstream_timeout", status: null })).toBe("Timeout (upstream_timeout)");
+    expect(errorText({ error: null, status: 200 })).toBe("—");
+  });
+
+  it("groups rows by status with the chart's precedence, in a fixed order, without empty groups", () => {
+    const rows = [
+      event(1, { status: 200 }),
+      event(2, { status: 404, error: "upstream_4xx" }),
+      event(3, { status: 501, error: "not_implemented" }),
+      event(4, { status: null, error: "upstream_unreachable" }),
+      event(5, { status: 502, error: "upstream_5xx" }),
+      event(6, { status: 400, error: "rejected" }),
+    ];
+    expect(groupRows(rows).map((s) => [s.group, s.rows.map((r) => r.id)])).toEqual([
+      ["5xx", [5]],
+      ["unreachable", [4]],
+      ["4xx", [2]],
+      ["rejected", [3, 6]],
+      ["ok", [1]],
+    ]);
   });
 });
 

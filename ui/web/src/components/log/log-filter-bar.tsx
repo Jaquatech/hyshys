@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
+import { LogSearch } from "@/components/log/log-search";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { DebugFilterOptions } from "@/lib/api-debug";
-import { type LogFilters, STATUS_OPTIONS, type StatusClass } from "@/lib/log";
+import { type LogFilters, STATUS_OPTIONS, toggleStatus } from "@/lib/log";
+import { cn } from "@/lib/utils";
 
 const SELECT_CLASS =
   "h-9 min-w-[9rem] rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -32,7 +34,8 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   );
 }
 
-// Filters of the Log page in one wrapping row. Every change goes up through onChange.
+// Filters of the Log page: status chips, the client, model and upstream menus, the search, errors only and Reset.
+// Every change goes up through onChange.
 export function LogFilterBar({ filters, options, onChange, onReset }: LogFilterBarProps) {
   const selects: { id: string; label: string; key: "client" | "model" | "upstream"; values: string[] }[] = [
     { id: "log-client", label: "Client", key: "client", values: optionsWith(options?.clients, filters.client) },
@@ -42,6 +45,31 @@ export function LogFilterBar({ filters, options, onChange, onReset }: LogFilterB
 
   return (
     <div role="search" aria-label="Log filters" className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-col gap-1">
+        <span className="text-xs text-muted-foreground">Status</span>
+        <div role="group" aria-label="Status" className="flex flex-wrap gap-1.5">
+          {STATUS_OPTIONS.map((option) => {
+            const on = filters.status.includes(option.value);
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onChange({ status: toggleStatus(filters.status, option.value) })}
+                className={cn(
+                  "h-9 rounded-full border px-3 text-sm transition-colors",
+                  on
+                    ? "border-primary bg-primary/15 text-foreground"
+                    : "border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {selects.map((s) => (
         <Field key={s.id} id={s.id} label={s.label}>
           <select
@@ -60,21 +88,9 @@ export function LogFilterBar({ filters, options, onChange, onReset }: LogFilterB
         </Field>
       ))}
 
-      <Field id="log-status" label="Status">
-        <select
-          id="log-status"
-          className={SELECT_CLASS}
-          value={filters.status}
-          onChange={(event) => onChange({ status: event.target.value as StatusClass | "" })}
-        >
-          <option value="">All</option>
-          {STATUS_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <div className="flex flex-col justify-end gap-1">
+        <LogSearch value={filters.q} onCommit={(q) => onChange({ q })} />
+      </div>
 
       <div className="flex h-9 items-center gap-2">
         <Switch id="log-errors" checked={filters.errors} onCheckedChange={(checked) => onChange({ errors: checked })} />

@@ -14,6 +14,8 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-violet: var(--violet);
+  --color-rejected: var(--rejected);
+  --color-unreachable: var(--unreachable);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-muted: var(--muted);
@@ -54,6 +56,8 @@
   --warning: #f5b942; /* amber */
   --warning-foreground: #1a1204;
   --destructive: #f2545b;
+  --rejected: #8a6f78; /* grey-red: refused before upstream (Log chart) */
+  --unreachable: #7d1d2b; /* dark red: upstream unreachable or timed out (Log chart) */
   --destructive-foreground: #1a0405;
   --border: #16203a;
   --input: #1c2740;

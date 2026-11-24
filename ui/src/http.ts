@@ -94,6 +94,12 @@ export function readTime(query: unknown, name: string): string | undefined {
   return raw === undefined ? undefined : utcSqlTime(raw, name);
 }
 
+// Optional time as milliseconds since the epoch, read like readTime (same formats, same 400).
+export function readInstant(query: unknown, name: string): number | undefined {
+  const raw = readTime(query, name);
+  return raw === undefined ? undefined : Date.parse(`${raw.replace(" ", "T")}Z`);
+}
+
 // Builds a WHERE clause from optional filters. Only the clause text is built here; every
 // value travels as a bound parameter.
 export class SqlWhere {

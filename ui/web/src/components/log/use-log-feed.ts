@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { listLogEvents, type LogEvent } from "@/lib/api-log";
-import { appendOlder, logFiltersKey, logQuery, type LogFilters, mergeNewest, startsOver } from "@/lib/log";
+import { listLogEvents, type LogEvent, type LogQuery } from "@/lib/api-log";
+import { appendOlder, logQuery, logViewKey, type LogFilters, mergeNewest, startsOver } from "@/lib/log";
+import { type LogRange, rangeListBounds } from "@/lib/log-range";
 
 export const LOG_PAGE_SIZE = 50;
 export const LOG_POLL_MS = 1_000;
 
 interface FeedState {
-  key: string; // the filters these rows belong to
+  key: string; // the filters and range these rows belong to
   rows: LogEvent[];
   hasMore: boolean; // older rows exist below the last loaded one
   loaded: boolean;
@@ -15,25 +16,25 @@ interface FeedState {
 
 const emptyFeed = (key: string): FeedState => ({ key, rows: [], hasMore: false, loaded: false, error: null });
 
-// The events for the given filters, newest first. The newest page is polled every LOG_POLL_MS unless paused or
-// the tab is hidden; a change of filters starts the feed again; older rows come from loadMore.
-export function useLogFeed(filters: LogFilters, paused: boolean) {
-  const key = logFiltersKey(filters);
+// The events for the given filters and range, newest first. The newest page is polled every LOG_POLL_MS unless
+// paused or the tab is hidden; a change of filters or range starts the feed again; older rows come from loadMore.
+// The time window of a preset is fixed when the feed starts, so polling does not restart the list.
+export function useLogFeed(filters: LogFilters, range: LogRange, paused: boolean) {
+  const key = logViewKey(filters, range);
   const [state, setState] = useState<FeedState>(() => emptyFeed(key));
   const [loadingMore, setLoadingMore] = useState(false);
-  // The filters the feed shows now. Answers for other filters are dropped.
+  // The key of the rows on screen. Answers for other filters or ranges are dropped.
   const keyRef = useRef(key);
   keyRef.current = key;
-  const filtersRef = useRef(filters);
-  filtersRef.current = filters;
-  // The filters of the request in flight, so one poll does not overlap the previous one.
+  // The query of the rows on screen, set when the feed (re)starts.
+  const queryRef = useRef<LogQuery>({});
+  // The key of the request in flight, so one poll does not overlap the previous one.
   const inFlight = useRef<string | null>(null);
 
-  const refresh = useCallback((current: LogFilters) => {
-    const requestKey = logFiltersKey(current);
+  const refresh = useCallback((requestKey: string) => {
     if (inFlight.current === requestKey) return;
     inFlight.current = requestKey;
-    listLogEvents({ limit: LOG_PAGE_SIZE, ...logQuery(current) })
+    listLogEvents({ limit: LOG_PAGE_SIZE, ...queryRef.current })
       .then(
         (page) => {
           if (keyRef.current !== requestKey) return;
@@ -60,20 +61,21 @@ export function useLogFeed(filters: LogFilters, paused: boolean) {
       });
   }, []);
 
-  // New filters: forget the rows of the old ones and load the newest page again.
+  // New filters or range: forget the rows of the old ones and load the newest page again.
   useEffect(() => {
+    queryRef.current = { ...logQuery(filters), ...rangeListBounds(range, Date.now()) };
     setState(emptyFeed(key));
     setLoadingMore(false);
-    refresh(filtersRef.current);
-    // The key stands for the filters, so this runs only when they really change.
+    refresh(key);
+    // The key stands for the filters and the range, so this runs only when they really change.
   }, [key, refresh]);
 
   // Polling. Resuming polls at once, so the rows that arrived while paused show up.
   useEffect(() => {
     if (paused) return;
-    refresh(filtersRef.current);
+    refresh(keyRef.current);
     const timer = setInterval(() => {
-      if (document.visibilityState !== "hidden") refresh(filtersRef.current);
+      if (document.visibilityState !== "hidden") refresh(keyRef.current);
     }, LOG_POLL_MS);
     return () => clearInterval(timer);
   }, [paused, key, refresh]);
@@ -85,7 +87,7 @@ export function useLogFeed(filters: LogFilters, paused: boolean) {
     const requestKey = key;
     setLoadingMore(true);
     try {
-      const page = await listLogEvents({ limit: LOG_PAGE_SIZE, before: bottom.id, ...logQuery(filtersRef.current) });
+      const page = await listLogEvents({ limit: LOG_PAGE_SIZE, before: bottom.id, ...queryRef.current });
       if (keyRef.current !== requestKey) return;
       setState((prev) =>
         prev.key === requestKey ? { ...prev, rows: appendOlder(prev.rows, page.items), hasMore: page.next_before !== null } : prev,
