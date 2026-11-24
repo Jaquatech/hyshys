@@ -58,7 +58,7 @@ type rejection struct {
 }
 
 var (
-	rejectTooLarge  = rejection{http.StatusRequestEntityTooLarge, "invalid_request_error", "request too large", "rejected", "body too large"}
+	rejectTooLarge   = rejection{http.StatusRequestEntityTooLarge, "invalid_request_error", "request too large", "rejected", "body too large"}
 	rejectUnreadable = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "body could not be read"}
 	rejectNotJSON    = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "body is not valid JSON"}
 	rejectNoMessages = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "messages missing or empty"}
