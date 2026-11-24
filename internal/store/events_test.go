@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // oldSchema is the schema before upstream, error and event_rules existed.
@@ -100,7 +102,7 @@ func TestOpenMigratesOldDatabaseWithoutDataLoss(t *testing.T) {
 
 	db := rawDB(t, path)
 	if got := columnNames(t, db, "events"); !reflect.DeepEqual(got, []string{
-		"id", "session_id", "ts", "client", "model", "hits", "status", "duration_ms", "upstream", "error",
+		"id", "session_id", "ts", "client", "model", "hits", "status", "duration_ms", "upstream", "error", "error_detail",
 	}) {
 		t.Errorf("events columns = %v", got)
 	}
@@ -225,6 +227,67 @@ func TestLogEventEmptyUpstreamAndErrorAreNull(t *testing.T) {
 	}
 	if up != "h" || errText != "upstream_unreachable" {
 		t.Errorf("second event = %q %q", up, errText)
+	}
+}
+
+func TestTruncateDetail(t *testing.T) {
+	long := strings.Repeat("é", MaxDetailRunes+5) // 2 bytes per character: a byte cut would split one
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"plain text is kept", "model 'x' not found", "model 'x' not found"},
+		{"newlines and tabs become spaces", "bad\nthing\there", "bad thing here"},
+		{"surrounding space is trimmed", "  \n bad \t ", "bad"},
+		{"empty stays empty", "", ""},
+		{"exactly the limit is kept", strings.Repeat("a", MaxDetailRunes), strings.Repeat("a", MaxDetailRunes)},
+		{"longer text is cut to the limit", strings.Repeat("a", MaxDetailRunes+1), strings.Repeat("a", MaxDetailRunes)},
+		{"cut lands on a rune boundary", long, strings.Repeat("é", MaxDetailRunes)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := TruncateDetail(tt.in); got != tt.want {
+				t.Errorf("TruncateDetail = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLogEventStoresErrorDetail(t *testing.T) {
+	s, path := openTemp(t)
+	long := strings.Repeat("é", MaxDetailRunes+10)
+	if err := s.LogEvent(Event{Client: "c", Status: 404, Error: "upstream_4xx", ErrorDetail: "model 'x'\nnot found"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LogEvent(Event{Client: "c", Status: 400, Error: "rejected", ErrorDetail: long}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LogEvent(Event{Client: "c", Status: 200}); err != nil {
+		t.Fatal(err)
+	}
+
+	db := rawDB(t, path)
+	var first, second string
+	if err := db.QueryRow(`SELECT error_detail FROM events WHERE id = 1`).Scan(&first); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(`SELECT error_detail FROM events WHERE id = 2`).Scan(&second); err != nil {
+		t.Fatal(err)
+	}
+	if first != "model 'x' not found" {
+		t.Errorf("first detail = %q, want the newline replaced", first)
+	}
+	if want := strings.Repeat("é", MaxDetailRunes); second != want {
+		t.Errorf("second detail has %d characters, want %d cut at a rune boundary", utf8.RuneCountInString(second), MaxDetailRunes)
+	}
+
+	var nulls int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM events WHERE id = 3 AND error_detail IS NULL`).Scan(&nulls); err != nil {
+		t.Fatal(err)
+	}
+	if nulls != 1 {
+		t.Error("empty detail is not stored as NULL")
 	}
 }
 

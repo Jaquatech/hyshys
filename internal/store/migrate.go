@@ -10,6 +10,7 @@ import (
 var eventColumns = []struct{ name, typ string }{
 	{"upstream", "TEXT"},
 	{"error", "TEXT"},
+	{"error_detail", "TEXT"},
 }
 
 // migrateEvents adds the missing event columns with ALTER TABLE. Existing rows are kept.

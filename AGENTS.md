@@ -65,6 +65,8 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 - Client identity: a Bearer token matching `HYSHYS_CLIENT_KEYS` names the client (else header `X-HysHys-Client`); a matched key is never sent upstream, `HYSHYS_UPSTREAM_KEY` is sent instead if set.
 - Live listener: anonymize, forward upstream with the client's own `Authorization` header, restore values.
   It stores no prompt text and no keys. Events only: client, model, hit count, status, duration, upstream host, error class, hits per rule (names and labels, no values).
+  `events.error_detail`: a short reason (at most 200 characters, NULL when none): the upstream's own error message for 4xx/5xx, a fixed text for transport failures and for rejected requests; never request text.
+  Logged: every chat request that reached the handler, including rejected ones (invalid JSON, empty or missing messages, body too large, streaming 501; `error` `rejected` or `not_implemented`, no upstream, no session).
 - Debug listener: same pipeline, NEVER forwards upstream, stores payload and matches in `debug_events`
   (no headers, no keys), replies `{"status":"ok"}`. Rows are purged after `HYSHYS_DEBUG_RETENTION_HOURS`.
 - Placeholder hint: `HYSHYS_PLACEHOLDER_HINT` (default on); header `X-HysHys-Hint: on|off` overrides it per request. Live `liveChat` adds the system message `proxy.PlaceholderHint` only when at least one value was replaced; the debug payload does not contain it.

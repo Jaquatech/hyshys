@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS events (
   status     INTEGER,
   duration_ms INTEGER,
   upstream   TEXT,   -- host of the upstream, e.g. api.openai.com (no scheme, path or user info)
-  error      TEXT    -- NULL when ok, else upstream_unreachable, upstream_timeout, upstream_4xx or upstream_5xx
+  error      TEXT,   -- NULL when ok, else upstream_unreachable, upstream_timeout, upstream_4xx, upstream_5xx, rejected or not_implemented
+  error_detail TEXT   -- NULL when none; short reason, at most 200 characters, metadata only (never request or reply content)
 );
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
 

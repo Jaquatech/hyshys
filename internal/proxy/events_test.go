@@ -91,7 +91,7 @@ func TestLiveEventUpstreamHost(t *testing.T) {
 	}
 }
 
-func TestLiveStreamingLogsNotImplementedWithoutError(t *testing.T) {
+func TestLiveStreamingLogsNotImplemented(t *testing.T) {
 	up, url := startUpstream(t, 200, `{}`)
 	log := &fakeLog{}
 	h := proxy.NewLive(options(url, log))
@@ -104,14 +104,178 @@ func TestLiveStreamingLogsNotImplementedWithoutError(t *testing.T) {
 		t.Errorf("upstream calls = %d, want 0", n)
 	}
 	events, _ := log.snapshot()
-	if len(events) != 1 || events[0].Status != http.StatusNotImplemented || events[0].Error != "" || events[0].Upstream == "" {
-		t.Errorf("events = %+v, want one 501 event with no error", events)
+	want := store.Event{Model: "m", Status: http.StatusNotImplemented, Error: "not_implemented", ErrorDetail: "streaming is not supported yet"}
+	if len(events) != 1 || !sameRejectedEvent(events[0], want) {
+		t.Errorf("events = %+v, want one 501 not_implemented event with no upstream", events)
+	}
+}
+
+// sameRejectedEvent compares the fields a rejected request sets; timing is ignored.
+func sameRejectedEvent(got, want store.Event) bool {
+	return got.Client == want.Client && got.Model == want.Model && got.Status == want.Status &&
+		got.Error == want.Error && got.ErrorDetail == want.ErrorDetail &&
+		got.Upstream == "" && got.Hits == 0 && got.SessionID == "" && len(got.RuleHits) == 0
+}
+
+// TestLiveUpstreamErrorDetail: the event gets the upstream's own message, and the client gets the reply unchanged.
+func TestLiveUpstreamErrorDetail(t *testing.T) {
+	long := strings.Repeat("é", 300)
+	tests := []struct {
+		name       string
+		status     int    // upstream status
+		body       string // upstream body
+		wantStatus int    // status the client and the event get
+		wantErr    string
+		wantDetail string
+	}{
+		{"OpenAI error.message", 404, `{"error":{"message":"model 'x' not found","type":"invalid_request_error"}}`, 404, "upstream_4xx", "model 'x' not found"},
+		{"plain text body", 500, "upstream exploded\nsecond line", 500, "upstream_5xx", "upstream exploded second line"},
+		{"Ollama error string", 400, `{"error":"bad"}`, 400, "upstream_4xx", "bad"},
+		{"empty body is empty detail", 500, "", 500, "upstream_5xx", ""},
+		{"error.message not a string falls back to the body", 400, `{"error":{"message":5}}`, 400, "upstream_4xx", `{"error":{"message":5}}`},
+		{"long text is cut to 200 characters", 500, long, 500, "upstream_5xx", strings.Repeat("é", 200)},
+		{"200 has no detail", 200, `{"choices":[]}`, 200, "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, url := startUpstream(t, tt.status, tt.body)
+			log := &fakeLog{}
+			rec := do(t, proxy.NewLive(options(url, log)), http.MethodPost, "/v1/chat/completions", chatBody, nil)
+			if rec.Code != tt.wantStatus || rec.Body.String() != tt.body {
+				t.Errorf("client got %d %q, want %d and the upstream body unchanged", rec.Code, rec.Body.String(), tt.wantStatus)
+			}
+			events, _ := log.snapshot()
+			if len(events) != 1 {
+				t.Fatalf("events = %d, want 1", len(events))
+			}
+			if events[0].Status != tt.wantStatus || events[0].Error != tt.wantErr || events[0].ErrorDetail != tt.wantDetail {
+				t.Errorf("event = status %d error %q detail %q; want %d %q %q",
+					events[0].Status, events[0].Error, events[0].ErrorDetail, tt.wantStatus, tt.wantErr, tt.wantDetail)
+			}
+		})
+	}
+}
+
+// TestLiveTransportErrorDetail: a failed forward gets a fixed detail that never contains the address.
+func TestLiveTransportErrorDetail(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+	}))
+	t.Cleanup(slow.Close)
+
+	tests := []struct {
+		name       string
+		upstream   string
+		timeout    time.Duration
+		wantErr    string
+		wantDetail string
+	}{
+		{"closed upstream", closedURL(t), 0, "upstream_unreachable", "connection to upstream failed"},
+		{"slow upstream", slow.URL, 100 * time.Millisecond, "upstream_timeout", "timeout waiting for upstream"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			log := &fakeLog{}
+			o := options(tt.upstream, log)
+			if tt.timeout > 0 {
+				o.Client = &http.Client{Timeout: tt.timeout}
+			}
+			got := onlyEvent(t, proxy.NewLive(o), log)
+			if got.Error != tt.wantErr || got.ErrorDetail != tt.wantDetail || got.Status != http.StatusBadGateway {
+				t.Errorf("event = status %d error %q detail %q", got.Status, got.Error, got.ErrorDetail)
+			}
+			if strings.Contains(got.ErrorDetail, "127.0.0.1") {
+				t.Errorf("detail %q contains the address", got.ErrorDetail)
+			}
+		})
+	}
+}
+
+// TestLiveRejectedRequestsAreLogged: each refused request is answered, logged once, and never forwarded.
+// Every body contains a recognisable email; it must not appear in any field of the event.
+func TestLiveRejectedRequestsAreLogged(t *testing.T) {
+	const email = "jan@example.fi"
+	tooLarge := `{"model":"m","messages":[{"role":"user","content":"` + email + ` ` + strings.Repeat("a", 11<<20) + `"}]}`
+	tests := []struct {
+		name       string
+		body       string
+		wantStatus int
+		want       store.Event
+	}{
+		{"invalid JSON", `not json ` + email, 400,
+			store.Event{Status: 400, Error: "rejected", ErrorDetail: "body is not valid JSON"}},
+		{"empty messages", `{"model":"m","messages":[]}`, 400,
+			store.Event{Model: "m", Status: 400, Error: "rejected", ErrorDetail: "messages missing or empty"}},
+		{"messages missing", `{"model":"m","note":"` + email + `"}`, 400,
+			store.Event{Status: 400, Error: "rejected", ErrorDetail: "messages missing or empty"}},
+		{"messages with a null entry", `{"model":"m","messages":[null]}`, 400,
+			store.Event{Status: 400, Error: "rejected", ErrorDetail: "messages contain an invalid entry"}},
+		{"body too large", tooLarge, 413,
+			store.Event{Status: 413, Error: "rejected", ErrorDetail: "body too large"}},
+		{"streaming", `{"model":"m","stream":true,"messages":[{"role":"user","content":"` + email + `"}]}`, 501,
+			store.Event{Model: "m", Status: 501, Error: "not_implemented", ErrorDetail: "streaming is not supported yet"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			up, url := startUpstream(t, 200, `{"choices":[]}`)
+			log := &fakeLog{}
+			rec := do(t, proxy.NewLive(options(url, log)), http.MethodPost, "/v1/chat/completions", tt.body, nil)
+			if rec.Code != tt.wantStatus {
+				t.Errorf("client status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+			if strings.Contains(rec.Body.String(), email) {
+				t.Errorf("answer contains request text")
+			}
+			if n := len(up.requests()); n != 0 {
+				t.Errorf("upstream calls = %d, want 0", n)
+			}
+			events, _ := log.snapshot()
+			if len(events) != 1 || !sameRejectedEvent(events[0], tt.want) {
+				t.Fatalf("events = %+v, want one event %+v", events, tt.want)
+			}
+			if strings.Contains(events[0].ErrorDetail+events[0].Error+events[0].Model+events[0].Client, email) {
+				t.Errorf("event contains request text")
+			}
+		})
+	}
+}
+
+// TestLiveRejectedRequestsStoreNoRequestText runs the rejected requests through the real store.
+func TestLiveRejectedRequestsStoreNoRequestText(t *testing.T) {
+	const email = "jan@example.fi"
+	_, url := startUpstream(t, 200, `{"choices":[]}`)
+	path := filepath.Join(t.TempDir(), "rejected.db")
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { st.Close() })
+
+	h := proxy.NewLive(options(url, st))
+	for _, body := range []string{
+		`not json ` + email,
+		`{"model":"m","messages":[]}`,
+		`{"model":"m","stream":true,"messages":[{"role":"user","content":"` + email + `"}]}`,
+	} {
+		do(t, h, http.MethodPost, "/v1/chat/completions", body, nil)
+	}
+
+	dump := dumpTables(t, path, "events", "event_rules")
+	if strings.Contains(dump, email) {
+		t.Errorf("stored rows contain request text:\n%s", dump)
+	}
+	if !strings.Contains(dump, "streaming is not supported yet") || !strings.Contains(dump, "body is not valid JSON") {
+		t.Errorf("dump lacks the fixed details:\n%s", dump)
 	}
 }
 
 // TestLiveEventStoresNoRequestText writes through the real store and dumps the event tables.
 func TestLiveEventStoresNoRequestText(t *testing.T) {
-	_, url := startUpstream(t, 500, `{"error":"jan@example.fi sk-secret-456"}`)
+	// The upstream sees only the cleaned request, so its own message never repeats request text.
+	_, url := startUpstream(t, 500, `{"error":{"message":"upstream failed"}}`)
 	path := filepath.Join(t.TempDir(), "live.db")
 	st, err := store.Open(path)
 	if err != nil {
@@ -132,7 +296,7 @@ func TestLiveEventStoresNoRequestText(t *testing.T) {
 			t.Errorf("stored rows contain %q", secret)
 		}
 	}
-	if !strings.Contains(dump, "upstream_5xx") || !strings.Contains(dump, "EMAIL") {
+	if !strings.Contains(dump, "upstream_5xx") || !strings.Contains(dump, "EMAIL") || !strings.Contains(dump, "upstream failed") {
 		t.Errorf("dump lacks error class or rule label:\n%s", dump)
 	}
 }
