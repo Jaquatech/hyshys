@@ -8,6 +8,7 @@ import App from "./App";
 const ANSWERS: Record<string, unknown> = {
   "/api/health": { status: "ok", name: "hyshys-ui" },
   "/api/events": { items: [], next_before: null },
+  "/api/events/histogram": { bucket: "hour", buckets: [] },
   "/api/filters": { clients: [], models: [], upstreams: [] },
 };
 

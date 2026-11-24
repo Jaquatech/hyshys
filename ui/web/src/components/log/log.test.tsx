@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LogEvent } from "@/lib/api-log";
+import type { Histogram, LogEvent } from "@/lib/api-log";
 import { LogPage } from "@/pages/LogPage";
 
 type Page = { items: LogEvent[]; next_before: number | null };
@@ -42,16 +42,35 @@ const rows: LogEvent[] = [
 
 const filters = { clients: ["cli", "web"], models: ["claude-sonnet", "gpt-4o"], upstreams: ["api.anthropic.com", "api.openai.com"] };
 
+// Three hourly buckets, the middle one with the most requests.
+const chart: Histogram = {
+  bucket: "hour",
+  buckets: [
+    { start: "2026-01-10T10:00:00.000Z", ok: 2, client_error: 0, server_error: 1, rejected: 0, unreachable: 0 },
+    { start: "2026-01-10T11:00:00.000Z", ok: 5, client_error: 1, server_error: 0, rejected: 2, unreachable: 1 },
+    { start: "2026-01-10T12:00:00.000Z", ok: 0, client_error: 0, server_error: 0, rejected: 0, unreachable: 0 },
+  ],
+};
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-// Answers the two list routes. `events` decides each answer from the query; "fail" simulates an unreachable API.
-function stubApi(events: (params: URLSearchParams) => Page | "fail" = () => ({ items: rows, next_before: null })) {
+// Answers the list and the histogram routes. `events` decides each list answer from its query, "fail" simulates an
+// unreachable API; `histogram` does the same for the chart.
+function stubApi(
+  events: (params: URLSearchParams) => Page | "fail" = () => ({ items: rows, next_before: null }),
+  histogram: (params: URLSearchParams) => Histogram | "fail" = () => chart,
+) {
   const fetchMock = vi.fn(async (input: string) => {
     const url = new URL(input, "http://local");
     if (url.pathname === "/api/filters") return json(filters);
     if (url.pathname === "/api/events") {
       const answer = events(url.searchParams);
+      if (answer === "fail") throw new TypeError("Failed to fetch");
+      return json(answer);
+    }
+    if (url.pathname === "/api/events/histogram") {
+      const answer = histogram(url.searchParams);
       if (answer === "fail") throw new TypeError("Failed to fetch");
       return json(answer);
     }
@@ -61,18 +80,33 @@ function stubApi(events: (params: URLSearchParams) => Page | "fail" = () => ({ i
   return fetchMock;
 }
 
-// The request URLs sent to /api/events, with their query strings.
+// The request URLs sent to /api/events (the list), with their query strings.
 function eventCalls(fetchMock: ReturnType<typeof stubApi>): string[] {
   return fetchMock.mock.calls
     .map((c) => String(c[0]))
     .filter((url) => new URL(url, "http://local").pathname === "/api/events");
 }
 
+// Shows the query string of the current URL, so the tests can read the state the page keeps there.
+function Where() {
+  const location = useLocation();
+  return <output data-testid="where">{location.search}</output>;
+}
+const where = () => screen.getByTestId("where").textContent ?? "";
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/log" element={<LogPage />} />
+        <Route
+          path="/log"
+          element={
+            <>
+              <LogPage />
+              <Where />
+            </>
+          }
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -83,8 +117,17 @@ function bodyRows(): HTMLElement[] {
   return within(screen.getByRole("table", { name: "Proxy events" })).getAllByRole("row").slice(1);
 }
 
-// Waits until the three stubbed rows are on screen (the table header is always there, so it cannot be the signal).
+// Waits until the stubbed rows are on screen (the table header is always there, so it cannot be the signal).
 const waitForRows = (count = 3) => waitFor(() => expect(bodyRows()).toHaveLength(count));
+
+// The side panel, once it is open.
+const panel = () => screen.getByRole("complementary", { name: "Event details" });
+
+// The value of a field in the side panel, by its term.
+function field(term: string): string {
+  const dt = within(panel()).getByText(term, { selector: "dt" });
+  return dt.nextElementSibling?.textContent ?? "";
+}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -117,12 +160,72 @@ describe("event table", () => {
     expect(within(bodyRows()[0]).getAllByText("Rejected")[0]).toHaveClass("text-destructive/60");
   });
 
-  it("asks for the newest page of 50 rows and says when there are none", async () => {
+  it("asks for the newest page of 50 rows for the preset range, and says when there are none", async () => {
     const fetchMock = stubApi(() => ({ items: [], next_before: null }));
     renderAt("/log");
 
-    expect(await screen.findByText(/No events yet/)).toBeInTheDocument();
-    expect(eventCalls(fetchMock)[0]).toBe("/api/events?limit=50");
+    expect(await screen.findByText(/No events in this range/)).toBeInTheDocument();
+    expect(eventCalls(fetchMock)[0]).toMatch(/^\/api\/events\?limit=50&since=/);
+  });
+});
+
+describe("time range and histogram", () => {
+  it("changes the query and the URL when a range is picked", async () => {
+    const fetchMock = stubApi();
+    renderAt("/log");
+    await waitForRows();
+
+    fireEvent.click(screen.getByRole("button", { name: "7 d" }));
+
+    expect(where()).toContain("range=7d");
+    expect(screen.getByRole("button", { name: "7 d" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => {
+      const since = new URL(eventCalls(fetchMock).at(-1) ?? "", "http://local").searchParams.get("since");
+      expect(since).not.toBeNull();
+      const age = Date.now() - Date.parse(since ?? "");
+      expect(Math.abs(age - 7 * 24 * 3_600_000)).toBeLessThan(60_000);
+    });
+  });
+
+  it("sends a custom range as from and to, and keeps it in the URL", async () => {
+    const fetchMock = stubApi();
+    renderAt("/log?from=2026-01-10T10:00:00.000Z&to=2026-01-10T12:00:00.000Z");
+    await waitForRows();
+
+    expect(screen.getByRole("button", { name: "Custom" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("From")).toBeInTheDocument();
+    expect(eventCalls(fetchMock)[0]).toMatch(/&since=2026-01-10T10%3A00%3A00\.000Z&until=2026-01-10T12%3A00%3A00\.000Z$/);
+    expect(where()).toContain("from=2026-01-10T10");
+  });
+
+  it("draws one bar per bucket from the chart answer, with its caption", async () => {
+    const fetchMock = stubApi();
+    renderAt("/log");
+
+    const group = await screen.findByRole("group", { name: "Requests over time" });
+    expect(within(group).getAllByRole("button")).toHaveLength(3);
+    expect(await screen.findByText(/· hourly · 12 requests · max 9$/)).toBeInTheDocument();
+    const histogramCall = fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.includes("/events/histogram"));
+    expect(histogramCall).toContain("bucket=hour");
+  });
+
+  it("sets the range to a clicked bar", async () => {
+    stubApi();
+    renderAt("/log");
+
+    const group = await screen.findByRole("group", { name: "Requests over time" });
+    fireEvent.click(within(group).getAllByRole("button")[1]);
+
+    expect(screen.getByRole("button", { name: "Custom" })).toHaveAttribute("aria-pressed", "true");
+    expect(where()).toContain(`from=${encodeURIComponent("2026-01-10T11:00:00.000Z")}`);
+    expect(where()).toContain(`to=${encodeURIComponent("2026-01-10T12:00:00.000Z")}`);
+  });
+
+  it("shows the chart as unavailable when the admin API does not answer", async () => {
+    stubApi(undefined, () => "fail");
+    renderAt("/log");
+
+    expect(await screen.findByText(/The chart is unavailable/)).toBeInTheDocument();
   });
 });
 
@@ -135,7 +238,7 @@ describe("filters", () => {
     await within(client).findByRole("option", { name: "web" });
     fireEvent.change(client, { target: { value: "web" } });
 
-    await waitFor(() => expect(eventCalls(fetchMock).at(-1)).toBe("/api/events?limit=50&client=web"));
+    await waitFor(() => expect(eventCalls(fetchMock).at(-1)).toMatch(/^\/api\/events\?limit=50&client=web&since=/));
     expect(client.value).toBe("web");
   });
 
@@ -144,8 +247,50 @@ describe("filters", () => {
     renderAt("/log?status=4xx&client=web");
 
     await waitForRows();
-    expect(eventCalls(fetchMock)[0]).toBe("/api/events?limit=50&client=web&status=4xx");
-    expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe("4xx");
+    expect(eventCalls(fetchMock)[0]).toMatch(/^\/api\/events\?limit=50&client=web&status=4xx&since=/);
+    expect(screen.getByRole("button", { name: "4xx" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("toggles status chips and combines them", async () => {
+    const fetchMock = stubApi();
+    renderAt("/log");
+    await waitForRows();
+
+    fireEvent.click(screen.getByRole("button", { name: "4xx" }));
+    fireEvent.click(screen.getByRole("button", { name: "5xx" }));
+
+    expect(screen.getByRole("button", { name: "4xx" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "5xx" })).toHaveAttribute("aria-pressed", "true");
+    expect(where()).toContain("status=4xx%2C5xx");
+    await waitFor(() => expect(eventCalls(fetchMock).at(-1)).toContain("status=4xx%2C5xx"));
+
+    fireEvent.click(screen.getByRole("button", { name: "4xx" }));
+    expect(screen.getByRole("button", { name: "4xx" })).toHaveAttribute("aria-pressed", "false");
+    expect(where()).toContain("status=5xx");
+    expect(where()).not.toContain("4xx");
+  });
+
+  it("debounces the search, sends it as q, and clears it with Escape", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = stubApi();
+    renderAt("/log");
+    await waitForRows();
+
+    const search = screen.getByRole("searchbox", { name: "Search events" });
+    expect(search).toHaveAttribute("placeholder", "Client, model or error text");
+    fireEvent.change(search, { target: { value: "cli" } });
+    // Nothing is sent while the typing goes on.
+    expect(eventCalls(fetchMock).some((u) => u.includes("q="))).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    await waitFor(() => expect(eventCalls(fetchMock).at(-1)).toContain("q=cli"));
+    expect(where()).toContain("q=cli");
+
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(search).toHaveValue("");
+    expect(where()).not.toContain("q=");
   });
 
   it("says that no event matches when the filters hide everything, and resets them", async () => {
@@ -155,6 +300,45 @@ describe("filters", () => {
     expect(await screen.findByText("No events match these filters.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
     await waitForRows();
+  });
+
+  it("says no event matches the search text, and clears it", async () => {
+    stubApi((params) => (params.has("q") ? { items: [], next_before: null } : { items: rows, next_before: null }));
+    renderAt("/log?q=nothing");
+
+    expect(await screen.findByText(/No events match “nothing” in this range/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    await waitForRows();
+  });
+
+  it("restores the whole view from the URL on load", async () => {
+    const fetchMock = stubApi();
+    renderAt("/log?range=7d&status=5xx&q=api&group=status");
+
+    // Grouped by status, the stub's three rows show under three headers.
+    expect(await screen.findByText("OK (2xx) · 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "7 d" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "5xx" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("searchbox", { name: "Search events" })).toHaveValue("api");
+    expect(screen.getByRole("checkbox", { name: "Group by status" })).toBeChecked();
+    expect(eventCalls(fetchMock)[0]).toMatch(/^\/api\/events\?limit=50&status=5xx&q=api&since=/);
+  });
+});
+
+describe("grouping", () => {
+  it("groups the rows under status headers with their counts when asked", async () => {
+    stubApi();
+    renderAt("/log");
+    await waitForRows();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Group by status" }));
+
+    expect(where()).toContain("group=status");
+    expect(await screen.findByText("Server error (5xx) · 1")).toBeInTheDocument();
+    expect(screen.getByText("Client error (4xx) · 1")).toBeInTheDocument();
+    expect(screen.getByText("OK (2xx) · 1")).toBeInTheDocument();
+    // The rows are still there, under their headers.
+    expect(bodyRows().length).toBe(3 + 3);
   });
 });
 
@@ -209,7 +393,7 @@ describe("live updates", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Load older" }));
 
     expect(await screen.findByText("older-model")).toBeInTheDocument();
-    expect(eventCalls(fetchMock)).toContain("/api/events?limit=50&before=1");
+    expect(eventCalls(fetchMock).some((u) => u.includes("limit=50&before=1&since="))).toBe(true);
     expect(screen.queryByRole("button", { name: "Load older" })).not.toBeInTheDocument();
   });
 
@@ -219,44 +403,96 @@ describe("live updates", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("API unreachable");
     expect(screen.queryByRole("table", { name: "Proxy events" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/No events yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No events in this range/)).not.toBeInTheDocument();
   });
 });
 
-describe("detail dialog", () => {
-  it("shows every field, the full error detail, the rule hits and a link to Debug", async () => {
+describe("side panel", () => {
+  it("opens on a row click and shows every field, the error detail, the rule hits and a link to Debug", async () => {
     stubApi();
     renderAt("/log");
 
     await waitForRows();
     fireEvent.click(bodyRows()[0]);
-    const dialog = await screen.findByRole("dialog");
 
-    expect(within(dialog).getByText("upstream said: overloaded")).toBeInTheDocument();
-    expect(within(dialog).getByText("api.anthropic.com")).toBeInTheDocument();
-    expect(within(dialog).getByText("s-1")).toBeInTheDocument();
-    expect(within(dialog).getByText(/IPV4: 3 hits/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("link", { name: "Debug runs for this client and model" })).toHaveAttribute(
+    expect(within(panel()).getByText("upstream said: overloaded")).toBeInTheDocument();
+    expect(within(panel()).getByRole("button", { name: "Copy error detail" })).toBeInTheDocument();
+    expect(within(panel()).getByText("api.anthropic.com")).toBeInTheDocument();
+    expect(within(panel()).getByText("s-1")).toBeInTheDocument();
+    expect(within(panel()).getByText(/IPV4: 3 hits/)).toBeInTheDocument();
+    expect(within(panel()).getByRole("link", { name: "Debug runs for this client and model" })).toHaveAttribute(
       "href",
       "/debug?client=cli&model=claude-sonnet",
     );
   });
 
-  it("moves to the neighbouring rows with the arrow keys and closes with Escape", async () => {
+  it("keeps the list visible and the selected row highlighted while the panel is open", async () => {
     stubApi();
     renderAt("/log");
 
     await waitForRows();
     fireEvent.click(bodyRows()[0]);
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Event #3")).toBeInTheDocument();
 
-    fireEvent.keyDown(dialog, { key: "ArrowDown" });
-    expect(within(screen.getByRole("dialog")).getByText("Event #2")).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowUp" });
-    expect(within(screen.getByRole("dialog")).getByText("Event #3")).toBeInTheDocument();
+    expect(bodyRows()).toHaveLength(3);
+    expect(bodyRows()[0]).toHaveAttribute("aria-selected", "true");
+    expect(bodyRows()[1]).toHaveAttribute("aria-selected", "false");
+  });
 
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  it("moves the selection with the arrow keys and closes with Escape", async () => {
+    stubApi();
+    renderAt("/log");
+
+    await waitForRows();
+    fireEvent.click(bodyRows()[0]);
+    expect(within(panel()).getByText("Event #3")).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: "ArrowDown" });
+    expect(within(panel()).getByText("Event #2")).toBeInTheDocument();
+    expect(bodyRows()[1]).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(document.body, { key: "ArrowUp" });
+    expect(within(panel()).getByText("Event #3")).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("complementary", { name: "Event details" })).not.toBeInTheDocument();
+    expect(bodyRows()).toHaveLength(3);
+  });
+
+  it("shows the error once: the label, not 'Rejected (rejected)'", async () => {
+    stubApi(() => ({
+      items: [event(5, { status: null, error: "rejected", error_detail: "messages missing or empty" })],
+      next_before: null,
+    }));
+    renderAt("/log");
+
+    await waitForRows(1);
+    fireEvent.click(bodyRows()[0]);
+
+    expect(field("Error")).toBe("Rejected");
+  });
+
+  it("does not end the title with a dot when there is no model", async () => {
+    stubApi(() => ({
+      items: [event(5, { status: null, error: "rejected", model: null, client: "cli" })],
+      next_before: null,
+    }));
+    renderAt("/log");
+
+    await waitForRows(1);
+    fireEvent.click(bodyRows()[0]);
+
+    expect(within(panel()).getByRole("heading")).toHaveTextContent(/^Rejected · cli$/);
+  });
+
+  it("copies the error detail", async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    stubApi();
+    renderAt("/log");
+
+    await waitForRows();
+    fireEvent.click(bodyRows()[0]);
+    fireEvent.click(within(panel()).getByRole("button", { name: "Copy error detail" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("upstream said: overloaded"));
   });
 });
