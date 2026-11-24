@@ -10,6 +10,72 @@ runs almost identical, so treat the result as one sample: a difference of one or
 `mangled` means the model changed a placeholder so restore could not handle it (for example `EMAIL_1` without the angle
 brackets). `unrestored` means an exact `<LABEL_N>` stayed in the answer. `dropped` means the value is not in the answer.
 
+## 2026-11-24 - third run: hint added by the proxy, plus Anthropic
+
+- HysHys commit: ed4912d (main after PR #38). Same scenarios as run 2, 2 runs per scenario and hint setting.
+- What changed: the placeholder hint now comes from the proxy (`HYSHYS_PLACEHOLDER_HINT`, on by default; header
+  `X-HysHys-Hint: on|off` overrides it per request). `modeltest` no longer adds its own system message: `-hint off` sends
+  the header `off`, `-hint on` sends `on`. The hint text and wording are unchanged.
+- New group: Anthropic `claude-haiku-5-5` and `claude-sonnet-5-5` through the OpenAI-compatible endpoint
+  (`https://api.anthropic.com/v1/`, bearer key, no `temperature` sent, `Data leaves this machine: yes`). Their runs
+  are not deterministic (no temperature), and the endpoint ignores `seed`.
+
+### Summary (ok rate, run 2 in brackets)
+
+| Provider | Model | Hint off | Hint on |
+|---|---|---:|---:|
+| local | qwen3:4b | 80.0% (24/30) [80.0%] | 100.0% (30/30) [100.0%] |
+| local | ministral-3:3b | 93.3% (28/30) [93.3%] | 100.0% (30/30) [100.0%] |
+| local | phi4-mini:3.8b-q4_K_M | 86.7% (26/30) [86.7%] | 100.0% (30/30) [100.0%] |
+| local | lfm3:1.7b-q4_K_M | 80.0% (24/30) [80.0%] | 100.0% (30/30) [100.0%] |
+| local | granite4.1:3b | 93.3% (28/30) [93.3%] | 100.0% (30/30) [100.0%] |
+| local | qwen3.5:4b | 80.0% (24/30) [80.0%] | 100.0% (30/30) [100.0%] |
+| cloud | glm-5.3-flash:cloud | 100.0% (30/30) [100.0%] | 100.0% (30/30) [100.0%] |
+| cloud | mistral-large-4:cloud | 66.7% (20/30) [83.3%] | 100.0% (30/30) [100.0%] |
+| cloud | kimi-k3.1-pro:cloud | 100.0% (30/30) [100.0%] | 100.0% (30/30) [100.0%] |
+| Anthropic | claude-haiku-5-5 | 100.0% (30/30) [new] | 100.0% (30/30) [new] |
+| Anthropic | claude-sonnet-5-5 | 100.0% (30/30) [new] | 100.0% (30/30) [new] |
+
+Median latency per scenario (range over scenarios): claude-haiku-5-5 0.6 s to 1.5 s, claude-sonnet-5-5 1.1 s to 2.4 s,
+kimi-k3.1-pro 1.4 s to 4.4 s, glm-5.3-flash 0.9 s to 5.6 s, mistral-large-4 2.9 s to 19.5 s; local models as in run 2
+(qwen3:4b up to 135 s and qwen3.5:4b up to 36 s because they reason before answering; the others under 8 s).
+
+### Where the failures came from (hint off; hint on had none)
+
+| Failure | Models |
+|---|---|
+| `json_extract`: bracket-less placeholder in JSON (`"EMAIL_1"`), 6 of 6 values `mangled` | qwen3:4b, lfm3:1.7b, qwen3.5:4b (unchanged) |
+| `reply_email`: invented address on the `To:` line or generic text instead of the placeholder | phi4-mini (4 of 4), granite4.1 (2 of 4), ministral-3:3b (IBAN `mangled`, 2 of 4) (unchanged) |
+| `echo`: refuses to repeat text with placeholders ("I can't repeat that text because it includes personal data and a password") | mistral-large-4:cloud, now in both runs (10 of 10 `dropped`; run 2 had 5 of 10) |
+
+### Findings
+
+- **The proxy-added hint behaves exactly like the client-side hint.** The six local models give identical counts to
+  run 2 with the hint off and on, so moving the hint into the proxy changed nothing measurable. With the hint on, all
+  eleven models passed all 30 checks.
+- **Both Claude models passed without the hint.** Haiku and Sonnet kept `<EMAIL_1>` style placeholders intact in every
+  scenario, including JSON output. The hint is needed for the small local models and for mistral-large-4, not for the
+  strongest models tested.
+- **Cloud results vary between runs.** mistral-large-4 refused the echo task in one of two runs in run 2 and in both runs
+  now, which moved its hint-off score from 83% to 67%. Cloud runs are not deterministic, so treat single scores as
+  approximate.
+- **Code fences:** claude-haiku-5-5 wrapped its JSON in a code fence in both JSON runs, with either hint setting;
+  ministral-3:3b did the same; phi4-mini only with the hint on; glm-5.3-flash in 1 of 2 runs with the hint off. All JSON
+  parsed once the fence was removed.
+- **Latency:** the Claude models answered these short prompts in 0.6 s to 2.4 s, similar to the fast cloud models and
+  faster than the reasoning local models.
+
+### Open questions
+
+- Placeholder format vs XML/HTML input is still untested (see the second run). Deferred until the Relay work.
+- A tolerant restore for bare tokens (`EMAIL_1`) would cover the small models when the hint is off; not built.
+
+### Caveats
+
+- Short prompts, 2 runs, 30 checks per model; Anthropic runs are non-deterministic. Do not rank models closer than about
+  10 points.
+- Raw reports: `C:\Tools\hyshys-dev\state\modeltest\reports\` (overwritten by the next run).
+
 ## 2026-11-24 - second run: scenario fixes (same models)
 
 - HysHys commit: e00f61f (main after PR #36). Same settings and models as the first run: 2 runs per scenario and hint
