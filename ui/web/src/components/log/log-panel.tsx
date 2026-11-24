@@ -75,8 +75,8 @@ export function LogPanel({ row, onClose, className }: LogPanelProps) {
         <Field term="Error">{errorText(row)}</Field>
         <Field term="Error detail">
           {row.error_detail ? (
-            <div className="flex flex-col items-start gap-2">
-              <span className="whitespace-pre-wrap">{row.error_detail}</span>
+            <div className="flex min-w-0 flex-col items-stretch gap-2">
+              <span className="block min-w-0 break-words whitespace-pre-wrap">{row.error_detail}</span>
               <CopyButton text={row.error_detail} label="Copy error detail" />
             </div>
           ) : (

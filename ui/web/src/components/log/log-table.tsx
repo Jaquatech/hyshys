@@ -86,11 +86,11 @@ export function LogTable({ rows, selectedId, onOpen, grouped }: LogTableProps) {
                     {row.duration_ms === null ? "—" : `${row.duration_ms} ms`}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{row.hits}</TableCell>
-                  <TableCell className="max-w-[22rem]">
+                  <TableCell className="min-w-[10rem] max-w-[18rem]">
                     {row.error === null ? (
                       <span className="text-muted-foreground">—</span>
                     ) : (
-                      <span className="block truncate" title={row.error_detail ?? errorLabel(row)}>
+                      <span className="block max-w-[18rem] truncate" title={row.error_detail ?? errorLabel(row)}>
                         <span className="font-medium">{errorLabel(row)}</span>
                         {row.error_detail && (
                           <span className="text-muted-foreground"> · {truncate(row.error_detail, DETAIL_CHARS)}</span>

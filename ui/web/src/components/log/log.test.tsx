@@ -426,6 +426,20 @@ describe("side panel", () => {
     );
   });
 
+  it("is a wide column on large screens: the width grows with the window, between 420 and 640 px", async () => {
+    stubApi();
+    renderAt("/log");
+
+    await waitForRows();
+    fireEvent.click(bodyRows()[0]);
+
+    expect(panel().className).toContain("lg:w-[clamp(420px,34vw,640px)]");
+    expect(panel().className).toContain("fixed inset-0");
+    expect(panel().parentElement?.className).toContain("lg:grid-cols-[minmax(0,1fr)_clamp(420px,34vw,640px)]");
+    // The error detail wraps (break-words) and the copy button sits under it.
+    expect(within(panel()).getByText("upstream said: overloaded").className).toContain("break-words");
+  });
+
   it("keeps the list visible and the selected row highlighted while the panel is open", async () => {
     stubApi();
     renderAt("/log");
