@@ -20,8 +20,10 @@ type Config struct {
 	Runs      int
 	Timeout   time.Duration // per request
 	Hints     []bool
-	Key       string // bearer token for the proxy; empty = no Authorization header
-	Scenarios []Scenario
+	Key         string   // bearer token for the proxy; empty = no Authorization header
+	Temperature float64  // negative = the temperature field is not sent
+	Headers     []Header // extra request headers
+	Scenarios   []Scenario
 	HTTP      *http.Client // nil = a plain client
 }
 
@@ -94,7 +96,9 @@ func runOnce(ctx context.Context, client *http.Client, cfg Config, model string,
 
 	rctx, cancel := context.WithTimeout(ctx, cfg.Timeout)
 	defer cancel()
-	req, err := NewRequest(rctx, cfg.Proxy, model, Messages(sc.Prompt, hint), cfg.Key)
+	req, err := NewRequest(rctx, cfg.Proxy, model, Messages(sc.Prompt, hint), RequestOptions{
+		Key: cfg.Key, Temperature: cfg.Temperature, Headers: cfg.Headers,
+	})
 	if err != nil {
 		return fail("could not build request")
 	}
@@ -106,7 +110,14 @@ func runOnce(ctx context.Context, client *http.Client, cfg Config, model string,
 	defer resp.Body.Close()
 	res.HTTPStatus = resp.StatusCode
 	if resp.StatusCode != http.StatusOK {
-		return fail(fmt.Sprintf("HTTP %d", resp.StatusCode))
+		msg := fmt.Sprintf("HTTP %d", resp.StatusCode)
+		if resp.StatusCode == http.StatusBadRequest {
+			// A 400 usually means the provider rejected a parameter; its message says which one.
+			if detail := providerMessage(resp.Body); detail != "" {
+				msg += ": " + SafeDetail(detail, Secrets(cfg.Key, cfg.Headers))
+			}
+		}
+		return fail(msg)
 	}
 	answer, err := ParseAnswer(resp.Body)
 	if err != nil {

@@ -15,25 +15,28 @@ func TestReportContents(t *testing.T) {
 		Hints: []bool{false, true}, Key: testKey, Scenarios: Scenarios(),
 	})
 	meta := Meta{
-		When: time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC), Proxy: srv.URL,
-		Models: models, Runs: 2, Hints: "both", Secret: testKey,
+		When: time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC), Label: "ollama-local", Where: "local",
+		Proxy: srv.URL, Models: models, Runs: 2, Hints: "both", Secrets: []string{testKey},
 	}
 	report := Report(meta, results)
 
 	for _, want := range []string{
-		"# HysHys model test report",
+		"# HysHys model test report: ollama-local",
 		"2026-11-24",
+		"- Provider: ollama-local",
+		"- Data leaves this machine: no",
 		"- Runs per setting: 2",
 		"## Model good",
 		"## Model bad",
 		"| Scenario | Hint | Runs | ok | mangled | unrestored | dropped | error | Median latency | Median chars | JSON valid |",
 		"| json_extract | on | 2 |",
 		"## Summary",
-		"| Model | Hint off ok rate | Hint on ok rate |",
-		"| good | 100.0% (",
-		"| bad | 0.0% (",
+		"| Provider | Model | Hint off ok rate | Hint on ok rate |",
+		"| ollama-local | good | 100.0% (",
+		"| ollama-local | bad | 0.0% (",
 		"## Examples",
 		"### leftover",
+		"## Errors",
 	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report misses %q", want)
@@ -52,7 +55,7 @@ func TestReportContents(t *testing.T) {
 func TestSummaryRedactsSecret(t *testing.T) {
 	const secret = "sk-SECRET-9"
 	results := []Result{{Model: "model-" + secret, Checks: []Check{{Status: StatusOK}}}}
-	s := Summary([]string{"model-" + secret}, results, secret)
+	s := Summary("lbl", []string{"model-" + secret}, results, []string{secret})
 	if strings.Contains(s, secret) {
 		t.Errorf("secret left in summary: %s", s)
 	}
