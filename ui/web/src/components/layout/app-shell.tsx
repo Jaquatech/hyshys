@@ -27,8 +27,10 @@ function SideLink({ item }: { item: NavItem }) {
 // Sidebar (icons only below 768 px) plus the content area. The header shows the current section.
 export function AppShell() {
   const { pathname } = useLocation();
+  // A nested page (/docs/<name>) shows the section of its parent entry.
   const section =
-    [...NAV_ITEMS, ...PLATFORM_NAV_ITEMS].find((item) => item.to === pathname)?.label ?? "Not found";
+    [...NAV_ITEMS, ...PLATFORM_NAV_ITEMS].find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+      ?.label ?? "Not found";
   const fillHeight = FULL_HEIGHT_PATHS.includes(pathname);
 
   return (

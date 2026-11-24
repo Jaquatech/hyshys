@@ -3,11 +3,29 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
 
-// The shell polls /api/health; answer it so the tests stay offline.
+// The shell polls /api/health and the Documentation and Version pages load their data; answer each path so the
+// tests stay offline.
+const ANSWERS: Record<string, unknown> = {
+  "/api/health": { status: "ok", name: "hyshys-ui" },
+  "/api/docs": [{ name: "readme", title: "HysHys" }],
+  "/api/docs/readme": { name: "readme", title: "HysHys", markdown: "# HysHys\n" },
+  "/api/version": {
+    ui: { name: "hyshys-ui", version: "0.4.0", commit: "abc1234", built: "unknown" },
+    proxy: null,
+    proxyError: "proxy not reachable",
+  },
+  "/api/changelog": { markdown: "# Changelog\n" },
+};
+
 beforeEach(() => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify({ status: "ok", name: "hyshys-ui" }), { status: 200 })),
+    vi.fn(async (input: string) => {
+      const path = new URL(input, "http://local").pathname;
+      return new Response(JSON.stringify(ANSWERS[path] ?? { error: "not found" }), {
+        status: path in ANSWERS ? 200 : 404,
+      });
+    }),
   );
 });
 
@@ -65,6 +83,14 @@ describe("platform settings menu", () => {
 
     expect(screen.getByTestId("page-section")).toHaveTextContent("Version");
     expect(screen.getByRole("link", { name: "Version" })).toHaveAttribute("href", "/version");
+  });
+
+  it("shows Documentation in the header for a document page", async () => {
+    renderAt("/docs/performance");
+
+    expect(screen.getByTestId("page-section")).toHaveTextContent("Documentation");
+    expect(screen.getByRole("link", { name: "Documentation" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("link", { name: "HysHys" })).toHaveAttribute("href", "/docs/readme");
   });
 });
 

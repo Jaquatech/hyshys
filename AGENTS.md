@@ -57,6 +57,8 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `ui/web/src/index.css` | Aurora dark theme tokens (CSS variables) and the legacy `hl-0`..`hl-5` classes (only `components/rules/RuleBuilder.tsx` still uses them). |
 | `ui/web/src/components/ui/` | shadcn-style components (copy-paste model, hand-written). |
 | `ui/web/src/components/layout/app-shell.tsx` | Sidebar, header and `<Outlet/>`; routes are in `ui/web/src/App.tsx`, pages in `ui/web/src/pages/`. `FULL_HEIGHT_PATHS` lists the pages that fill the window height from lg up (only `/tester`). The platform settings group (Clients, Users, Documentation, Version) is `PLATFORM_NAV_ITEMS` in `lib/nav.ts`; the Clients and Users placeholders are `pages/ClientsPage.tsx` and `pages/UsersPage.tsx` on `components/platform/coming-soon-page.tsx`. |
+| `ui/web/src/pages/DocsPage.tsx`, `ui/web/src/components/platform/markdown.tsx` (+ `markdown.css`) | Documentation page (`/docs`, `/docs/:name`): document list and the rendered document. `Markdown` is the one shared renderer (react-markdown + remark-gfm, `skipHtml`, external links in a new tab, relative doc links mapped to `/docs/<name>`, other relative links as text). Used by the Version page for the changelog too. |
+| `ui/web/src/pages/VersionPage.tsx`, `ui/web/src/lib/api-docs.ts`, `ui/web/src/lib/use-load.ts` | Version page (`/version`): admin UI and proxy builds, proxy-down and mismatch notes, version history. `api-docs.ts` has the typed calls for `/api/docs`, `/api/version`, `/api/changelog`; `use-load.ts` is the one-shot load hook. |
 
 ## Frontend
 - Stack: Vite, React 18, TypeScript (strict), Tailwind CSS v4 (`@tailwindcss/vite`), react-router-dom v6

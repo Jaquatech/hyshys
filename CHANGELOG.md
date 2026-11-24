@@ -10,6 +10,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - "Platform settings" menu group at the bottom of the sidebar (Clients, Users, Documentation, Version). Clients and Users are placeholder pages without API calls.
 - Proxy `/version` reports the commit and build time.
 - Admin API: `GET /api/docs`, `GET /api/docs/:name` (allowlisted README and docs), `GET /api/version` (admin UI and proxy builds), `GET /api/changelog`.
+- Documentation page (`/docs`, `/docs/:name`): README and the docs rendered as Markdown (no raw HTML, external links in a new tab, relative doc links stay in the page). Version page (`/version`): admin UI and proxy builds side by side, and the version history from the changelog.
 
 ## [0.0.1] - 2026-11-24
 
