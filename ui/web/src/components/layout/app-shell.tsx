@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { HealthIndicator } from "@/components/health-indicator";
+import { VersionFooter } from "@/components/layout/version-footer";
 import { NAV_ITEMS, PLATFORM_NAV_ITEMS, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
@@ -62,8 +63,9 @@ export function AppShell() {
           ))}
         </nav>
 
-        <div className="border-t border-border p-3">
+        <div className="flex flex-col gap-2 border-t border-border p-3">
           <HealthIndicator />
+          <VersionFooter />
         </div>
       </aside>
 
