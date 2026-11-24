@@ -4,7 +4,6 @@ package rules
 
 import (
 	"regexp"
-	"sort"
 )
 
 // Rule is one detector. Keep is an optional extra filter; nil keeps every match.
@@ -101,37 +100,67 @@ func Builtin() []Rule {
 func Find(text string, rules []Rule) []Match {
 	matches := make([]Match, 0)
 	for _, r := range rules {
-		if !r.mayMatch(text) {
-			continue
-		}
-		for _, loc := range r.spans(text) {
-			start, end := loc[0], loc[1]
-			value := text[start:end]
-			if r.Keep != nil && !r.Keep(value) {
-				continue
-			}
-			if overlaps(matches, start, end) {
-				continue
-			}
-			matches = append(matches, Match{
-				Rule:  r.Name,
-				Label: r.Label,
-				Start: start,
-				End:   end,
-				Value: value,
-			})
-		}
+		matches, _, _ = addRule(matches, r, text)
 	}
-	sort.Slice(matches, func(i, j int) bool { return matches[i].Start < matches[j].Start })
 	return matches
 }
 
-// overlaps reports whether [start, end) shares any byte with a match in accepted.
-func overlaps(accepted []Match, start, end int) bool {
-	for _, m := range accepted {
-		if start < m.End && m.Start < end {
-			return true
-		}
+// addRule runs one rule on text and merges its accepted candidates into accepted, which must be
+// sorted by Start and pairwise non-overlapping. It returns the merged slice (sorted by Start), how many
+// candidates passed Keep, and how many of those were accepted. Cost is O(len(accepted) + candidates).
+// Candidates of one rule come in ascending order and do not overlap each other, so a candidate only
+// has to be checked against accepted.
+func addRule(accepted []Match, r Rule, text string) ([]Match, int, int) {
+	if !r.mayMatch(text) {
+		return accepted, 0, 0
 	}
-	return false
+	var added []Match
+	candidates := 0
+	next := 0 // accepted[:next] ends at or before the current candidate, and so before every later one
+	for _, loc := range r.spans(text) {
+		start, end := loc[0], loc[1]
+		value := text[start:end]
+		if r.Keep != nil && !r.Keep(value) {
+			continue
+		}
+		candidates++
+		for next < len(accepted) && accepted[next].End <= start {
+			next++
+		}
+		// Only accepted[next] can overlap: it ends after start, and every later one starts at or after it.
+		if next < len(accepted) && start < accepted[next].End && accepted[next].Start < end {
+			continue
+		}
+		added = append(added, Match{
+			Rule:  r.Name,
+			Label: r.Label,
+			Start: start,
+			End:   end,
+			Value: value,
+		})
+	}
+	return mergeByStart(accepted, added), candidates, len(added)
+}
+
+// mergeByStart merges b into a, both sorted by Start, and returns the result sorted by Start.
+// It works from the back, so a grows in place and nothing is copied twice. On equal Start,
+// matches from a come first.
+func mergeByStart(a, b []Match) []Match {
+	if len(b) == 0 {
+		return a
+	}
+	n := len(a)
+	a = append(a, b...)
+	i, j, k := n-1, len(b)-1, len(a)-1
+	for j >= 0 {
+		if i >= 0 && a[i].Start > b[j].Start {
+			a[k] = a[i]
+			i--
+		} else {
+			a[k] = b[j]
+			j--
+		}
+		k--
+	}
+	return a
 }

@@ -1,8 +1,9 @@
 # Large-body performance
 
 How the rule engine, the session store and the live proxy behave with large prompts (tens of KB up to
-5 MB, many matches, many placeholders). This is measurement only: no behaviour was changed. All data in the
-benchmarks is fictional and generated in code.
+5 MB, many matches, many placeholders). The "Before p6b" results are measurement only. The p6b change
+(linear overlap check in the rule engine, cached replacer in `Session.Restore`) is measured in "After p6b".
+Behaviour is unchanged. All data in the benchmarks is fictional and generated in code.
 
 Densities: `sparse` is one PII line per 10 KB, `dense` is one PII line per 200 bytes. Each PII line holds
 one email, one IPv4, one IBAN, one phone and one secret assignment (five matches).
@@ -22,8 +23,13 @@ The correctness tests run in the normal suite and are quick:
   sorted. About 0.7 s.
 - `TestLiveLargeRoundTrip` (`internal/proxy`): 1 MB dense through the live handler and an echoing upstream. The
   upstream sees no fictional value; the reply restores the original text exactly. About 0.8 s.
+- `TestFindMatchesReference` (`internal/rules`): 200 random texts built from PII fragments, checked against the
+  old quadratic algorithm (kept in the test file as `findReference`). `Find` and `FindDetailed` must return the
+  same matches and the same per-rule counts.
 
 ## Results
+
+### Before p6b
 
 Measured on this machine: Intel Core i7-14700KF (28 threads), Windows, Go 1.27.4, default `-benchtime`
 (one run, `-benchmem`). Expect noise of several percent between runs.
@@ -48,26 +54,53 @@ MB/s is the input size (the text for the engine and session benchmarks, the requ
 The largest single iteration (5 MB sparse, about 1.3 s) is far below the 60 s limit, so no benchmark was
 reduced in size.
 
+### After p6b
+
+Same machine, same command, one run with `-benchmem`. The `RestoreMany` rows are now named by their
+sub-benchmark (`text_has_all_placeholders`, `text_has_no_placeholders`); the text and size are unchanged.
+
+| Benchmark | Size | ns/op | MB/s | B/op | allocs/op |
+|---|---|---:|---:|---:|---:|
+| `FindLarge` | 100KB/sparse | 25,323,111 | 4.04 | 30,358 | 181 |
+| `FindLarge` | 100KB/dense | 30,088,446 | 3.40 | 1,397,788 | 5,780 |
+| `FindLarge` | 1MB/sparse | 257,760,350 | 4.05 | 280,578 | 1,266 |
+| `FindLarge` | 1MB/dense | 312,844,825 | 3.35 | 17,046,244 | 57,978 |
+| `FindLarge` | 5MB/sparse | 1,296,634,500 | 4.04 | 1,418,584 | 5,872 |
+| `FindLargeClean` | 1MB (no PII) | 5,030,422 | 208.45 | 0 | 0 |
+| `FindLargeClean` | 5MB (no PII) | 24,926,993 | 210.33 | 0 | 0 |
+| `PlaceholderMany` | 10,000 distinct values | 4,200,779 | n/a | 3,545,787 | 29,917 |
+| `RestoreMany` | ~500 KB, all 10,000 placeholders in text | 2,026,631 | 260.97 | 1,822,838 | 40 |
+| `RestoreMany` | ~500 KB, no `<` in text (session holds 10,000) | 9,477 | 54,023.77 | 0 | 0 |
+| `LiveLarge` | 100KB/dense body | 37,339,547 | 2.79 | 6,342,406 | 6,303 |
+| `LiveLarge` | 1MB/dense body | 362,524,067 | 2.94 | 72,003,360 | 58,452 |
+
+Only one run per benchmark, and the 1 MB and 5 MB runs take four or fewer iterations, so expect noise of
+several percent. `PlaceholderMany` moved by about 3% with no change to its code, which gives a rough idea of the noise.
+
 ## Findings
 
-- **Dense PII is superlinear.** `overlaps` in `internal/rules/rules.go` checks each candidate match against every
-  match accepted so far, so the cost grows with the square of the match count. Going from 100 KB to 1 MB dense
-  makes the run about 19 times slower for 10 times the input. A CPU profile of the 1 MB dense run puts 46% of the
-  time in `overlaps`. Sparse text stays linear (10 times the input, 10 times the time from 100 KB to 1 MB,
-  5 times from 1 MB to 5 MB).
-- **Regex matching dominates when any PII is present.** Clean prose runs at about 208 MB/s because the
+- **Dense PII is linear now.** The quadratic `overlaps` scan is gone. Each rule now merges its accepted
+  candidates into the accepted list in one sweep, so a rule costs O(accepted + candidates). From 100 KB to 1 MB
+  dense the run takes 10.4 times as long for 10 times the input (it was 19 times before). The 1 MB dense run went
+  from 649 ms to 313 ms, and the live 1 MB dense request from 702 ms to 363 ms. Each rule still walks the accepted
+  list once, so the total is linear in text size for the fixed set of twelve builtin rules. I did not profile
+  again, so I cannot say what share of the 313 ms is still matching.
+- **Dense runs allocate more bytes than before.** `FindLarge` 1 MB dense allocates 17.0 MB (was 14.1 MB), and
+  sparse 281 KB (was 165 KB). Each rule builds an `added` slice and the accepted list grows by `append`. The
+  allocation count is about the same. Reusing one buffer across rules would fix this; I did not do it.
+- **Regex matching still dominates when any PII is present.** Clean prose runs at about 210 MB/s because the
   prefilters skip the regexes. Text that passes the prefilters runs at about 4 MB/s, even when the PII is sparse.
-  The profile attributes most of the rest of the time to `regexp` matching. I did not profile per rule.
-- **Live 1 MB dense is almost all matching.** About 650 of the 700 ms per request is the `FindLarge` 1 MB dense
-  cost; the rest is JSON handling and the session work.
-- **The live path allocates about 70 times the body size.** A 1 MB request allocates about 70 MB in 80,000 allocations.
-  `Find` accounts for about 14 MB of that. The rest comes from the request and reply handling (JSON decoding into
-  maps and re-encoding), which I did not profile.
-- **`Restore` rebuilds its replacer on every call.** Each call builds a `strings.Replacer` from all session
-  placeholders: about 21,000 allocations and 3.4 MB, even when the text holds no placeholder. Text without
-  placeholders restores more slowly (83 MB/s) than text full of them (192 MB/s); I did not look into why.
-- **Placeholder creation is linear.** 10,000 new placeholders take about 4 ms (about 0.4 µs each, 3 allocations
-  each, mostly `fmt.Sprintf`).
+  Sparse 5 MB still takes about 1.3 s. I did not profile per rule, so the cost cannot yet be split by detector.
+- **The live path still allocates about 70 times the body size.** A 1 MB request allocates about 72 MB in
+  58,000 allocations, almost unchanged. The rule engine is now a small part of that (about 17 MB). The rest comes
+  from the request and reply handling (JSON decoding into maps and re-encoding), which I did not profile.
+- **`Restore` no longer rebuilds its replacer on every call.** The replacer is cached on the session and dropped
+  only when a new placeholder is added. With all 10,000 placeholders in the text, a call takes 2.0 ms instead of
+  2.8 ms, and allocates 40 times instead of 21,012 times. The remaining 1.8 MB is the output string. Text without
+  a `<` returns at once (9 µs for 500 KB instead of 6.2 ms).
+- **Placeholder creation is still linear.** 10,000 new placeholders take about 4 ms (about 0.4 µs each, 3 allocations
+  each, mostly `fmt.Sprintf`). This was not in scope for p6b.
 
-Nothing here changes behaviour. The next step is to decide whether the `overlaps` check and the per-call
-replacer are worth fixing before the real-model tests, and to profile the live path's allocations.
+The p6b change does not change any output: the reference test in `internal/rules` checks the new engine against
+the old algorithm on 200 random texts, and the session tests cover the cache invalidation and concurrent use.
+The next steps are to profile the live path's allocations and to reuse the per-rule buffer.
