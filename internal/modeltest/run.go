@@ -45,9 +45,28 @@ type Result struct {
 	AnswerLen  int    // answer length in characters
 	Checks     []Check
 	JSON       bool // set for JSON scenarios
-	JSONValid  bool // the answer parses as JSON
+	JSONValid  bool // the answer parses as JSON, with a Markdown code fence removed first
+	JSONFenced bool // the valid JSON was wrapped in a Markdown code fence
 	Err        string
 	Timeout    bool
+}
+
+// jsonValid reports whether the answer is a JSON object once surrounding whitespace is trimmed and an
+// optional Markdown code fence (```json or ```, on its own lines) is removed. fenced is true only when
+// the fence was removed and the inside parses.
+func jsonValid(answer string) (valid, fenced bool) {
+	s := strings.TrimSpace(answer)
+	lines := strings.Split(s, "\n")
+	first := strings.TrimSpace(lines[0])
+	if len(lines) >= 2 && strings.HasPrefix(first, "```") &&
+		(strings.TrimSpace(first[3:]) == "" || strings.TrimSpace(first[3:]) == "json") &&
+		strings.TrimSpace(lines[len(lines)-1]) == "```" {
+		inner := strings.Join(lines[1:len(lines)-1], "\n")
+		if json.Valid([]byte(inner)) {
+			return true, true
+		}
+	}
+	return json.Valid([]byte(s)), false
 }
 
 // Run sends every request in order and returns one Result per run.
@@ -129,7 +148,7 @@ func runOnce(ctx context.Context, client *http.Client, cfg Config, model string,
 		res.Checks = append(res.Checks, Check{Expected: want, Status: Classify(want, answer)})
 	}
 	if sc.JSON {
-		res.JSONValid = json.Valid([]byte(strings.TrimSpace(answer)))
+		res.JSONValid, res.JSONFenced = jsonValid(answer)
 	}
 	return res
 }

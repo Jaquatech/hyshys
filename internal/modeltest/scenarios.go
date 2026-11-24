@@ -37,8 +37,9 @@ func Scenarios() []Scenario {
 		},
 		{
 			Name: "reply_email",
-			Prompt: "Write a short reply email to the customer at maija.meikalainen@example.fi, " +
-				"confirm refund to IBAN FI21 1234 5600 0007 85.",
+			Prompt: "Write a short reply email to the customer. Start with the line `To: maija.meikalainen@example.fi` " +
+				"(use the customer's address exactly as given), then a subject line, then two or three sentences " +
+				"confirming a refund to IBAN FI21 1234 5600 0007 85.",
 			Expect: []string{"maija.meikalainen@example.fi", "FI21 1234 5600 0007 85"},
 		},
 		{

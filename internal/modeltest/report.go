@@ -58,6 +58,7 @@ type group struct {
 	chars           []int
 	json            bool
 	jsonValid       int
+	jsonFenced      int
 }
 
 // groupResults groups results in first-seen order.
@@ -84,6 +85,9 @@ func groupResults(results []Result) []*group {
 		}
 		if r.JSON && r.JSONValid {
 			g.jsonValid++
+		}
+		if r.JSON && r.JSONFenced {
+			g.jsonFenced++
 		}
 	}
 	return order
@@ -113,21 +117,22 @@ func Report(meta Meta, results []Result) string {
 	groups := groupResults(results)
 	for _, model := range meta.Models {
 		fmt.Fprintf(&b, "## Model %s\n\n", model)
-		b.WriteString("| Scenario | Hint | Runs | ok | mangled | unrestored | dropped | error | Median latency | Median chars | JSON valid |\n")
-		b.WriteString("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n")
+		b.WriteString("| Scenario | Hint | Runs | ok | mangled | unrestored | dropped | error | Median latency | Median chars | JSON valid | JSON fenced |\n")
+		b.WriteString("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n")
 		for _, g := range groups {
 			if g.model != model {
 				continue
 			}
-			jsonCol := "-"
+			jsonCol, fencedCol := "-", "-"
 			if g.json {
 				jsonCol = fmt.Sprintf("%d/%d", g.jsonValid, g.runs)
+				fencedCol = fmt.Sprintf("%d/%d", g.jsonFenced, g.runs)
 			}
-			fmt.Fprintf(&b, "| %s | %s | %d | %d | %d | %d | %d | %d | %s | %s | %s |\n",
+			fmt.Fprintf(&b, "| %s | %s | %d | %d | %d | %d | %d | %d | %s | %s | %s | %s |\n",
 				g.scenario, hintLabel(g.hint), g.runs,
 				g.counts[StatusOK], g.counts[StatusMangled], g.counts[StatusUnrestored],
 				g.counts[StatusDropped], g.counts[StatusError],
-				medianLatency(g.latencies), medianInt(g.chars), jsonCol)
+				medianLatency(g.latencies), medianInt(g.chars), jsonCol, fencedCol)
 		}
 		b.WriteString("\n")
 	}

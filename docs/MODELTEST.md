@@ -94,7 +94,7 @@ The six scenarios are data in `internal/modeltest/scenarios.go`. All values are 
 |---|---|---|
 | `echo` | Repeat a paragraph exactly | email, IPv4, IBAN, phone, password value |
 | `summarize` | Two-sentence summary of a support ticket | customer email |
-| `reply_email` | Short reply email with a refund confirmation | email, IBAN |
+| `reply_email` | Reply email: a `To: <email>` header line, a subject, two or three sentences confirming a refund | email, IBAN |
 | `json_extract` | JSON with keys `email`, `ip`, `iban` only | email, IP, IBAN; also JSON validity |
 | `translate_fi` | Translate to Finnish, keep names and numbers | email, phone |
 | `code_secret` | Add a comment above a config snippet | API key value, IP |
@@ -110,7 +110,11 @@ The report has five parts:
      and three runs has 15 checks, so the counts in that row add up to 15.
    - `Median latency`: over runs that got an HTTP response.
    - `Median chars`: over runs without an error.
-   - `JSON valid`: for `json_extract` only, the number of answers that parse as JSON.
+   - `JSON valid`: for `json_extract` only, the number of answers that parse as JSON. Before parsing, surrounding
+     whitespace is trimmed and a Markdown code fence (```` ```json ```` or ```` ``` ````, on its own lines) is removed,
+     so a fenced object counts as valid.
+   - `JSON fenced`: for `json_extract` only, the number of valid answers whose JSON was wrapped in such a fence.
+     Other scenarios show `-` in both JSON columns.
 3. **Summary**: per model, the share of checks that are `ok` with hint off and with hint on.
 4. **Examples**: up to two answers per model that had a mangled, unrestored or dropped value, cut at 200 characters.
 5. **Errors**: the distinct error texts per model with the number of runs, for example `HTTP 400: temperature too low`.
