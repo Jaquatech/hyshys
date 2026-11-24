@@ -13,10 +13,10 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/config` | `Load(getenv)`: settings from `HYSHYS_*` environment variables, with defaults and validation. |
 | `internal/envfile` | Reads a `.env` file, keeps only `HYSHYS_*` keys (other lines are dropped unread), `Getenv` gives real env vars priority. |
 | `internal/rules` | Built-in detectors (`Builtin()`, priority order: email, IPv4, private key, JWT, API key, AWS key, secret assignment, IBAN, card, HETU, Finnish business ID, phone; the new ones are in `detectors.go` with `Keep` checks), `Build` (rule definitions to compiled rules, bad ones reported as errors), and `Find`, which returns non-overlapping matches sorted by offset. `FindDetailed` (`stats.go`) gives the same matches plus per-rule stats for the tester. Each rule may have a `Prefilter` (`prefilter.go`, no regex): when it returns false the regex is skipped (0 candidates). Keyword rules get one too. `Rule.Group` (0 = whole match) makes the match the span of that capture group: `secret_assign` (group 1) replaces only the value, so `password = "x"` becomes `password = "<SECRET_1>"`. Benchmarks in `bench_test.go`. |
-| `internal/store` | Opens the shared SQLite file (WAL), applies the schema, seeds the 12 built-in rules (missing rows only), lists `rules`, writes `events` (metadata, upstream host, error class) with `event_rules` (hits per rule) in one transaction, adds missing event columns on open (`migrate.go`), writes `debug_events` (payload), purges old debug rows, reports `DataVersion` (changes when another process commits). |
-| `internal/ruleset` | Holds the compiled rules in an atomically swapped snapshot. `Refresh` reloads only when `DataVersion` changed; enabled rows in priority order (keyword, regex, builtin). `Rules()` is lock-free for the request path. `Run` refreshes on a ticker. |
+| `internal/store` | Opens the shared SQLite file (WAL), applies the schema, seeds the 12 built-in rules and the `default` rule set (missing rows only), lists `rules`, `rule_sets` (`rule_sets.go`) and `client_rule_sets`, writes `events` (metadata, upstream host, error class) with `event_rules` (hits per rule) in one transaction, adds missing event columns on open (`migrate.go`), writes `debug_events` (payload), purges old debug rows, reports `DataVersion` (changes when another process commits). |
+| `internal/ruleset` | Holds the compiled rules in an atomically swapped snapshot. `Refresh` reloads only when `DataVersion` changed; enabled rows in priority order (keyword, regex, builtin). `Rules()` is lock-free for the request path. Rule sets: each compiled rule is shared by every set it belongs to; `RulesFor(client)` gives the client's set or `default`. `Run` refreshes on a ticker. |
 | `internal/session` | In-memory per-session placeholder map (`<EMAIL_1>` ↔ original) with TTL. Imports no other `hyshys` package. |
-| `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`; also `GET /rules/status`, `GET /rules/builtin` and `POST /rules/test` (`tester.go`: runs rules on text, stores and logs nothing; times by repetition). `Options.RuleSource` gives the rules per request when set. |
+| `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`; also `GET /rules/status`, `GET /rules/builtin` and `POST /rules/test` (`tester.go`: runs rules on text, stores and logs nothing; times by repetition). `Options.RuleSource` gives the rules per request when set; `Options.RuleSourceFor(client)` gives the chat handlers' rules per client (rule sets). |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
 | `db/embed.go` | Embeds `schema.sql` as `db.Schema` for the Go side. |
 | `docs/PERFORMANCE.md` | How to run the large-body benchmarks (rules, session, proxy), with the measured results and findings. |
@@ -68,9 +68,17 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 - Debug listener: same pipeline, NEVER forwards upstream, stores payload and matches in `debug_events`
   (no headers, no keys), replies `{"status":"ok"}`. Rows are purged after `HYSHYS_DEBUG_RETENTION_HOURS`.
 - Placeholder hint: `HYSHYS_PLACEHOLDER_HINT` (default on); header `X-HysHys-Hint: on|off` overrides it per request. Live `liveChat` adds the system message `proxy.PlaceholderHint` only when at least one value was replaced; the debug payload does not contain it.
+- Rule sets: the live and debug chat handlers pick rules per request with `ruleset.RulesFor(client)` (the client's set, else `default`). Only the proxy's chat path uses it; the tester and `/rules/status` use `Rules()` (default set).
 - Never print, log or commit keys, `.env` values, prompt text or placeholder maps.
 - Go: standard library first; only extra dependency is `modernc.org/sqlite`. Table-driven tests.
 - Node: built-in `node:sqlite`, Fastify. No ORM.
+
+### Rule sets
+- `rule_sets(id, name UNIQUE, all_rules, created_at)`: a set named `default` with `all_rules = 1` (seeded on open). `all_rules = 1` means every rule; its memberships are ignored.
+- `rule_set_rules(rule_set_id, rule_id)`: members of a set (cascade on delete of set or rule).
+- `client_rule_sets(client PRIMARY KEY, rule_set_id)`: client name (exact, case-sensitive) to set; cascade on delete of set.
+- Order and priority inside a set are the global priority (keyword, regex, builtin); a set only filters. Disabled rules are in no set.
+- No admin UI or API yet; SQL example and details in README "Rule sets".
 
 ## Recipes
 - Add a Go package: `internal/<name>/<name>.go` + `<name>_test.go`; add a row to the table above.

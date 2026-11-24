@@ -51,6 +51,10 @@ func Open(path string) (*Store, error) {
 		conn.Close()
 		return nil, fmt.Errorf("store: seed rules: %w", err)
 	}
+	if err := seedDefaultRuleSet(conn); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: seed rule sets: %w", err)
+	}
 	return &Store{db: conn}, nil
 }
 

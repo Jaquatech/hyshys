@@ -172,6 +172,8 @@ func TestBadRuleIsReportedAndOthersLoad(t *testing.T) {
 // fakeSource lets a test make ListRules or DataVersion fail on demand.
 type fakeSource struct {
 	rows    []store.RuleRow
+	sets    []store.RuleSetRow
+	clients map[string]int64
 	version int64
 	listErr error
 	versErr error
@@ -182,6 +184,14 @@ func (f *fakeSource) ListRules() ([]store.RuleRow, error) {
 		return nil, f.listErr
 	}
 	return f.rows, nil
+}
+
+func (f *fakeSource) ListRuleSets() ([]store.RuleSetRow, error) {
+	return f.sets, nil
+}
+
+func (f *fakeSource) ListClientRuleSets() (map[string]int64, error) {
+	return f.clients, nil
 }
 
 func (f *fakeSource) DataVersion() (int64, error) {

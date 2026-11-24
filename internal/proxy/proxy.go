@@ -56,12 +56,15 @@ type Options struct {
 	Upstream   string              // base URL without trailing slash, e.g. http://localhost:11434
 	Rules      []rules.Rule        // detectors, in priority order
 	RuleSource func() []rules.Rule // nil -> Rules; when set, called on every request instead
-	RuleStatus func() RuleStatus   // debug only; nil -> computed from the current rules
-	Sessions   *session.Store      // live only; nil -> a store with a 30 minute TTL
-	Hint       bool                // live only: add PlaceholderHint when values were replaced; false when unset
-	Log        EventLogger         // nil -> nothing is logged; debug answers 500
-	Client     *http.Client        // nil -> 5 minute timeout
-	Now        func() time.Time    // nil -> time.Now
+	// RuleSourceFor returns the rules for a request from the named client (empty when unnamed). Set, it is
+	// used by the chat handlers in place of RuleSource. nil -> RuleSource / Rules as before.
+	RuleSourceFor func(client string) []rules.Rule
+	RuleStatus    func() RuleStatus // debug only; nil -> computed from the current rules
+	Sessions      *session.Store    // live only; nil -> a store with a 30 minute TTL
+	Hint          bool              // live only: add PlaceholderHint when values were replaced; false when unset
+	Log           EventLogger       // nil -> nothing is logged; debug answers 500
+	Client        *http.Client      // nil -> 5 minute timeout
+	Now           func() time.Time  // nil -> time.Now
 	// ClientKeys maps proxy keys to client names. A request whose Bearer token matches one is
 	// identified by that name; its own Authorization is never sent upstream.
 	ClientKeys map[string]string
@@ -76,12 +79,20 @@ type identity struct {
 	KeyMatched bool
 }
 
-// rules returns the detectors for one request.
+// rules returns the default detectors. The tester and rule status use them.
 func (h *handler) rules() []rules.Rule {
 	if h.o.RuleSource != nil {
 		return h.o.RuleSource()
 	}
 	return h.o.Rules
+}
+
+// rulesFor returns the detectors for one request from the named client. With RuleSourceFor unset it is rules().
+func (h *handler) rulesFor(client string) []rules.Rule {
+	if h.o.RuleSourceFor != nil {
+		return h.o.RuleSourceFor(client)
+	}
+	return h.rules()
 }
 
 type handler struct {
@@ -158,7 +169,7 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sess := h.o.Sessions.Get(id)
-	sc := newScrubber(h.rules(), sess)
+	sc := newScrubber(h.rulesFor(who.Client), sess)
 	if err := sc.anonymize(req.messages); err != nil {
 		writeInvalid(w)
 		return
@@ -236,8 +247,9 @@ func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	who := h.resolve(r)
 	// A throw-away session: placeholders always start at 1 and live sessions are untouched.
-	sc := newScrubber(h.rules(), session.NewStore(time.Minute, h.o.Now).Get("debug"))
+	sc := newScrubber(h.rulesFor(who.Client), session.NewStore(time.Minute, h.o.Now).Get("debug"))
 	cleaned, err := sc.messages(req.messages)
 	if err != nil {
 		writeInvalid(w)
@@ -249,7 +261,7 @@ func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.o.Log == nil || h.o.Log.LogDebug(store.DebugEvent{
-		Client:   h.resolve(r).Client,
+		Client:   who.Client,
 		Model:    req.model,
 		Original: string(req.raw),
 		Cleaned:  string(cleaned),
