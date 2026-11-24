@@ -31,7 +31,12 @@ const (
 	rulesStatusPath  = "/rules/status"
 	rulesBuiltinPath = "/rules/builtin"
 	rulesTestPath    = "/rules/test"
+	hintHeader       = "X-HysHys-Hint"
 )
+
+// PlaceholderHint is the system message the live path adds when it replaced at least one value
+// in a request and the hint is on. The wording is fixed; models keep placeholders intact with it.
+const PlaceholderHint = "Placeholders such as <EMAIL_1> stand for redacted values. Reuse them exactly as written, including the angle brackets."
 
 // forwardedHeaders are the only client headers copied to the upstream.
 var forwardedHeaders = []string{"Authorization", "Content-Type", "Accept", "OpenAI-Organization", "OpenAI-Project"}
@@ -52,6 +57,7 @@ type Options struct {
 	RuleSource func() []rules.Rule // nil -> Rules; when set, called on every request instead
 	RuleStatus func() RuleStatus   // debug only; nil -> computed from the current rules
 	Sessions   *session.Store      // live only; nil -> a store with a 30 minute TTL
+	Hint       bool                // live only: add PlaceholderHint when values were replaced; false when unset
 	Log        EventLogger         // nil -> nothing is logged; debug answers 500
 	Client     *http.Client        // nil -> 5 minute timeout
 	Now        func() time.Time    // nil -> time.Now
@@ -139,7 +145,15 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 
 	sess := h.o.Sessions.Get(id)
 	sc := newScrubber(h.rules(), sess)
-	messages, err := sc.messages(req.messages)
+	if err := sc.anonymize(req.messages); err != nil {
+		writeInvalid(w)
+		return
+	}
+	msgs := req.messages
+	if hintEnabled(r, h.o.Hint) && sc.hits > 0 {
+		msgs = withHint(msgs)
+	}
+	messages, err := encodeJSON(msgs)
 	if err != nil {
 		writeInvalid(w)
 		return
@@ -357,6 +371,18 @@ func sessionID(r *http.Request) string {
 
 func clientName(r *http.Request) string {
 	return r.Header.Get("X-HysHys-Client")
+}
+
+// hintEnabled reports whether the placeholder hint applies to r. The X-HysHys-Hint header
+// (on or off, case-insensitive) overrides the setting for this request; any other value is ignored.
+func hintEnabled(r *http.Request, setting bool) bool {
+	switch strings.ToLower(strings.TrimSpace(r.Header.Get(hintHeader))) {
+	case "on":
+		return true
+	case "off":
+		return false
+	}
+	return setting
 }
 
 // encodeJSON encodes v without HTML escaping, so placeholders such as <EMAIL_1> stay readable.

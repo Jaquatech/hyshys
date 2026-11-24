@@ -21,7 +21,8 @@ import (
 type fakeProxy struct {
 	mu          sync.Mutex
 	auths       []string
-	systemCalls int
+	hints       []string // X-HysHys-Hint values seen
+	systemCalls int      // requests whose first message is a system message (the client never sends one)
 	requests    int
 }
 
@@ -43,6 +44,7 @@ func (f *fakeProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.requests++
 	f.auths = append(f.auths, r.Header.Get("Authorization"))
+	f.hints = append(f.hints, r.Header.Get(HintHeader))
 	if req.Messages[0].Role == "system" {
 		f.systemCalls++
 	}
@@ -80,6 +82,12 @@ func (f *fakeProxy) authHeaders() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.auths...)
+}
+
+func (f *fakeProxy) hintValues() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.hints...)
 }
 
 func reply(w http.ResponseWriter, content string) {

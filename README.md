@@ -47,7 +47,8 @@ Status: early development (Phase 1, core proxy).
    curl.exe http://127.0.0.1:8790/v1/chat/completions -H "Content-Type: application/json" -d '{\"model\":\"llama3.2\",\"messages\":[{\"role\":\"user\",\"content\":\"Mail jan@example.fi\"}]}'
    ```
 
-   Add an `Authorization` header to both if your upstream needs one.
+   Add an `Authorization` header to both if your upstream needs one. The debug payload is the cleaned messages
+   without the placeholder hint; the hint is added only on the live path.
 
 4. Build a binary:
 
@@ -57,7 +58,9 @@ Status: early development (Phase 1, core proxy).
 
 Settings come from `HYSHYS_*` environment variables, or from `.env` when a variable is not set: `HYSHYS_ADDR`,
 `HYSHYS_DEBUG_ADDR`, `HYSHYS_UPSTREAM` (default `https://api.openai.com`), `HYSHYS_DB` (default `hyshys.db`),
-`HYSHYS_DEBUG_RETENTION_HOURS` (default `24`).
+`HYSHYS_DEBUG_RETENTION_HOURS` (default `24`), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
+the live listener adds a system message that tells the model to keep placeholders such as `<EMAIL_1>` intact when it
+replaced something in the request; a client can switch it off per request with the header `X-HysHys-Hint: off`.
 
 Detection rules are stored in the database and edited there (through the admin API). The proxy reloads them
 about every second, so a change applies without a restart. Rules that fail to build are logged by name and skipped.

@@ -55,8 +55,22 @@ func TestRunCountsPerModel(t *testing.T) {
 		}
 	}
 
-	if fake.systemCalls != wantRuns/2 {
-		t.Errorf("got %d requests with the hint message, want %d", fake.systemCalls, wantRuns/2)
+	if fake.systemCalls != 0 {
+		t.Errorf("got %d requests with a client system message, want 0", fake.systemCalls)
+	}
+	offs, ons := 0, 0
+	for _, h := range fake.hintValues() {
+		switch h {
+		case "off":
+			offs++
+		case "on":
+			ons++
+		default:
+			t.Errorf("X-HysHys-Hint = %q, want on or off", h)
+		}
+	}
+	if offs != wantRuns/2 || ons != wantRuns/2 {
+		t.Errorf("hint headers off/on = %d/%d, want %d each", offs, ons, wantRuns/2)
 	}
 	for _, auth := range fake.authHeaders() {
 		if auth != "Bearer "+testKey {

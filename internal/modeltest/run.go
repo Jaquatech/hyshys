@@ -115,8 +115,8 @@ func runOnce(ctx context.Context, client *http.Client, cfg Config, model string,
 
 	rctx, cancel := context.WithTimeout(ctx, cfg.Timeout)
 	defer cancel()
-	req, err := NewRequest(rctx, cfg.Proxy, model, Messages(sc.Prompt, hint), RequestOptions{
-		Key: cfg.Key, Temperature: cfg.Temperature, Headers: cfg.Headers,
+	req, err := NewRequest(rctx, cfg.Proxy, model, Messages(sc.Prompt), RequestOptions{
+		Key: cfg.Key, Temperature: cfg.Temperature, Headers: cfg.Headers, Hint: HintValue(hint),
 	})
 	if err != nil {
 		return fail("could not build request")

@@ -6,7 +6,8 @@ values. It is a manual measurement: it never runs in CI, and `go test` never cal
 
 ## Prerequisites
 
-1. Start the proxy with its live listener (default `127.0.0.1:8787`).
+1. Start the proxy with its live listener (default `127.0.0.1:8787`). It must include the placeholder hint
+   (`X-HysHys-Hint` support, see "What is sent").
 2. Make sure the model server behind the proxy is running (for example local Ollama). The proxy forwards to the
    upstream it is configured for; the tool itself only talks to the proxy.
 
@@ -36,7 +37,7 @@ go run ./cmd/modeltest -models gpt-4o-mini -key-env HYSHYS_MODELTEST_KEY
 | `-temperature` | `0` | Sampling temperature. A negative value leaves the field out of the request. |
 | `-header` | (none) | Extra request header as `Name: value`. Repeatable. Only the names appear in the report. |
 | `-timeout` | `180s` | Timeout per request. |
-| `-hint` | `both` | Placeholder hint: `off`, `on` or `both`. `both` runs every scenario twice. |
+| `-hint` | `both` | Placeholder hint the proxy is asked for, per request: `off`, `on` or `both`. `both` runs every scenario twice. |
 | `-key` | (empty) | Bearer token sent to the proxy. Empty means no `Authorization` header. |
 | `-key-env` | (empty) | Name of the environment variable holding the token. Use instead of `-key`. If the variable is empty, the tool exits with `2` and names the variable. |
 
@@ -82,9 +83,11 @@ Model names and the upstream setup depend on your account; check them before a r
 Each request is `POST {proxy}/v1/chat/completions` with the body
 `{"model", "messages", "stream": false, "temperature": 0, "seed": 7}` and the header `X-HysHys-Client: modeltest`.
 With `-temperature` negative, the `temperature` field is left out. Extra `-header` values are added to the request.
-With hint `on`, a system message comes first:
-
-> Placeholders such as <EMAIL_1> stand for redacted values. Reuse them exactly as written, including the angle brackets.
+The hint is controlled by the proxy, not by the tool. The tool sends `X-HysHys-Hint: off` for hint `off` and
+`X-HysHys-Hint: on` for hint `on`, and never adds a system message itself. The proxy adds its placeholder hint
+message only when the header is `on` and it replaced at least one value in the request. The proxy must be a build
+with this feature (`HYSHYS_PLACEHOLDER_HINT`, header `X-HysHys-Hint`); an older proxy ignores the header, so both
+hint settings would then measure the same thing.
 
 ## Scenarios
 

@@ -125,12 +125,51 @@ func (s *scrubber) ruleHits() []store.RuleHit {
 
 // messages anonymizes the message contents in place and returns the encoded messages array.
 func (s *scrubber) messages(msgs []map[string]json.RawMessage) (json.RawMessage, error) {
-	for i, msg := range msgs {
-		if err := s.message(i, msg); err != nil {
-			return nil, err
-		}
+	if err := s.anonymize(msgs); err != nil {
+		return nil, err
 	}
 	return encodeJSON(msgs)
+}
+
+// anonymize replaces the values in every message content in place.
+func (s *scrubber) anonymize(msgs []map[string]json.RawMessage) error {
+	for i, msg := range msgs {
+		if err := s.message(i, msg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// withHint adds PlaceholderHint to the messages. A first system message with string content gets it
+// appended after a blank line; otherwise a new system message is put first.
+func withHint(msgs []map[string]json.RawMessage) []map[string]json.RawMessage {
+	if len(msgs) > 0 && isStringRole(msgs[0], "system") {
+		var text string
+		if json.Unmarshal(msgs[0]["content"], &text) == nil {
+			if enc, err := encodeJSON(text + "\n\n" + PlaceholderHint); err == nil {
+				msgs[0]["content"] = enc
+				return msgs
+			}
+		}
+	}
+	system := map[string]json.RawMessage{
+		"role":    json.RawMessage(`"system"`),
+		"content": mustEncodeString(PlaceholderHint),
+	}
+	return append([]map[string]json.RawMessage{system}, msgs...)
+}
+
+// isStringRole reports whether msg has the given role as a JSON string.
+func isStringRole(msg map[string]json.RawMessage, role string) bool {
+	var r string
+	return json.Unmarshal(msg["role"], &r) == nil && r == role
+}
+
+// mustEncodeString encodes a constant string; encoding a string cannot fail.
+func mustEncodeString(s string) json.RawMessage {
+	enc, _ := encodeJSON(s)
+	return enc
 }
 
 // message anonymizes a string content, or the text parts of an array content.

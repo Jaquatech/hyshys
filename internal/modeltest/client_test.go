@@ -9,33 +9,36 @@ import (
 	"testing"
 )
 
-func TestMessages(t *testing.T) {
-	tests := []struct {
-		name string
-		hint bool
-		want []Message
-	}{
-		{"hint off", false, []Message{{Role: "user", Content: "hi"}}},
-		{"hint on", true, []Message{
-			{Role: "system", Content: PlaceholderHint},
-			{Role: "user", Content: "hi"},
-		}},
+func TestMessagesHoldOnlyThePrompt(t *testing.T) {
+	got := Messages("hi")
+	want := []Message{{Role: "user", Content: "hi"}}
+	if len(got) != len(want) || got[0] != want[0] {
+		t.Errorf("Messages(hi) = %+v, want %+v", got, want)
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := Messages("hi", tc.hint)
-			if len(got) != len(tc.want) {
-				t.Fatalf("got %d messages, want %d", len(got), len(tc.want))
-			}
-			for i := range got {
-				if got[i] != tc.want[i] {
-					t.Errorf("message %d = %+v, want %+v", i, got[i], tc.want[i])
-				}
-			}
-		})
+}
+
+func TestHintHeaderValues(t *testing.T) {
+	if HintValue(true) != "on" || HintValue(false) != "off" {
+		t.Errorf("HintValue = %q/%q, want on/off", HintValue(true), HintValue(false))
 	}
-	if !strings.Contains(PlaceholderHint, "<EMAIL_1>") || !strings.Contains(PlaceholderHint, "including the angle brackets") {
-		t.Errorf("placeholder hint text changed: %q", PlaceholderHint)
+	req, err := NewRequest(context.Background(), "http://127.0.0.1:8787", "m", Messages("hi"),
+		RequestOptions{Hint: HintValue(false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := req.Header.Get(HintHeader); got != "off" {
+		t.Errorf("%s = %q, want off", HintHeader, got)
+	}
+	body, _ := io.ReadAll(req.Body)
+	if strings.Contains(string(body), "system") {
+		t.Errorf("client added a system message: %s", body)
+	}
+	req, err = NewRequest(context.Background(), "http://127.0.0.1:8787", "m", Messages("hi"), RequestOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := req.Header[HintHeader]; ok {
+		t.Errorf("%s sent without a hint setting", HintHeader)
 	}
 }
 
@@ -52,7 +55,7 @@ func TestNewRequest(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			req, err := NewRequest(context.Background(), tc.proxy, "qwen3:4b", Messages("hi", false), RequestOptions{Key: tc.key})
+			req, err := NewRequest(context.Background(), tc.proxy, "qwen3:4b", Messages("hi"), RequestOptions{Key: tc.key})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -97,7 +100,7 @@ func TestNewRequestTemperatureAndHeaders(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			req, err := NewRequest(context.Background(), "http://127.0.0.1:8787", "m", Messages("hi", false),
+			req, err := NewRequest(context.Background(), "http://127.0.0.1:8787", "m", Messages("hi"),
 				RequestOptions{Temperature: tc.temperature, Headers: headers})
 			if err != nil {
 				t.Fatal(err)
