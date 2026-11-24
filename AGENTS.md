@@ -18,6 +18,7 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `internal/proxy` | HTTP handlers. `NewLive`: anonymize, forward upstream, restore, log an event. `NewDebug`: anonymize only, never forwards, stores the payload in `debug_events`; also `GET /rules/status`, `GET /rules/builtin` and `POST /rules/test` (`tester.go`: runs rules on text, stores and logs nothing; times by repetition). `Options.RuleSource` gives the rules per request when set. |
 | `db/schema.sql` | Shared SQLite schema (WAL). Go proxy writes, Node UI reads. |
 | `db/embed.go` | Embeds `schema.sql` as `db.Schema` for the Go side. |
+| `docs/PERFORMANCE.md` | How to run the large-body benchmarks (rules, session, proxy), with the measured results and findings. |
 | `ui/` | Node.js + TypeScript (Fastify) admin API on 8788. Serves the built frontend from `ui/web/dist`. |
 | `ui/src/app.ts` | `buildApp({db, debugUrl, fetch?}, {webDir?})`: Fastify instance with the error shape, all routes and, when `ui/web/dist` exists, the frontend with SPA fallback; no listen. |
 | `ui/src/server.ts` | Opens the DB (`busy_timeout`), applies `db/schema.sql`, listens on `HYSHYS_UI_PORT`. |
