@@ -52,7 +52,7 @@ func TestNewRequest(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			req, err := NewRequest(context.Background(), tc.proxy, "qwen3:4b", Messages("hi", false), tc.key)
+			req, err := NewRequest(context.Background(), tc.proxy, "qwen3:4b", Messages("hi", false), RequestOptions{Key: tc.key})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -80,6 +80,65 @@ func TestNewRequest(t *testing.T) {
 				t.Errorf("temperature/seed = %v/%v, want 0/7", decoded["temperature"], decoded["seed"])
 			}
 		})
+	}
+}
+
+func TestNewRequestTemperatureAndHeaders(t *testing.T) {
+	headers := []Header{{Name: "anthropic-workspace-id", Value: "wrk_123"}}
+	tests := []struct {
+		name        string
+		temperature float64
+		wantPresent bool
+		wantValue   float64
+	}{
+		{"zero is sent", 0, true, 0},
+		{"positive is sent", 0.7, true, 0.7},
+		{"negative is left out", -1, false, 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req, err := NewRequest(context.Background(), "http://127.0.0.1:8787", "m", Messages("hi", false),
+				RequestOptions{Temperature: tc.temperature, Headers: headers})
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := io.ReadAll(req.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded map[string]any
+			if err := json.Unmarshal(body, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			got, present := decoded["temperature"]
+			if present != tc.wantPresent || (present && got != tc.wantValue) {
+				t.Errorf("temperature = %v (present %t), want %v (present %t)", got, present, tc.wantValue, tc.wantPresent)
+			}
+			if decoded["seed"] != float64(7) {
+				t.Errorf("seed = %v, want 7", decoded["seed"])
+			}
+			if got := req.Header.Get("anthropic-workspace-id"); got != "wrk_123" {
+				t.Errorf("extra header = %q, want wrk_123", got)
+			}
+		})
+	}
+}
+
+func TestParseHeader(t *testing.T) {
+	good := map[string]Header{
+		"anthropic-workspace-id: wrk_1": {Name: "anthropic-workspace-id", Value: "wrk_1"},
+		"X-Trace:  spaced  ":            {Name: "X-Trace", Value: "spaced"},
+	}
+	for in, want := range good {
+		got, err := ParseHeader(in)
+		if err != nil || got != want {
+			t.Errorf("ParseHeader(%q) = %+v, %v; want %+v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"no-colon-here", ": value", "bad name: x"} {
+		if _, err := ParseHeader(in); err == nil {
+			t.Errorf("ParseHeader(%q) should fail", in)
+		}
 	}
 }
 

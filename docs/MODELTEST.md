@@ -30,21 +30,58 @@ go run ./cmd/modeltest -models gpt-4o-mini -key-env HYSHYS_MODELTEST_KEY
 | `-proxy` | `http://127.0.0.1:8787` | Live proxy base URL. Must be http or https. |
 | `-models` | (required) | Comma-separated model names, passed through as the `model` field. |
 | `-runs` | `3` | Runs per model, scenario and hint setting. |
-| `-out` | `modeltest-report.md` | Markdown report path. Overwritten. |
+| `-out` | `modeltest-report-<label>.md` | Markdown report path. Overwritten. |
+| `-label` | the proxy host | Provider label shown in the report title and the Summary table, for example `ollama-local`. |
+| `-where` | `local` | `local` or `cloud`. The report says `Data leaves this machine: no` or `yes (cleaned prompts only)`. |
+| `-temperature` | `0` | Sampling temperature. A negative value leaves the field out of the request. |
+| `-header` | (none) | Extra request header as `Name: value`. Repeatable. Only the names appear in the report. |
 | `-timeout` | `180s` | Timeout per request. |
 | `-hint` | `both` | Placeholder hint: `off`, `on` or `both`. `both` runs every scenario twice. |
 | `-key` | (empty) | Bearer token sent to the proxy. Empty means no `Authorization` header. |
-| `-key-env` | (empty) | Name of the environment variable holding the token. Use instead of `-key`. |
+| `-key-env` | (empty) | Name of the environment variable holding the token. Use instead of `-key`. If the variable is empty, the tool exits with `2` and names the variable. |
 
 Exit codes: `0` when the measurement ran (even if models fail), `1` when the proxy could not be reached for any
 request or the report could not be written, `2` for bad flags.
 
-The key is never printed and never written to the report. The tool does not log request bodies.
+The key and header values are never printed and never written to the report; the report lists header names only.
+The tool does not log request bodies. Key-like strings (`sk-...` and tokens of 30 or more letters and digits) are
+removed from provider error messages.
+
+## Providers
+
+The tool always talks to the live proxy, so the provider is whatever upstream the proxy forwards to. Give each
+provider its own label and report, and set `-where` to say whether data leaves the machine.
+
+| Provider | Proxy upstream | Flags | Data leaves this machine |
+|---|---|---|---|
+| Local Ollama | Ollama on `127.0.0.1:11434` | `-label ollama-local -where local` | no |
+| Ollama cloud | Ollama cloud API | `-label ollama-cloud -where cloud -key-env OLLAMA_API_KEY` | yes (cleaned prompts only) |
+| Anthropic | Anthropic's OpenAI-compatible endpoint (`https://api.anthropic.com/v1/`) | `-label anthropic -where cloud -key-env ANTHROPIC_API_KEY -temperature -1` | yes (cleaned prompts only) |
+
+Notes:
+
+- Set the upstream in the proxy's own configuration; the tool only changes its flags.
+- Newer Claude models answer `400` to any temperature below 1. Use `-temperature -1` to leave the field out.
+  A `400` report row shows the provider's `error.message`, so the cause is visible.
+- Anthropic may need a workspace header: `-header "anthropic-workspace-id: wrk_..."`. The value is sent but not printed.
+- Each provider gets its own report: the default file name comes from `-label` (`modeltest-report-<label>.md`).
+
+```sh
+go run ./cmd/modeltest -label ollama-local -where local -models qwen3:4b
+export OLLAMA_API_KEY=...                  # never commit it
+go run ./cmd/modeltest -label ollama-cloud -where cloud -models gpt-oss:20b -key-env OLLAMA_API_KEY
+export ANTHROPIC_API_KEY=...
+go run ./cmd/modeltest -label anthropic -where cloud -models claude-sonnet-5-5 -key-env ANTHROPIC_API_KEY \
+  -temperature -1 -header "anthropic-workspace-id: wrk_..."
+```
+
+Model names and the upstream setup depend on your account; check them before a run.
 
 ## What is sent
 
 Each request is `POST {proxy}/v1/chat/completions` with the body
 `{"model", "messages", "stream": false, "temperature": 0, "seed": 7}` and the header `X-HysHys-Client: modeltest`.
+With `-temperature` negative, the `temperature` field is left out. Extra `-header` values are added to the request.
 With hint `on`, a system message comes first:
 
 > Placeholders such as <EMAIL_1> stand for redacted values. Reuse them exactly as written, including the angle brackets.
@@ -64,7 +101,7 @@ The six scenarios are data in `internal/modeltest/scenarios.go`. All values are 
 
 ## Reading the report
 
-The report has four parts:
+The report has five parts:
 
 1. **Header**: date, proxy, models, runs per setting and hint setting.
 2. **One table per model**, one row per scenario and hint setting:
@@ -76,6 +113,8 @@ The report has four parts:
    - `JSON valid`: for `json_extract` only, the number of answers that parse as JSON.
 3. **Summary**: per model, the share of checks that are `ok` with hint off and with hint on.
 4. **Examples**: up to two answers per model that had a mangled, unrestored or dropped value, cut at 200 characters.
+5. **Errors**: the distinct error texts per model with the number of runs, for example `HTTP 400: temperature too low`.
+   A 400 keeps the provider's `error.message` (first 200 characters), with key-like strings removed.
 
 Statuses for one expected value:
 
@@ -93,4 +132,5 @@ Placeholder-like text is matched with `(?i)[<\[{(]?\s*[A-Z][A-Z0-9]*_\d+\s*[>\]}
 
 `go test ./internal/modeltest/ ./cmd/modeltest/` runs against `httptest` servers only. The fake proxy answers per
 model name (`good`, `json`, `leftover`, `bad`, `broken`, `slow`), so the counts, the 500 case and the timeout case
-are checked without a real model.
+are checked without a real model. Provider behaviour (temperature omitted, header names only, the 400 message with
+keys redacted) is checked the same way.

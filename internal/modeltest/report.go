@@ -7,14 +7,45 @@ import (
 	"time"
 )
 
-// Meta is the header information of a report. Secret is redacted from all output.
+// Meta is the header information of a report. Secrets are redacted from all output.
 type Meta struct {
-	When   time.Time
-	Proxy  string
-	Models []string
-	Runs   int
-	Hints  string
-	Secret string
+	When    time.Time
+	Label   string // provider label, for example ollama-cloud
+	Where   string // "local" or "cloud", see ParseWhere
+	Proxy   string
+	Models  []string
+	Runs    int
+	Hints   string
+	Headers []string // header names only; values are never shown
+	Secrets []string
+}
+
+// ParseWhere validates the -where flag and returns it in its canonical form.
+func ParseWhere(s string) (string, error) {
+	switch s {
+	case "local", "cloud":
+		return s, nil
+	}
+	return "", fmt.Errorf("-where must be local or cloud, got %q", s)
+}
+
+// leavesMachine is the report line that says whether prompts leave this machine.
+func leavesMachine(where string) string {
+	if where == "cloud" {
+		return "yes (cleaned prompts only)"
+	}
+	return "no"
+}
+
+// FileSlug turns a label into a file name part: anything outside letters, digits, dot, dash and underscore
+// becomes a dash, so a host:port default still gives a valid file name.
+func FileSlug(label string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '-' || r == '_' || r == '.' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return r
+		}
+		return '-'
+	}, label)
 }
 
 // group collects the runs of one model, scenario and hint setting.
@@ -68,9 +99,12 @@ func hintLabel(on bool) string {
 // Report renders the full Markdown report.
 func Report(meta Meta, results []Result) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# HysHys model test report\n\n")
+	fmt.Fprintf(&b, "# HysHys model test report: %s\n\n", meta.Label)
 	fmt.Fprintf(&b, "- Date: %s\n", meta.When.Format("2006-01-02 15:04 MST"))
+	fmt.Fprintf(&b, "- Provider: %s\n", meta.Label)
+	fmt.Fprintf(&b, "- Data leaves this machine: %s\n", leavesMachine(meta.Where))
 	fmt.Fprintf(&b, "- Proxy: %s\n", meta.Proxy)
+	fmt.Fprintf(&b, "- Extra headers (names only): %s\n", headerList(meta.Headers))
 	fmt.Fprintf(&b, "- Models: %s\n", strings.Join(meta.Models, ", "))
 	fmt.Fprintf(&b, "- Runs per setting: %d\n", meta.Runs)
 	fmt.Fprintf(&b, "- Hint settings: %s\n\n", meta.Hints)
@@ -99,24 +133,66 @@ func Report(meta Meta, results []Result) string {
 	}
 
 	b.WriteString("## Summary\n\n")
-	b.WriteString(Summary(meta.Models, results, meta.Secret))
+	b.WriteString(Summary(meta.Label, meta.Models, results, meta.Secrets))
 	b.WriteString("\n## Examples\n\n")
 	b.WriteString(examples(meta.Models, results))
+	b.WriteString("\n## Errors\n\n")
+	b.WriteString(errorList(meta.Models, results))
 
-	return redact(b.String(), meta.Secret)
+	return redact(b.String(), meta.Secrets)
+}
+
+// headerList names the extra headers, or "none".
+func headerList(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ", ")
 }
 
 // Summary renders the per-model overall ok rate with hint off and on, as a Markdown table.
-func Summary(models []string, results []Result, secret string) string {
+func Summary(label string, models []string, results []Result, secrets []string) string {
 	var b strings.Builder
-	b.WriteString("| Model | Hint off ok rate | Hint on ok rate |\n")
-	b.WriteString("|---|---:|---:|\n")
+	b.WriteString("| Provider | Model | Hint off ok rate | Hint on ok rate |\n")
+	b.WriteString("|---|---|---:|---:|\n")
 	for _, model := range models {
 		off := okRate(results, model, false)
 		on := okRate(results, model, true)
-		fmt.Fprintf(&b, "| %s | %s | %s |\n", model, off, on)
+		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", label, model, off, on)
 	}
-	return redact(b.String(), secret)
+	return redact(b.String(), secrets)
+}
+
+// errorList counts the distinct error texts per model. Error texts come from HTTP status and provider
+// messages, never from the prompt.
+func errorList(models []string, results []Result) string {
+	var b strings.Builder
+	found := false
+	for _, model := range models {
+		counts := map[string]int{}
+		var order []string
+		for _, r := range results {
+			if r.Model != model || r.Err == "" {
+				continue
+			}
+			if counts[r.Err] == 0 {
+				order = append(order, r.Err)
+			}
+			counts[r.Err]++
+		}
+		if len(order) == 0 {
+			continue
+		}
+		found = true
+		fmt.Fprintf(&b, "- %s:\n", model)
+		for _, msg := range order {
+			fmt.Fprintf(&b, "  - `%s` (%d runs)\n", strings.ReplaceAll(msg, "`", "'"), counts[msg])
+		}
+	}
+	if !found {
+		return "No errors.\n"
+	}
+	return b.String()
 }
 
 // okRate returns "pct% (ok/total)" over all checks of one model and hint setting, or "-" if none ran.
@@ -178,13 +254,6 @@ func excerpt(s string, n int) string {
 		return s
 	}
 	return string(r[:n]) + "..."
-}
-
-func redact(s, secret string) string {
-	if secret == "" {
-		return s
-	}
-	return strings.ReplaceAll(s, secret, "<redacted>")
 }
 
 func medianLatency(ds []time.Duration) string {

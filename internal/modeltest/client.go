@@ -28,12 +28,47 @@ type Message struct {
 	Content string `json:"content"`
 }
 
-// chatRequest is the request body. stream, temperature and seed are always sent so runs are repeatable.
+// Header is one extra request header from the -header flag, for example anthropic-workspace-id.
+type Header struct {
+	Name  string
+	Value string
+}
+
+// ParseHeader parses "Name: value". The error never contains the value, so it is safe to print.
+func ParseHeader(s string) (Header, error) {
+	name, value, ok := strings.Cut(s, ":")
+	name = strings.TrimSpace(name)
+	if !ok || name == "" || strings.ContainsFunc(name, func(r rune) bool {
+		return !(r == '-' || r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9'))
+	}) {
+		return Header{}, errors.New(`-header must look like "Name: value"`)
+	}
+	return Header{Name: name, Value: strings.TrimSpace(value)}, nil
+}
+
+// HeaderNames lists the header names only, for the report.
+func HeaderNames(headers []Header) []string {
+	names := make([]string, 0, len(headers))
+	for _, h := range headers {
+		names = append(names, h.Name)
+	}
+	return names
+}
+
+// RequestOptions are the per-request settings that depend on the provider.
+type RequestOptions struct {
+	Key         string   // bearer token; empty = no Authorization header
+	Temperature float64  // negative = the field is not sent
+	Headers     []Header // extra headers
+}
+
+// chatRequest is the request body. stream and seed are always sent so runs are repeatable.
+// Temperature is a pointer so that it can be left out for models that reject it.
 type chatRequest struct {
 	Model       string    `json:"model"`
 	Messages    []Message `json:"messages"`
 	Stream      bool      `json:"stream"`
-	Temperature float64   `json:"temperature"`
+	Temperature *float64  `json:"temperature,omitempty"`
 	Seed        int       `json:"seed"`
 }
 
@@ -46,20 +81,28 @@ func Messages(prompt string, hint bool) []Message {
 	return append(msgs, Message{Role: "user", Content: prompt})
 }
 
-// NewRequest builds the POST to the proxy. The bearer token is sent only when key is not empty.
-func NewRequest(ctx context.Context, proxy, model string, msgs []Message, key string) (*http.Request, error) {
-	body, err := json.Marshal(chatRequest{Model: model, Messages: msgs, Stream: false, Temperature: 0, Seed: 7})
+// NewRequest builds the POST to the proxy. The bearer token is sent only when opts.Key is not empty.
+func NewRequest(ctx context.Context, proxy, model string, msgs []Message, opts RequestOptions) (*http.Request, error) {
+	body := chatRequest{Model: model, Messages: msgs, Stream: false, Seed: 7}
+	if opts.Temperature >= 0 {
+		t := opts.Temperature
+		body.Temperature = &t
+	}
+	raw, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(proxy, "/")+ChatPath, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(proxy, "/")+ChatPath, bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(ClientHeader, ClientName)
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
+	if opts.Key != "" {
+		req.Header.Set("Authorization", "Bearer "+opts.Key)
+	}
+	for _, h := range opts.Headers {
+		req.Header.Set(h.Name, h.Value)
 	}
 	return req, nil
 }
