@@ -164,7 +164,7 @@ export function RuleSetsInbox() {
 
   return (
     <div className="grid gap-4">
-      <p className="max-w-3xl text-sm text-muted-foreground">
+      <p className="max-w-3xl text-sm text-muted-foreground xl:max-w-none">
         A rule set decides which rules clean a client&apos;s prompts. A client without an assignment uses{" "}
         {DEFAULT_SET}, which holds every rule. Changes reach the proxy within about a second.
       </p>
@@ -180,8 +180,12 @@ export function RuleSetsInbox() {
         </p>
       )}
 
-      {/* One column (list, then editor) below lg; the list beside the editor from lg up. */}
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      {/*
+        One column (list, then editor) below lg; the list beside the editor from lg up. From xl the grid fills the
+        viewport below the page header (about 13 rem: header, page padding and the sentence above), and each column
+        scrolls on its own. The editor then splits into rules and clients (see RuleSetEditor).
+      */}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:h-[calc(100dvh-13rem)] xl:items-stretch">
         <RuleSetList
           sets={sets}
           selectedKey={selectedKey}
@@ -194,7 +198,10 @@ export function RuleSetsInbox() {
           }
         />
 
-        <section aria-label="Rule set editor" className="min-w-0 rounded-lg border border-border bg-card p-5">
+        <section
+          aria-label="Rule set editor"
+          className="min-w-0 rounded-lg border border-border bg-card p-5 xl:flex xl:min-h-0 xl:flex-col xl:overflow-hidden"
+        >
           {editor}
         </section>
       </div>

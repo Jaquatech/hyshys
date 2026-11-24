@@ -139,6 +139,41 @@ describe("RuleSetsInbox editor", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
+  it("the default set shows its rules as a read-only list beside the clients", async () => {
+    stubApi(routes());
+    renderPage("/rule-sets?set=1");
+
+    await screen.findByRole("heading", { level: 2, name: "default" });
+    const rulesList = within(screen.getByRole("region", { name: "Rules in this set" })).getByRole("group", {
+      name: "Rules",
+    });
+    const boxes = within(rulesList).getAllByRole("checkbox");
+    expect(boxes).toHaveLength(rules.length);
+    for (const box of boxes) {
+      expect(box).toBeChecked();
+      expect(box).toBeDisabled();
+    }
+    expect(screen.getByRole("region", { name: "Clients in this set" })).toBeInTheDocument();
+  });
+
+  it("puts the rules, the clients and the Save button in the editor columns, rules first", async () => {
+    stubApi(routes());
+    renderPage();
+
+    fireEvent.click(await setButton(/^Ops/));
+    await screen.findByRole("heading", { level: 2, name: "Ops" });
+    const columns = screen.getByTestId("rule-set-columns");
+    const [rulesColumn, clientsColumn] = Array.from(columns.children);
+    const rulesRegion = screen.getByRole("region", { name: "Rules in this set" });
+    const clientsRegion = screen.getByRole("region", { name: "Clients in this set" });
+    const save = screen.getByRole("button", { name: "Save" });
+
+    expect(rulesColumn).toContainElement(rulesRegion);
+    expect(clientsColumn).toContainElement(clientsRegion);
+    expect(clientsColumn).toContainElement(save);
+    expect(rulesRegion.compareDocumentPosition(clientsRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("warns when a set has no rules", async () => {
     stubApi(routes());
     renderPage("/rule-sets?set=new");

@@ -15,7 +15,7 @@ interface RuleSetListProps {
 // The left column: every set with its rule and client counts. The selected set is marked with aria-current.
 export function RuleSetList({ sets, selectedKey, onSelect, action }: RuleSetListProps) {
   return (
-    <section aria-label="Rule sets" className="grid content-start gap-3">
+    <section aria-label="Rule sets" className="grid content-start gap-3 xl:min-h-0 xl:overflow-y-auto">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold">Sets</p>
         {action}
