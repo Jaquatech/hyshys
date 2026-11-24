@@ -12,6 +12,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Admin API: `GET /api/docs`, `GET /api/docs/:name` (allowlisted README and docs), `GET /api/version` (admin UI and proxy builds), `GET /api/changelog`.
 - Documentation page (`/docs`, `/docs/:name`): README and the docs rendered as Markdown (no raw HTML, external links in a new tab, relative doc links stay in the page). Version page (`/version`): admin UI and proxy builds side by side, and the version history from the changelog.
 
+### Changed
+- Updated `@fastify/static` to 10.x and `react-router-dom` to 7.x to fix reported security advisories.
+
 ## [0.0.1] - 2026-11-24
 
 ### Added
