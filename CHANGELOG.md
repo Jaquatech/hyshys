@@ -1,0 +1,57 @@
+# Changelog
+
+All notable changes to HysHys are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Every task that changes behaviour adds a line under `[Unreleased]`.
+
+## [Unreleased]
+
+### Added
+
+- "Platform settings" menu group at the bottom of the sidebar (Clients, Users, Documentation, Version). Clients and Users are placeholder pages without API calls.
+- Proxy `/version` reports the commit and build time.
+- Admin API: `GET /api/docs`, `GET /api/docs/:name` (allowlisted README and docs), `GET /api/version` (admin UI and proxy builds), `GET /api/changelog`.
+
+## [0.0.1] - 2026-11-24
+
+### Added
+
+- Proxy `GET /version` on both listeners (#1).
+- Configuration from `HYSHYS_*` environment variables and a `.env` file (#2, #5).
+- PII rules engine with reversible, per-session placeholders (#2, #3).
+- SQLite store for events and debug payloads, with WAL and a shared schema (#4).
+- Live anonymizing proxy (anonymize, forward, restore) and a debug dry-run listener (#6, #7).
+- Rules built from database definitions, compiled once and swapped atomically while the proxy runs (#8, #11).
+- Admin API: rules, debug runs, events, stats and sessions (#9, #25).
+- Rule tester endpoint with per-rule stats and timing (#10, #19).
+- Built-in detectors for HETU, IBAN, card numbers, Finnish business IDs and secrets (#12).
+- Frontend scaffold: Vite, React, Tailwind and an app shell with the aurora theme (#15).
+- Tester page in three columns with rule selection and a combined matches table (#16, #21).
+- Rules page with a guided rule builder and an inbox layout (#17, #22).
+- Debug viewer with filters and a run dialog (#18, #23).
+- Dashboard for proxy operations: AI sessions, top rules, upstreams and problems (#18, #20).
+- Large-body benchmarks and a 1 MB correctness test (#31).
+- `modeltest` tool that checks placeholder survival with real models (#33, #34, #36).
+- Placeholder hint added by the live proxy, on by default (#38).
+- Clients identified by API key; the client header stays as a fallback (#40).
+- Rule sets: data model, loading and per-request choice in the proxy (#41).
+- Admin API and page for rule sets and client assignments (#46, #47).
+- Log page: live event list, histogram, status chips, search and side panel (#43, #44).
+
+### Changed
+
+- Rules page toolbar is always visible (#26).
+- Rules editor buttons are icons, with a narrow-window layout (#29).
+- Tester fills the window; highlights use white text on tinted backgrounds (#28).
+- Debug dialog fits the window, with the original and cleaned text stacked (#27).
+- Matching uses cheap prefilters and a linear overlap check (#14, #32).
+- A secret rule replaces only the value, keeping the key name (#30).
+- Events record why a request failed: upstream message, or the reason for a rejected request (#42).
+- Log page sizing: compact histogram with readable labels and a wider side panel (#45).
+- Dashboard error panel shows the failed requests and links them to the log (#43).
+- Rule sets editor header with Save and Delete, and the menu order (#48).
+- Model test results recorded in the docs after each run (#35, #37, #39).
+
+### Fixed
+
+- Two tester tests no longer depend on timing, so they pass on slower machines (#24).
+- `modeltest` reply_email scenario and JSON validity checks (#36).

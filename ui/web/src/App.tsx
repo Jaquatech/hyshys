@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/app-shell";
+import { ClientsPage } from "@/pages/ClientsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { DebugPage } from "@/pages/DebugPage";
 import { LogPage } from "@/pages/LogPage";
@@ -7,6 +8,7 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 import { RuleSetsPage } from "@/pages/RuleSetsPage";
 import { RulesPage } from "@/pages/RulesPage";
 import { TesterPage } from "@/pages/TesterPage";
+import { UsersPage } from "@/pages/UsersPage";
 
 // Routes only; the router (BrowserRouter in main.tsx, MemoryRouter in tests) is supplied by the caller.
 export default function App() {
@@ -19,6 +21,8 @@ export default function App() {
         <Route path="rule-sets" element={<RuleSetsPage />} />
         <Route path="log" element={<LogPage />} />
         <Route path="debug" element={<DebugPage />} />
+        <Route path="clients" element={<ClientsPage />} />
+        <Route path="users" element={<UsersPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

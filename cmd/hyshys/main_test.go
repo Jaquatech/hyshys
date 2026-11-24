@@ -216,6 +216,14 @@ func TestHealthAndVersion(t *testing.T) {
 			if status != http.StatusOK {
 				t.Fatalf("status = %d, want 200", status)
 			}
+			// Version answers also carry commit and built; their values depend on how the test binary
+			// was built (often "unknown"), so only require that they are present.
+			for _, k := range []string{"commit", "built"} {
+				if v, ok := got[k]; ok && v == "" {
+					t.Errorf("%s is empty", k)
+				}
+				delete(got, k)
+			}
 			if len(got) != len(tt.want) {
 				t.Fatalf("body = %v, want %v", got, tt.want)
 			}

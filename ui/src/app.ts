@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ApiError } from "./http.js";
 import { registerDebug } from "./routes/debug.js";
+import { registerDocs } from "./routes/docs.js";
 import { registerEvents } from "./routes/events.js";
 import { registerRules } from "./routes/rules.js";
 import { registerRuleSets } from "./routes/rule-sets.js";
@@ -13,6 +14,7 @@ import { registerRuleStatus } from "./routes/rule-status.js";
 import { registerSessions } from "./routes/sessions.js";
 import { registerStats } from "./routes/stats.js";
 import { registerTestRelay } from "./routes/test.js";
+import { registerVersion } from "./routes/version.js";
 
 export interface AppDeps {
   db: DatabaseSync;
@@ -24,9 +26,14 @@ export interface AppOptions {
   logger?: boolean;
   // Folder with the built frontend (ui/web/dist). Relative to this file it resolves the same from src and dist.
   webDir?: string;
+  // Repository root (README.md, docs/, CHANGELOG.md). Same relative resolution as webDir.
+  docsRoot?: string;
+  // Environment for HYSHYS_COMMIT and HYSHYS_BUILT (the version page). Defaults to process.env.
+  env?: Record<string, string | undefined>;
 }
 
 const DEFAULT_WEB_DIR = fileURLToPath(new URL("../web/dist", import.meta.url));
+const DEFAULT_DOCS_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 // Builds the admin API without listening on a port; server.ts does the listening.
 export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstance {
@@ -54,6 +61,14 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
   registerSessions(app, deps.db);
   registerTestRelay(app, { debugUrl: deps.debugUrl, fetch: deps.fetch });
   registerRuleStatus(app, { debugUrl: deps.debugUrl, fetch: deps.fetch });
+  const root = options.docsRoot ?? DEFAULT_DOCS_ROOT;
+  registerDocs(app, { root });
+  registerVersion(app, {
+    debugUrl: deps.debugUrl,
+    fetch: deps.fetch,
+    root,
+    env: options.env ?? process.env,
+  });
 
   const webDir = options.webDir ?? DEFAULT_WEB_DIR;
   if (existsSync(join(webDir, "index.html"))) serveWeb(app, webDir);

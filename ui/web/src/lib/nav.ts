@@ -1,4 +1,16 @@
-import { Bug, FlaskConical, Layers, LayoutDashboard, ListChecks, type LucideIcon, ScrollText } from "lucide-react";
+import {
+  BookOpen,
+  Bug,
+  FlaskConical,
+  Info,
+  Layers,
+  LayoutDashboard,
+  ListChecks,
+  type LucideIcon,
+  ScrollText,
+  UserCog,
+  Users,
+} from "lucide-react";
 
 export interface NavItem {
   to: string;
@@ -14,4 +26,12 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/rules", label: "Rules", icon: ListChecks },
   { to: "/tester", label: "Tester", icon: FlaskConical },
   { to: "/debug", label: "Debug", icon: Bug },
+];
+
+// Second group at the bottom of the sidebar, under "Platform settings".
+export const PLATFORM_NAV_ITEMS: NavItem[] = [
+  { to: "/clients", label: "Clients", icon: Users },
+  { to: "/users", label: "Users", icon: UserCog },
+  { to: "/docs", label: "Documentation", icon: BookOpen },
+  { to: "/version", label: "Version", icon: Info },
 ];
