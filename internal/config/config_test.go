@@ -1,6 +1,7 @@
 package config
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ func TestLoad(t *testing.T) {
 		DBPath:          "hyshys.db",
 		DebugRetention:  24 * time.Hour,
 		PlaceholderHint: true,
+		ClientKeys:      map[string]string{},
 	}
 
 	tests := []struct {
@@ -128,6 +130,44 @@ func TestLoad(t *testing.T) {
 			wantErr:    true,
 			wantErrHas: "HYSHYS_PLACEHOLDER_HINT must be on or off",
 		},
+		{
+			name: "client keys: spaces trimmed, two keys for one client",
+			env:  map[string]string{"HYSHYS_CLIENT_KEYS": " key-a = agentdesk , key-b=agentdesk"},
+			want: func() Config {
+				c := defaults
+				c.ClientKeys = map[string]string{"key-a": "agentdesk", "key-b": "agentdesk"}
+				return c
+			}(),
+		},
+		{
+			name: "upstream key from env",
+			env:  map[string]string{"HYSHYS_UPSTREAM_KEY": " sk-upstream "},
+			want: func() Config { c := defaults; c.UpstreamKey = "sk-upstream"; return c }(),
+		},
+		{
+			name:       "client key without separator is an error",
+			env:        map[string]string{"HYSHYS_CLIENT_KEYS": "key-a"},
+			wantErr:    true,
+			wantErrHas: "HYSHYS_CLIENT_KEYS is invalid",
+		},
+		{
+			name:       "client key with empty key is an error",
+			env:        map[string]string{"HYSHYS_CLIENT_KEYS": "=agentdesk"},
+			wantErr:    true,
+			wantErrHas: "HYSHYS_CLIENT_KEYS is invalid",
+		},
+		{
+			name:       "client key with invalid client name is an error",
+			env:        map[string]string{"HYSHYS_CLIENT_KEYS": "key-a=agent desk"},
+			wantErr:    true,
+			wantErrHas: "HYSHYS_CLIENT_KEYS is invalid",
+		},
+		{
+			name:       "client key repeated is an error",
+			env:        map[string]string{"HYSHYS_CLIENT_KEYS": "key-a=one,key-a=two"},
+			wantErr:    true,
+			wantErrHas: "HYSHYS_CLIENT_KEYS is invalid",
+		},
 	}
 
 	for _, tt := range tests {
@@ -145,9 +185,50 @@ func TestLoad(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Load() unexpected error: %v", err)
 			}
-			if got != tt.want {
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("Load() = %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestLoadClientKeysErrorHidesValue checks that a bad HYSHYS_CLIENT_KEYS error never echoes the secret.
+func TestLoadClientKeysErrorHidesValue(t *testing.T) {
+	secret := "sk-secret-value"
+	bad := []string{
+		secret,
+		secret + "=bad name",
+		"=" + secret,
+		secret + "=one," + secret + "=two",
+	}
+	for _, v := range bad {
+		_, err := Load(envFrom(map[string]string{"HYSHYS_CLIENT_KEYS": v}))
+		if err == nil {
+			t.Fatalf("Load(%q) error = nil, want error", v)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Errorf("error %q echoes the key", err)
+		}
+	}
+}
+
+func TestValidClientName(t *testing.T) {
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{"agentdesk", true},
+		{"Agent.Desk_2-x", true},
+		{"", false},
+		{strings.Repeat("a", 64), true},
+		{strings.Repeat("a", 65), false},
+		{"agent desk", false},
+		{"agent/desk", false},
+		{"ünïcode", false},
+	}
+	for _, tt := range tests {
+		if got := validClientName(tt.name); got != tt.want {
+			t.Errorf("validClientName(%q) = %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }

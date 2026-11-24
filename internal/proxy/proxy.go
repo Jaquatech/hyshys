@@ -7,6 +7,7 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
@@ -61,6 +62,18 @@ type Options struct {
 	Log        EventLogger         // nil -> nothing is logged; debug answers 500
 	Client     *http.Client        // nil -> 5 minute timeout
 	Now        func() time.Time    // nil -> time.Now
+	// ClientKeys maps proxy keys to client names. A request whose Bearer token matches one is
+	// identified by that name; its own Authorization is never sent upstream.
+	ClientKeys map[string]string
+	// UpstreamKey is sent upstream as Bearer for requests identified by a mapped key. Empty -> no Authorization.
+	UpstreamKey string
+}
+
+// identity is who sent a request. KeyMatched is true when a mapped proxy key identified it;
+// a route can later be resolved next to Client.
+type identity struct {
+	Client     string
+	KeyMatched bool
 }
 
 // rules returns the detectors for one request.
@@ -129,12 +142,13 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	who := h.resolve(r)
 	id := sessionID(r)
 	if req.stream {
 		writeError(w, http.StatusNotImplemented, "streaming is not supported yet", "not_implemented")
 		h.logEvent(store.Event{
 			SessionID:  id,
-			Client:     clientName(r),
+			Client:     who.Client,
 			Model:      req.model,
 			Status:     http.StatusNotImplemented,
 			DurationMS: h.o.Now().Sub(start).Milliseconds(),
@@ -167,7 +181,7 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 
 	var status int
 	var failure string
-	resp, err := h.forward(r, http.MethodPost, chatPath, body)
+	resp, err := h.forward(r, who, http.MethodPost, chatPath, body)
 	if err != nil {
 		status = writeUnreachable(w)
 		failure = transportError(err)
@@ -176,7 +190,7 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	}
 	h.logEvent(store.Event{
 		SessionID:  id,
-		Client:     clientName(r),
+		Client:     who.Client,
 		Model:      req.model,
 		Hits:       sc.hits,
 		Status:     status,
@@ -188,7 +202,7 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) models(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.forward(r, http.MethodGet, modelsPath, nil)
+	resp, err := h.forward(r, h.resolve(r), http.MethodGet, modelsPath, nil)
 	if err != nil {
 		writeUnreachable(w)
 		return
@@ -235,7 +249,7 @@ func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.o.Log == nil || h.o.Log.LogDebug(store.DebugEvent{
-		Client:   clientName(r),
+		Client:   h.resolve(r).Client,
 		Model:    req.model,
 		Original: string(req.raw),
 		Cleaned:  string(cleaned),
@@ -247,8 +261,10 @@ func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
 	writeBody(w, http.StatusOK, "application/json", []byte(`{"status":"ok"}`))
 }
 
-// forward sends one request to the upstream, copying only the allowed client headers.
-func (h *handler) forward(r *http.Request, method, path string, body []byte) (*http.Response, error) {
+// forward sends one request to the upstream, copying only the allowed client headers. A request
+// identified by a mapped proxy key never sends that key upstream: Authorization is replaced by the
+// upstream key, or dropped when none is configured.
+func (h *handler) forward(r *http.Request, who identity, method, path string, body []byte) (*http.Response, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -258,9 +274,15 @@ func (h *handler) forward(r *http.Request, method, path string, body []byte) (*h
 		return nil, err
 	}
 	for _, name := range forwardedHeaders {
+		if name == "Authorization" && who.KeyMatched {
+			continue
+		}
 		for _, v := range r.Header.Values(name) {
 			req.Header.Add(name, v)
 		}
+	}
+	if who.KeyMatched && h.o.UpstreamKey != "" {
+		req.Header.Set("Authorization", "Bearer "+h.o.UpstreamKey)
 	}
 	if method == http.MethodPost && req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -369,8 +391,34 @@ func sessionID(r *http.Request) string {
 	return "anon-" + host
 }
 
-func clientName(r *http.Request) string {
-	return r.Header.Get("X-HysHys-Client")
+// resolve identifies the client. A Bearer token that matches a configured proxy key wins (compared in
+// constant time); otherwise the X-HysHys-Client header, otherwise the client is unnamed.
+func (h *handler) resolve(r *http.Request) identity {
+	if token, ok := bearerToken(r.Header.Get("Authorization")); ok {
+		matched := false
+		name := ""
+		for key, client := range h.o.ClientKeys {
+			// No early exit: every configured key is compared, so timing does not show which one matched.
+			if subtle.ConstantTimeCompare([]byte(key), []byte(token)) == 1 {
+				matched = true
+				name = client
+			}
+		}
+		if matched {
+			return identity{Client: name, KeyMatched: true}
+		}
+	}
+	return identity{Client: r.Header.Get("X-HysHys-Client")}
+}
+
+// bearerToken returns the token of a "Bearer <token>" Authorization value (scheme case-insensitive).
+func bearerToken(auth string) (string, bool) {
+	const scheme = "bearer "
+	if len(auth) <= len(scheme) || !strings.EqualFold(auth[:len(scheme)], scheme) {
+		return "", false
+	}
+	token := strings.TrimSpace(auth[len(scheme):])
+	return token, token != ""
 }
 
 // hintEnabled reports whether the placeholder hint applies to r. The X-HysHys-Hint header

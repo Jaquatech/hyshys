@@ -17,7 +17,14 @@ type Config struct {
 	DebugRetention time.Duration
 	// PlaceholderHint adds the placeholder hint message to live requests that had values replaced.
 	PlaceholderHint bool
+	// ClientKeys maps each proxy key (HYSHYS_CLIENT_KEYS) to the client name it identifies.
+	ClientKeys map[string]string
+	// UpstreamKey (HYSHYS_UPSTREAM_KEY) replaces the proxy key upstream for requests identified by a mapped key.
+	UpstreamKey string
 }
+
+// errClientKeys never echoes the variable's value, which holds secrets.
+var errClientKeys = errors.New("HYSHYS_CLIENT_KEYS is invalid")
 
 const (
 	defaultLiveAddr  = "127.0.0.1:8787"
@@ -63,6 +70,11 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("HYSHYS_PLACEHOLDER_HINT must be on or off")
 	}
 
+	clientKeys, err := parseClientKeys(getenv("HYSHYS_CLIENT_KEYS"))
+	if err != nil {
+		return Config{}, err
+	}
+
 	cfg := Config{
 		LiveAddr:        get("HYSHYS_ADDR", defaultLiveAddr),
 		DebugAddr:       get("HYSHYS_DEBUG_ADDR", defaultDebugAddr),
@@ -70,9 +82,49 @@ func Load(getenv func(string) string) (Config, error) {
 		DBPath:          get("HYSHYS_DB", defaultDBPath),
 		DebugRetention:  time.Duration(hours) * time.Hour,
 		PlaceholderHint: hint,
+		ClientKeys:      clientKeys,
+		UpstreamKey:     strings.TrimSpace(getenv("HYSHYS_UPSTREAM_KEY")),
 	}
 	if cfg.LiveAddr == cfg.DebugAddr {
 		return Config{}, errors.New("live and debug addresses must differ")
 	}
 	return cfg, nil
+}
+
+// parseClientKeys reads a comma-separated list of key=client pairs. Spaces around items are trimmed.
+// An empty value gives an empty map. Each key may appear once; a client may have several keys.
+func parseClientKeys(v string) (map[string]string, error) {
+	keys := map[string]string{}
+	if v == "" {
+		return keys, nil
+	}
+	for _, item := range strings.Split(v, ",") {
+		key, client, ok := strings.Cut(item, "=")
+		key = strings.TrimSpace(key)
+		client = strings.TrimSpace(client)
+		if !ok || key == "" || !validClientName(client) {
+			return nil, errClientKeys
+		}
+		if _, dup := keys[key]; dup {
+			return nil, errClientKeys
+		}
+		keys[key] = client
+	}
+	return keys, nil
+}
+
+// validClientName reports whether s is 1-64 characters of a-z, A-Z, 0-9, '.', '_' or '-'.
+func validClientName(s string) bool {
+	if len(s) < 1 || len(s) > 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '.', c == '_', c == '-':
+		default:
+			return false
+		}
+	}
+	return true
 }
