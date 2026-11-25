@@ -9,6 +9,7 @@ import { useLogFeed } from "@/components/log/use-log-feed";
 import { useLogHistogram } from "@/components/log/use-log-histogram";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { ApiError } from "@/lib/api";
 import { getDebugFilters, type DebugFilterOptions } from "@/lib/api-debug";
 import {
@@ -97,17 +98,15 @@ export function LogPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Log</h1>
-          <p className="text-sm text-muted-foreground">
-            What the proxy did, newest first. Metadata only: no prompt text and no keys.
-          </p>
-        </div>
-        <Button variant={paused ? "outline" : "secondary"} size="sm" onClick={() => setPaused((p) => !p)}>
-          {paused ? "Paused" : "Live"}
-        </Button>
-      </div>
+      <PageHeader
+        title="Traffic"
+        purpose="Every request the proxy handled, newest first. Shows metadata only: never prompt text, values or keys."
+        actions={
+          <Button variant={paused ? "outline" : "secondary"} size="sm" onClick={() => setPaused((p) => !p)}>
+            {paused ? "Paused" : "Live"}
+          </Button>
+        }
+      />
 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-1">

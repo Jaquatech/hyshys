@@ -38,43 +38,40 @@ describe("app shell", () => {
   it("renders the sidebar links with their targets", () => {
     renderAt("/");
 
-    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Tester" })).toHaveAttribute("href", "/tester");
+    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Playground" })).toHaveAttribute("href", "/playground");
     expect(screen.getByRole("link", { name: "Rules" })).toHaveAttribute("href", "/rules");
-    expect(screen.getByRole("link", { name: "Log" })).toHaveAttribute("href", "/log");
-    expect(screen.getByRole("link", { name: "Debug" })).toHaveAttribute("href", "/debug");
+    expect(screen.getByRole("link", { name: "Traffic" })).toHaveAttribute("href", "/traffic");
+    expect(screen.getByRole("link", { name: "Inspector" })).toHaveAttribute("href", "/inspector");
   });
 
-  it("lists the sidebar entries in the order Dashboard, Log, Rule sets, Rules, Tester, Debug", () => {
+  it("lists the Monitor and Protect entries in order", () => {
     renderAt("/");
 
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("aria-label"))).toEqual([
-      "Dashboard",
-      "Log",
-      "Rule sets",
-      "Rules",
-      "Tester",
-      "Debug",
-    ]);
+    const order = (name: string) =>
+      within(screen.getByRole("navigation", { name }))
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("aria-label"));
+    expect(order("Monitor")).toEqual(["Overview", "Traffic"]);
+    expect(order("Protect")).toEqual(["Rules", "Rule sets", "Playground", "Inspector", "Relay routes"]);
   });
 
-  it("navigates to the Log page and shows its title", async () => {
+  it("navigates to the Traffic page and shows its title", async () => {
     renderAt("/");
 
-    fireEvent.click(screen.getByRole("link", { name: "Log" }));
+    fireEvent.click(screen.getByRole("link", { name: "Traffic" }));
 
-    expect(await screen.findByRole("heading", { name: "Log" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Log" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("heading", { level: 1, name: "Traffic" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Traffic" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("navigates to /tester and shows its placeholder title", () => {
+  it("navigates to /playground and shows its title", () => {
     renderAt("/");
 
-    fireEvent.click(screen.getByRole("link", { name: "Tester" }));
+    fireEvent.click(screen.getByRole("link", { name: "Playground" }));
 
-    expect(screen.getByRole("heading", { name: "Tester" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Tester" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1, name: "Playground" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Playground" })).toHaveAttribute("aria-current", "page");
   });
 
   it("shows the not-found page for an unknown route", () => {

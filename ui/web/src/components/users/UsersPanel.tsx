@@ -8,6 +8,7 @@ import { RoleSelect } from "@/components/users/RoleSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { deleteUser, listUsers, updateUser, type UserView } from "@/lib/api-users";
 import { localTime, relativeTime } from "@/lib/time";
@@ -69,19 +70,16 @@ export function UsersPanel() {
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-1">
-          <h1 className="text-xl font-semibold">Users</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            Accounts that sign in to this admin UI. Admins manage users and everything else; viewers can look but not
-            change anything.
-          </p>
-        </div>
-        <Button onClick={() => setCreating(true)} disabled={!canWrite} title={canWrite ? undefined : READ_ONLY_TIP}>
-          <Plus className="size-4" aria-hidden />
-          New user
-        </Button>
-      </div>
+      <PageHeader
+        title="Users"
+        purpose="Accounts that sign in to this admin UI, so only people you choose can see dry runs and change rules. Admins manage everything; viewers can look but not change anything."
+        actions={
+          <Button onClick={() => setCreating(true)} disabled={!canWrite} title={canWrite ? undefined : READ_ONLY_TIP}>
+            <Plus className="size-4" aria-hidden />
+            New user
+          </Button>
+        }
+      />
 
       {notice !== null && (
         <p role="alert" className="text-sm text-destructive">

@@ -73,7 +73,7 @@ describe("Documentation page", () => {
 
     expect(await screen.findByRole("heading", { name: "Performance notes", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Performance notes" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByTestId("page-section")).toHaveTextContent("Documentation");
+    expect(screen.getByRole("link", { name: "Docs" })).toHaveAttribute("aria-current", "page");
   });
 
   it("maps a relative doc link to /docs/<name> and opens it inside the page", async () => {

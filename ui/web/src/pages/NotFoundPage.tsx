@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/page-placeholder";
+import { PageHeader } from "@/components/ui/page-header";
 
 export function NotFoundPage() {
-  return <PagePlaceholder title="Page not found">There is no page at this address. Use the sidebar to go back.</PagePlaceholder>;
+  return <PageHeader title="Page not found" purpose="There is no page at this address. Use the sidebar to go back." />;
 }

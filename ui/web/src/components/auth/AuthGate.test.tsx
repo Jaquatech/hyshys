@@ -47,7 +47,7 @@ describe("sign-in gate", () => {
     renderApp("/");
 
     expect(await screen.findByText("Sign-in is off. Create the first admin account to turn it on.", undefined, { timeout: TIMEOUT })).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Monitor" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Sign in" })).not.toBeInTheDocument();
   });
 
@@ -65,7 +65,7 @@ describe("sign-in gate", () => {
     renderApp("/rules");
 
     expect(await screen.findByRole("heading", { name: "Sign in" }, { timeout: TIMEOUT })).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Monitor" })).not.toBeInTheDocument();
     expect(screen.queryByText("Sign-in is off. Create the first admin account to turn it on.")).not.toBeInTheDocument();
   });
 
@@ -91,9 +91,9 @@ describe("sign-in gate", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct-horse-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("navigation", { name: "Main" }, { timeout: TIMEOUT })).toBeInTheDocument();
+    expect(await screen.findByRole("navigation", { name: "Protect" }, { timeout: TIMEOUT })).toBeInTheDocument();
     expect(signedIn).toBe(true);
-    expect(screen.getByTestId("page-section")).toHaveTextContent("Rules");
+    expect(screen.getByRole("heading", { level: 1, name: "Rules" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account of alice" })).toBeInTheDocument();
     expect(calls[0]?.body).toEqual({ username: "alice", password: "correct-horse-1" });
   });
@@ -179,7 +179,7 @@ describe("sign-in gate", () => {
     renderApp("/clients");
 
     expect(await screen.findByRole("heading", { name: "Sign in" }, { timeout: TIMEOUT })).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Monitor" })).not.toBeInTheDocument();
   });
 
   it("offers a retry when the admin API can not be reached", async () => {

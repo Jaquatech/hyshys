@@ -54,7 +54,7 @@ export function AccountMenu() {
       </button>
 
       {open && (
-        <div role="menu" className="absolute bottom-full left-0 right-0 mb-1 grid gap-1 rounded-md border border-border bg-card p-1 shadow-md">
+        <div role="menu" className="absolute bottom-full left-0 right-0 mb-1 grid gap-1 rounded-md border border-border bg-popover p-1 shadow-md">
           <button
             type="button"
             role="menuitem"

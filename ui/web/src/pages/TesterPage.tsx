@@ -8,6 +8,7 @@ import { TextPanel } from "@/components/tester/TextPanel";
 import { useTesterRun } from "@/components/tester/use-tester-run";
 import { useTesterRules } from "@/components/tester/use-tester-rules";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { buildRunRules, enginePriority, formatNanos, type TesterRequest } from "@/lib/api-tester";
 import { byteLength, MAX_TEXT_BYTES, SAMPLE_TEXT, type DraftRule } from "@/lib/tester";
 import { cn } from "@/lib/utils";
@@ -58,7 +59,10 @@ export function TesterPage() {
   // scrolls inside itself. The cleaned output keeps a fixed height. Below lg everything stacks and the page scrolls.
   return (
     <div data-testid="tester-root" className="flex min-h-0 flex-1 flex-col gap-4 lg:h-full">
-      <h1 className="shrink-0 text-xl font-semibold">Tester</h1>
+      <PageHeader
+        title="Playground"
+        purpose="Type or paste text and see exactly what the provider would receive. Nothing typed here is saved or sent anywhere."
+      />
 
       <div
         data-testid="tester-columns"

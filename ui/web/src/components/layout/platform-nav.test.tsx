@@ -1,10 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
 
-// The shell polls /api/health and the Documentation and Version pages load their data; answer each path so the
-// tests stay offline.
+// The shell polls /api/health and the Docs and Version pages load their data; answer each path so the tests
+// stay offline.
 const ANSWERS: Record<string, unknown> = {
   "/api/health": { status: "ok", name: "hyshys-ui" },
   "/api/docs": [{ name: "readme", title: "HysHys" }],
@@ -33,64 +33,109 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function Where() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="where">{pathname + search}</div>;
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App />
+      <Where />
     </MemoryRouter>,
   );
 }
 
-describe("platform settings menu", () => {
-  it("lists the platform entries in a separate nav, in the given order", () => {
+function labels(nav: HTMLElement): (string | null)[] {
+  return within(nav).getAllByRole("link").map((link) => link.getAttribute("aria-label"));
+}
+
+describe("sidebar groups", () => {
+  it("has the groups Monitor, Protect and Platform in that order", () => {
     renderAt("/");
 
-    const platform = screen.getByRole("navigation", { name: "Platform settings" });
-    expect(within(platform).getAllByRole("link").map((link) => link.getAttribute("aria-label"))).toEqual([
-      "Clients",
-      "Users",
-      "Documentation",
-      "Version",
-    ]);
-    expect(within(platform).getByText("Platform settings")).toBeInTheDocument();
+    const navs = ["Monitor", "Protect", "Platform"].map((name) => screen.getByRole("navigation", { name }));
+    expect(labels(navs[0])).toEqual(["Overview", "Traffic"]);
+    expect(labels(navs[1])).toEqual(["Rules", "Rule sets", "Playground", "Inspector", "Relay routes"]);
+    expect(labels(navs[2])).toEqual(["Clients", "Connect a client", "Users", "Version", "Docs"]);
+    expect(navs[0].compareDocumentPosition(navs[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(navs[1].compareDocumentPosition(navs[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("keeps the main group before the platform group", () => {
+  it("tags Relay routes as Soon and Users not", () => {
     renderAt("/");
 
-    const main = screen.getByRole("navigation", { name: "Main" });
-    expect(within(main).getAllByRole("link").map((link) => link.getAttribute("aria-label"))).toEqual([
-      "Dashboard",
-      "Log",
-      "Rule sets",
-      "Rules",
-      "Tester",
-      "Debug",
-    ]);
-    const platform = screen.getByRole("navigation", { name: "Platform settings" });
-    expect(main.compareDocumentPosition(platform) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByRole("link", { name: "Relay routes" })).getByText("Soon")).toBeInTheDocument();
+    expect(within(screen.getByRole("link", { name: "Users" })).queryByText("Soon")).not.toBeInTheDocument();
   });
 
-  it("marks the current platform entry and shows its name in the header", () => {
+  it("marks the current entry and shows its page title", () => {
     renderAt("/clients");
 
     expect(screen.getByRole("link", { name: "Clients" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByTestId("page-section")).toHaveTextContent("Clients");
+    expect(screen.getByRole("heading", { level: 1, name: "Clients" })).toBeInTheDocument();
   });
 
-  it("finds the header label for /version in the platform list", () => {
-    renderAt("/version");
-
-    expect(screen.getByTestId("page-section")).toHaveTextContent("Version");
-    expect(screen.getByRole("link", { name: "Version" })).toHaveAttribute("href", "/version");
-  });
-
-  it("shows Documentation in the header for a document page", async () => {
+  it("shows Docs as current for a document page", async () => {
     renderAt("/docs/performance");
 
-    expect(screen.getByTestId("page-section")).toHaveTextContent("Documentation");
-    expect(screen.getByRole("link", { name: "Documentation" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Docs" })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByRole("link", { name: "HysHys" })).toHaveAttribute("href", "/docs/readme");
+  });
+
+  it("links /version from the Version entry", () => {
+    renderAt("/version");
+
+    expect(screen.getByRole("link", { name: "Version" })).toHaveAttribute("href", "/version");
+  });
+});
+
+describe("old paths", () => {
+  it.each([
+    ["/log?status=5xx&client=cli", "/traffic?status=5xx&client=cli"],
+    ["/tester", "/playground"],
+    ["/debug?client=cli", "/inspector?client=cli"],
+  ])("%s redirects to %s and keeps the query", async (from, to) => {
+    renderAt(from);
+
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(to));
+  });
+
+  it("renders the placeholder pages", () => {
+    renderAt("/connect");
+    expect(screen.getByRole("heading", { level: 1, name: "Connect a client" })).toBeInTheDocument();
+  });
+
+  it("renders the Soon page for Relay routes", () => {
+    renderAt("/routes");
+    expect(screen.getByRole("heading", { level: 1, name: "Relay routes" })).toBeInTheDocument();
+  });
+});
+
+describe("command menu", () => {
+  it("opens with Ctrl+K and goes to the first match on Enter", async () => {
+    renderAt("/traffic");
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const input = await screen.findByRole("combobox", { name: "Search pages, rules, clients" });
+    fireEvent.change(input, { target: { value: "rul" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/rules"));
+    expect(screen.getByTestId("where").textContent).not.toContain("rule-sets");
+  });
+
+  it("moves with the arrow keys", async () => {
+    renderAt("/traffic");
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const input = await screen.findByRole("combobox", { name: "Search pages, rules, clients" });
+    fireEvent.change(input, { target: { value: "rul" } });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/rule-sets"));
   });
 });
 
