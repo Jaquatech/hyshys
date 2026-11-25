@@ -50,6 +50,10 @@ var forwardedHeaders = []string{"Authorization", "Content-Type", "Accept", "Open
 
 var errTooLarge = errors.New("upstream response too large")
 
+// rejectNoKey answers a chat request without a valid proxy key while the "Require API key" switch is on.
+// The event carries no client name: an unidentified request has none.
+var rejectNoKey = rejection{http.StatusUnauthorized, "authentication_error", "a valid API key is required", "rejected", "api key required"}
+
 // EventLogger receives one event per live chat request and one payload per debug request.
 // *store.Store implements it.
 type EventLogger interface {
@@ -82,6 +86,9 @@ type Options struct {
 	TouchKey func(id int64) error
 	// UpstreamKey is sent upstream as Bearer for requests identified by a mapped key. Empty -> no Authorization.
 	UpstreamKey string
+	// RequireKey reports whether requests without a valid proxy key are refused (the "Require API key" switch),
+	// checked on every request. *ruleset.Set satisfies it through RequireKey. nil -> off.
+	RequireKey func() bool
 }
 
 // identity is who sent a request. KeyMatched is true when a proxy key (from the database or ClientKeys)
@@ -173,9 +180,18 @@ func withDefaults(o Options) Options {
 	return o
 }
 
+// keyRefused reports whether the switch refuses a request from who: it is on and no proxy key identified who.
+func (h *handler) keyRefused(who identity) bool {
+	return h.o.RequireKey != nil && h.o.RequireKey() && !who.KeyMatched
+}
+
 func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	start := h.o.Now()
 	who := h.resolve(r)
+	if h.keyRefused(who) {
+		h.reject(w, start, identity{}, "", rejectNoKey)
+		return
+	}
 	req, rej := parseChat(w, r)
 	model := ""
 	if req != nil {
@@ -244,6 +260,9 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 // reject answers a refused live request and logs it as an event. Nothing was forwarded, so there is
 // no upstream, no session and no hits.
 func (h *handler) reject(w http.ResponseWriter, start time.Time, who identity, model string, rej rejection) {
+	if rej.status == http.StatusUnauthorized {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+	}
 	writeError(w, rej.status, rej.message, rej.typ)
 	h.logEvent(store.Event{
 		Client:      who.Client,
@@ -323,11 +342,16 @@ func statusError(status int) string {
 }
 
 func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
+	start := h.o.Now()
+	who := h.resolve(r)
+	if h.keyRefused(who) {
+		h.reject(w, start, identity{}, "", rejectNoKey)
+		return
+	}
 	req, ok := readChat(w, r)
 	if !ok {
 		return
 	}
-	who := h.resolve(r)
 	// A throw-away session: placeholders always start at 1 and live sessions are untouched.
 	sc := newScrubber(h.rulesFor(who.Client), h.o.Sessions.Detached())
 	doc, err := h.extract.Open(req.messages)

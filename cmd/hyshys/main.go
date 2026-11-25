@@ -147,6 +147,7 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 		KeyFor:        set.KeyFor,
 		TouchKey:      st.TouchClientKey,
 		UpstreamKey:   cfg.UpstreamKey,
+		RequireKey:    set.RequireKey,
 	}
 	live = withRoutes("hyshys-live", proxy.NewLive(opts), false)
 	debug = withRoutes("hyshys-debug", proxy.NewDebug(opts), true)
