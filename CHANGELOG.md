@@ -29,6 +29,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Updated `@fastify/static` to 10.x and `react-router-dom` to 7.x to fix reported security advisories.
 - Version page is split into Version history and System information tabs; the history is shown in a release-notes layout.
 - README examples use PowerShell-safe `Invoke-RestMethod`; CI audits production npm dependencies.
+- On the Clients page a click anywhere on a client row opens its keys (the arrow button still works).
 
 ## [0.0.1] - 2026-11-24
 

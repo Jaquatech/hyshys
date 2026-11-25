@@ -36,13 +36,24 @@ export function ClientTable({ clients, expanded, onToggle, onNewKey, onRevoke }:
           const detailId = `client-keys-${client.name}`;
           return (
             <Fragment key={client.name}>
-              <TableRow>
+              <TableRow
+                className="cursor-pointer"
+                onClick={() => {
+                  // A drag that selected text is not a click.
+                  if (window.getSelection()?.toString()) return;
+                  onToggle(client.name);
+                }}
+              >
                 <TableCell>
                   <button
                     type="button"
                     aria-expanded={open}
                     aria-controls={detailId}
-                    onClick={() => onToggle(client.name)}
+                    onClick={(event) => {
+                      // The row handles the click; the arrow must toggle once, so stop it here.
+                      event.stopPropagation();
+                      onToggle(client.name);
+                    }}
                     className="flex items-center gap-2 rounded-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
@@ -50,7 +61,11 @@ export function ClientTable({ clients, expanded, onToggle, onNewKey, onRevoke }:
                   </button>
                 </TableCell>
                 <TableCell>
-                  <Link to="/rule-sets" className="text-primary hover:underline">
+                  <Link
+                    to="/rule-sets"
+                    className="text-primary hover:underline"
+                    onClick={(event) => event.stopPropagation()}
+                  >
                     {client.rule_set}
                   </Link>
                 </TableCell>
