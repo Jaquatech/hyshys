@@ -319,8 +319,8 @@ describe("inspector: polling", () => {
     const fetchMock = stubApi({ runs: () => ({ items, next_before: null }) });
     renderDebugPage();
     await flush();
-    fireEvent.click(screen.getAllByRole("option")[1]);
-    expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(within(await runList()).getAllByRole("option")[1]);
+    expect(within(await runList()).getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
     expect(within(await detail()).getByRole("heading", { name: /^Dry run #1/ })).toBeInTheDocument();
     const before = debugUrls(fetchMock).length;
 
@@ -328,7 +328,7 @@ describe("inspector: polling", () => {
     await advance(5_000);
 
     expect(debugUrls(fetchMock)).toHaveLength(before + 1);
-    const options = screen.getAllByRole("option");
+    const options = within(await runList()).getAllByRole("option");
     expect(options).toHaveLength(3);
     // The picked run (#1) moved down to the third row and is still the one open.
     expect(options[2]).toHaveAttribute("aria-selected", "true");
