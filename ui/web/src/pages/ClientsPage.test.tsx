@@ -49,6 +49,7 @@ type Routes = Record<string, (body: unknown) => Reply>;
 function routes(extra: Routes = {}, overview: ClientOverview[] = OVERVIEW): Routes {
   return {
     "GET /api/client-keys": () => ({ status: 200, body: overview }),
+    "GET /api/settings/require-key": () => ({ status: 200, body: { enabled: false } }),
     ...extra,
   };
 }
@@ -102,7 +103,10 @@ describe("ClientsPage", () => {
     const cli = rowOf("cli");
     expect(within(cli).getByText("never")).toBeInTheDocument();
     expect(within(cli).getByRole("link", { name: "default" })).toBeInTheDocument();
-    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /api/client-keys"]);
+    expect(calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([
+      "GET /api/client-keys",
+      "GET /api/settings/require-key",
+    ]);
   });
 
   it("shows the keys of a client when its row is opened, revoked ones included, never a hash", async () => {
@@ -210,11 +214,14 @@ describe("ClientsPage", () => {
     renderPage();
     expect(await screen.findByText("No clients yet.", undefined, { timeout: TIMEOUT })).toBeInTheDocument();
     expect(screen.getByText(/HYSHYS_CLIENT_KEYS/)).toBeInTheDocument();
-    expect(calls).toHaveLength(1);
+    expect(calls.filter((c) => c.path === "/api/client-keys")).toHaveLength(1);
   });
 
   it("shows the server's message when the list cannot be loaded", async () => {
-    calls = stubApi({ "GET /api/client-keys": () => ({ status: 500, body: { error: "database is locked" } }) });
+    calls = stubApi({
+      "GET /api/client-keys": () => ({ status: 500, body: { error: "database is locked" } }),
+      "GET /api/settings/require-key": () => ({ status: 200, body: { enabled: false } }),
+    });
     renderPage();
     expect(await screen.findByRole("alert", undefined, { timeout: TIMEOUT })).toHaveTextContent(
       "Could not load clients: database is locked",

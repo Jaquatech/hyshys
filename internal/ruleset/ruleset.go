@@ -15,13 +15,14 @@ import (
 	"hyshys/internal/store"
 )
 
-// Source is where rule rows, rule sets, client assignments, proxy keys and the change counter come from.
-// *store.Store satisfies it.
+// Source is where rule rows, rule sets, client assignments, proxy keys, settings and the change counter come
+// from. *store.Store satisfies it.
 type Source interface {
 	ListRules() ([]store.RuleRow, error)
 	ListRuleSets() ([]store.RuleSetRow, error)
 	ListClientRuleSets() (map[string]int64, error)
 	ListActiveClientKeys() ([]store.ClientKeyRow, error)
+	RequireAPIKey() (bool, error)
 	DataVersion() (int64, error)
 }
 
@@ -38,6 +39,7 @@ type state struct {
 	sets     map[int64][]rules.Rule // rules per rule set id, shared compiled rules
 	clients  map[string]int64       // client name -> rule set id
 	keys     map[string]KeyRef      // SHA-256 hex of an active key -> its client
+	require  bool                   // the "Require API key" switch
 	errs     []string
 	version  int64
 }
@@ -87,6 +89,10 @@ func (s *Set) Refresh() (bool, error) {
 	keys := make(map[string]KeyRef, len(keyRows))
 	for _, k := range keyRows {
 		keys[k.KeyHash] = KeyRef{ID: k.ID, Client: k.Client}
+	}
+	require, err := s.src.RequireAPIKey()
+	if err != nil {
+		return false, fmt.Errorf("ruleset: read require api key: %w", err)
 	}
 
 	// Each enabled row is compiled once. Rows that fail to build are reported and left out of every set.
@@ -139,6 +145,7 @@ func (s *Set) Refresh() (bool, error) {
 		sets:     sets,
 		clients:  clients,
 		keys:     keys,
+		require:  require,
 		errs:     msgs,
 		version:  version,
 	})
@@ -181,6 +188,13 @@ func (s *Set) KeyFor(tokenHash string) (KeyRef, bool) {
 	}
 	ref, ok := cur.keys[tokenHash]
 	return ref, ok
+}
+
+// RequireKey reports whether requests without a valid proxy key are refused (the "Require API key" switch).
+// It is false before the first load. The read is lock-free.
+func (s *Set) RequireKey() bool {
+	cur := s.cur.Load()
+	return cur != nil && cur.require
 }
 
 // Status reports the data version of the current snapshot, how many rules loaded, and the build errors.

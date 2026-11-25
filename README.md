@@ -127,6 +127,21 @@ newline is hashed. Keep the key out of shared files and shell history.
 `HYSHYS_CLIENT_KEYS` keeps working as the fallback: its keys are checked after the database. When a key is in both,
 the database wins. `HYSHYS_UPSTREAM_KEY` is sent upstream for keys of either kind.
 
+#### Require API key
+
+The Clients page has a "Require API key" switch, stored in the `settings` table as `require_api_key` (`1` on, `0` off;
+no row means off). It is off by default, so nothing changes until it is turned on. When it is on, the live and debug
+listeners accept a chat request only when its Bearer token is a valid, active key (a database key or a
+`HYSHYS_CLIENT_KEYS` key). Any other chat request is refused with HTTP 401, the body
+`{"error":{"message":"a valid API key is required","type":"authentication_error"}}` and a `WWW-Authenticate: Bearer`
+header. That covers a missing key, a wrong or revoked key, and a request that only sends `X-HysHys-Client`. Nothing is
+forwarded and the request body is not read. The refusal is logged as a `rejected` event with the reason
+`api key required` and no client name. `/health`, `/version` and `GET /v1/models` are not affected.
+
+Turning the switch on asks for confirmation and shows the number of active database keys; with 0 keys every client is
+locked out unless its keys come from `HYSHYS_CLIENT_KEYS`. The change takes effect within about a second, without a
+restart. To turn it on by hand: `UPDATE settings SET value = '1' WHERE key = 'require_api_key';` (and `'0'` to turn it off).
+
 ## License
 
 MIT

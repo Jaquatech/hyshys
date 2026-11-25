@@ -4,6 +4,7 @@ import { ClientTable } from "@/components/clients/ClientTable";
 import { KeyShownDialog } from "@/components/clients/KeyShownDialog";
 import { keyName } from "@/components/clients/clients-model";
 import { NewKeyDialog } from "@/components/clients/NewKeyDialog";
+import { RequireKeyCard } from "@/components/clients/RequireKeyCard";
 import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -69,8 +70,14 @@ export function ClientsPage() {
     }
   };
 
+  // Active database keys across all clients: what the "Require API key" confirmation reports. Null until loaded.
+  const activeKeys =
+    clients === null ? null : clients.reduce((n, c) => n + c.keys.filter((k) => k.revoked_at === null).length, 0);
+
   return (
     <div className="grid gap-4">
+      <RequireKeyCard activeKeys={activeKeys} />
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-1">
           <h1 className="text-xl font-semibold">Clients</h1>

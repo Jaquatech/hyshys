@@ -1323,3 +1323,51 @@ test("GET /api/client-keys lists a client that only has recent events", () =>
       ["fresh"],
     );
   }));
+
+test("require API key switch: default off, PUT then GET, strict body", () =>
+  withEnv(async ({ app }) => {
+    const initial = await app.inject({ method: "GET", url: "/api/settings/require-key" });
+    assert.equal(initial.statusCode, 200);
+    assert.deepEqual(initial.json(), { enabled: false });
+
+    const on = await app.inject({ method: "PUT", url: "/api/settings/require-key", payload: { enabled: true } });
+    assert.equal(on.statusCode, 200);
+    assert.deepEqual(on.json(), { enabled: true, active_keys: 0 });
+    const read = await app.inject({ method: "GET", url: "/api/settings/require-key" });
+    assert.deepEqual(read.json(), { enabled: true });
+
+    const off = await app.inject({ method: "PUT", url: "/api/settings/require-key", payload: { enabled: false } });
+    assert.equal(off.statusCode, 200);
+    assert.deepEqual(off.json(), { enabled: false });
+    const back = await app.inject({ method: "GET", url: "/api/settings/require-key" });
+    assert.deepEqual(back.json(), { enabled: false });
+
+    const badBodies: string[] = [
+      '{}',
+      '{"enabled":"true"}',
+      '{"enabled":1}',
+      '{"enabled":true,"extra":1}',
+      "[true]",
+      '"on"',
+    ];
+    for (const payload of badBodies) {
+      const bad = await app.inject({
+        method: "PUT",
+        url: "/api/settings/require-key",
+        payload,
+        headers: { "content-type": "application/json" },
+      });
+      assert.equal(bad.statusCode, 400, `payload ${JSON.stringify(payload)} must be refused`);
+    }
+  }));
+
+test("require API key switch: enabling reports active keys, revoked keys are not counted", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO client_keys (client, key_hash, key_prefix) VALUES
+      ('agentdesk', 'h1', 'hh_aaaaa'),
+      ('reporter', 'h2', 'hh_bbbbb')`);
+    db.exec(`INSERT INTO client_keys (client, key_hash, key_prefix, revoked_at) VALUES
+      ('gone', 'h3', 'hh_ccccc', datetime('now'))`);
+    const on = await app.inject({ method: "PUT", url: "/api/settings/require-key", payload: { enabled: true } });
+    assert.deepEqual(on.json(), { enabled: true, active_keys: 2 });
+  }));

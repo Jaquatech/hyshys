@@ -94,3 +94,11 @@ CREATE TABLE IF NOT EXISTS client_keys (
   revoked_at   TEXT                                -- NULL while the key is active
 );
 CREATE INDEX IF NOT EXISTS idx_client_keys_client ON client_keys(client);
+
+-- Platform settings, one row per key. A missing row means the default. require_api_key: value 1 = requests
+-- without a valid proxy key are rejected with 401; 0 (or no row) = off. The admin API writes it, the proxy reads it.
+CREATE TABLE IF NOT EXISTS settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
