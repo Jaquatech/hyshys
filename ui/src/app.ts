@@ -4,7 +4,9 @@ import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { registerAuthGuard } from "./auth/guard.js";
 import { ApiError } from "./http.js";
+import { registerAuth } from "./routes/auth.js";
 import { registerDebug } from "./routes/debug.js";
 import { registerClientKeys } from "./routes/client-keys.js";
 import { registerDocs } from "./routes/docs.js";
@@ -17,6 +19,7 @@ import { registerSessions } from "./routes/sessions.js";
 import { registerSettings } from "./routes/settings.js";
 import { registerStats } from "./routes/stats.js";
 import { registerTestRelay } from "./routes/test.js";
+import { registerUsers } from "./routes/users.js";
 import { registerVersion } from "./routes/version.js";
 
 export interface AppDeps {
@@ -54,8 +57,12 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
     return reply.code(status).send({ error: badJson ? "body is not valid JSON" : err.message });
   });
 
+  // The sign-in guard is registered before any route, so it covers all of them (no-op while no users exist).
+  registerAuthGuard(app, deps.db);
   app.get("/api/health", async () => ({ status: "ok", name: "hyshys-ui" }));
 
+  registerAuth(app, deps.db);
+  registerUsers(app, deps.db);
   registerRules(app, deps.db);
   registerRuleSets(app, deps.db);
   registerClientKeys(app, deps.db);

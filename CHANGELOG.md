@@ -9,6 +9,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 - "Platform settings" menu group at the bottom of the sidebar (Clients, Users, Documentation, Version). Users is a placeholder page without API calls; Clients is a real page (see below).
 - Proxy `/version` reports the commit and build time.
+- Admin sign-in in the admin API: users with roles `admin` and `viewer`, sessions in a `HttpOnly` cookie (7 days), `GET /api/auth/status`, `POST /api/auth/setup|login|logout|password`, admin-only `GET|POST /api/users`, `PATCH|DELETE /api/users/:id`. Sign-in is enforced only once a user exists; with no users the API stays open. See README "Admin sign-in".
 - Admin API: `GET /api/docs`, `GET /api/docs/:name` (allowlisted README and docs), `GET /api/version` (admin UI and proxy builds), `GET /api/changelog`.
 - Documentation page (`/docs`, `/docs/:name`): README and the docs rendered as Markdown (no raw HTML, external links in a new tab, relative doc links stay in the page). Version page (`/version`): admin UI and proxy builds side by side, and the version history from the changelog.
 - Sidebar version line under the health indicator (`v<version> · <commit>`, linking to the Version page), with an amber dot when the proxy reports another version.

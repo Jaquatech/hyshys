@@ -12,6 +12,7 @@ export class ApiError extends Error {
 
 export const badRequest = (message: string): ApiError => new ApiError(400, message);
 export const notFound = (message: string): ApiError => new ApiError(404, message);
+export const conflict = (message: string): ApiError => new ApiError(409, message);
 
 const DIGITS = /^\d+$/;
 
