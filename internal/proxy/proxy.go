@@ -118,6 +118,9 @@ type handler struct {
 	o        Options
 	upstream string    // host of o.Upstream, parsed once; empty when it does not parse
 	extract  Extractor // the body format of the chat endpoints
+	// streamClient forwards streamed requests. It has no total timeout, since a stream can be long; the idle
+	// watch in streamChat cuts a silent one instead. It shares the transport of o.Client.
+	streamClient *http.Client
 
 	touchMu sync.Mutex
 	touched map[int64]time.Time // database key id -> when last_used_at was last written
@@ -125,7 +128,13 @@ type handler struct {
 
 func newHandler(o Options) *handler {
 	o = withDefaults(o)
-	return &handler{o: o, upstream: upstreamHost(o.Upstream), extract: openAIChat{}, touched: make(map[int64]time.Time)}
+	return &handler{
+		o:            o,
+		upstream:     upstreamHost(o.Upstream),
+		extract:      openAIChat{},
+		streamClient: &http.Client{Transport: o.Client.Transport},
+		touched:      make(map[int64]time.Time),
+	}
 }
 
 // placeholderHint is the hint for a placeholder format: PlaceholderHint for the default format, else the same
@@ -200,9 +209,6 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	if rej == nil && len(req.messages) == 0 {
 		rej = &rejectNoMessages
 	}
-	if rej == nil && req.stream {
-		rej = &rejectStreaming
-	}
 	if rej != nil {
 		h.reject(w, start, who, model, *rej)
 		return
@@ -236,12 +242,16 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 
 	var status int
 	var class, detail string
-	resp, err := h.forward(r, who, http.MethodPost, chatPath, body)
-	if err != nil {
-		status = writeUnreachable(w)
-		class, detail = transportFailure(err)
+	if req.stream {
+		status, class, detail = h.streamChat(w, r, who, sess, body)
 	} else {
-		status, class, detail = relay(w, resp, sess)
+		resp, err := h.forward(h.o.Client, r, who, http.MethodPost, chatPath, body)
+		if err != nil {
+			status = writeUnreachable(w)
+			class, detail = transportFailure(err)
+		} else {
+			status, class, detail = relay(w, resp, sess)
+		}
 	}
 	h.logEvent(store.Event{
 		SessionID:   id,
@@ -275,7 +285,7 @@ func (h *handler) reject(w http.ResponseWriter, start time.Time, who identity, m
 }
 
 func (h *handler) models(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.forward(r, h.resolve(r), http.MethodGet, modelsPath, nil)
+	resp, err := h.forward(h.o.Client, r, h.resolve(r), http.MethodGet, modelsPath, nil)
 	if err != nil {
 		writeUnreachable(w)
 		return
@@ -385,10 +395,10 @@ func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
 	writeBody(w, http.StatusOK, "application/json", []byte(`{"status":"ok"}`))
 }
 
-// forward sends one request to the upstream, copying only the allowed client headers. A request
+// forward sends one request to the upstream with client, copying only the allowed client headers. A request
 // identified by a mapped proxy key never sends that key upstream: Authorization is replaced by the
 // upstream key, or dropped when none is configured.
-func (h *handler) forward(r *http.Request, who identity, method, path string, body []byte) (*http.Response, error) {
+func (h *handler) forward(client *http.Client, r *http.Request, who identity, method, path string, body []byte) (*http.Response, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -411,7 +421,7 @@ func (h *handler) forward(r *http.Request, who identity, method, path string, bo
 	if method == http.MethodPost && req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	return h.o.Client.Do(req)
+	return client.Do(req)
 }
 
 func (h *handler) logEvent(e store.Event) {

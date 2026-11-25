@@ -300,24 +300,6 @@ func TestLiveContentParts(t *testing.T) {
 	}
 }
 
-func TestLiveStreamingIsNotForwarded(t *testing.T) {
-	up, url := startUpstream(t, 200, `{}`)
-	log := &fakeLog{}
-	h := proxy.NewLive(options(url, log))
-
-	body := `{"model":"m","stream":true,"messages":[{"role":"user","content":"hi"}]}`
-	rec := do(t, h, http.MethodPost, "/v1/chat/completions", body, nil)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("status = %d, want 501", rec.Code)
-	}
-	if !strings.Contains(rec.Body.String(), "not_implemented") {
-		t.Errorf("body = %s", rec.Body.String())
-	}
-	if n := len(up.requests()); n != 0 {
-		t.Errorf("upstream requests = %d, want 0", n)
-	}
-}
-
 func TestLiveUpstreamErrorIsPassedThrough(t *testing.T) {
 	const upstreamBody = `{"error":"slow down"}`
 	_, url := startUpstream(t, http.StatusTooManyRequests, upstreamBody)

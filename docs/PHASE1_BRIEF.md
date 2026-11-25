@@ -17,10 +17,10 @@ forwards to a configurable upstream, and restores the original values in the res
 3. **Session mapping** (`internal/session`): in-memory store, original <-> placeholder, per-session TTL
    (default 30 min), same original value always maps to the same placeholder within a session.
    Reverse substitution function with tests.
-4. **Handler** `POST /v1/chat/completions` (non-streaming only): anonymize every `messages[].content`
+4. **Handler** `POST /v1/chat/completions`: anonymize every `messages[].content`
    string, forward to `HYSHYS_UPSTREAM + /v1/chat/completions` using the client's `Authorization`
    header as-is (never store keys), deanonymize `choices[].message.content`, return the response.
-   Return upstream errors unchanged. Reject `"stream": true` with a clear 501 JSON error for now.
+   Return upstream errors unchanged. Streaming (`"stream": true`) is relayed as SSE with placeholders restored (see README, "Streaming"); it was a 501 in phase 1.
 5. **`GET /v1/models`**: pass through to upstream.
 6. **SQLite logging**: open `HYSHYS_DB`, apply `db/schema.sql` (embed it), write one row to `events`
    per request (client, model, hits, status, duration_ms). Never log prompt text or mappings.

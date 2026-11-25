@@ -53,6 +53,13 @@ Status: early development (Phase 1, core proxy).
    Add an `Authorization` header to the live example too if your upstream needs one. The debug payload is the cleaned messages
    without the placeholder hint; the hint is added only on the live path.
 
+   Streaming (`"stream": true`) works on the live listener. The request is cleaned the same way and the reply is relayed
+   event by event, with placeholders restored, even when one is split across events. To do that the proxy holds back
+   only the end of the text while it could still become a placeholder (for example `<EMA`), so a short delay is possible
+   there; text such as `a < b` is not held. Held text is written as a last event before `[DONE]`. A stream has no total
+   time limit; the proxy gives up after 5 minutes without any bytes from the upstream. The debug listener answers a
+   streamed request with `{"status":"ok"}`, as it does for any other.
+
 4. Build a binary:
 
    ```powershell

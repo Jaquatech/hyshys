@@ -28,7 +28,7 @@ type Session struct {
 	byValue       map[pair]string
 	byPlaceholder map[string]string
 	counters      map[string]int
-	replacer      *strings.Replacer // built from byPlaceholder by Restore; nil when stale (guarded by mu)
+	index         *restoreIndex // built from byPlaceholder by Restore; nil when stale (guarded by mu)
 }
 
 type pair struct {
@@ -140,7 +140,7 @@ func (x *Session) Placeholder(label, original string) string {
 	ph := Render(x.format, label, x.counters[label])
 	x.byValue[k] = ph
 	x.byPlaceholder[ph] = original
-	x.replacer = nil
+	x.index = nil
 	return ph
 }
 
@@ -152,24 +152,65 @@ func (x *Session) Restore(text string) string {
 	if x.prefix != "" && !strings.Contains(text, x.prefix) {
 		return text
 	}
+	return x.restoreWith(x.restoreIndex(), text)
+}
 
+// restoreIndex returns the current index, building it when a placeholder was added since the last build.
+func (x *Session) restoreIndex() *restoreIndex {
 	x.mu.Lock()
-	if len(x.byPlaceholder) == 0 {
-		x.mu.Unlock()
+	defer x.mu.Unlock()
+	if x.index == nil {
+		x.index = buildIndex(x.byPlaceholder)
+	}
+	return x.index
+}
+
+// restoreWith replaces the placeholders in text using ix. An index is never changed once built, so it is
+// safe to use without the mutex.
+func (x *Session) restoreWith(ix *restoreIndex, text string) string {
+	if ix.replacer == nil {
 		return text
 	}
-	if x.replacer == nil {
-		args := make([]string, 0, 2*len(x.byPlaceholder))
-		for ph, original := range x.byPlaceholder {
-			args = append(args, ph, original)
-		}
-		x.replacer = strings.NewReplacer(args...)
-	}
-	r := x.replacer
-	x.mu.Unlock()
+	return ix.replacer.Replace(text)
+}
 
-	// A strings.Replacer is safe for concurrent use, so the mutex is not held while replacing.
-	return r.Replace(text)
+// restoreIndex is what Restore and the stream restorer need for one set of placeholders.
+type restoreIndex struct {
+	replacer *strings.Replacer // nil when the session has no placeholders
+	// prefixes holds every proper prefix of every placeholder: the only text a stream may still have to hold back.
+	prefixes map[string]struct{}
+	maxLen   int // length in bytes of the longest placeholder
+}
+
+func buildIndex(byPlaceholder map[string]string) *restoreIndex {
+	ix := &restoreIndex{prefixes: make(map[string]struct{})}
+	if len(byPlaceholder) == 0 {
+		return ix
+	}
+	args := make([]string, 0, 2*len(byPlaceholder))
+	for ph, original := range byPlaceholder {
+		args = append(args, ph, original)
+		for i := 1; i < len(ph); i++ {
+			ix.prefixes[ph[:i]] = struct{}{}
+		}
+		if len(ph) > ix.maxLen {
+			ix.maxLen = len(ph)
+		}
+	}
+	ix.replacer = strings.NewReplacer(args...)
+	return ix
+}
+
+// holdLen returns the length in bytes of the longest suffix of text that is a proper prefix of a placeholder,
+// 0 when there is none.
+func (ix *restoreIndex) holdLen(text string) int {
+	longest := min(len(text), ix.maxLen-1)
+	for k := longest; k >= 1; k-- {
+		if _, ok := ix.prefixes[text[len(text)-k:]]; ok {
+			return k
+		}
+	}
+	return 0
 }
 
 // Len reports the number of distinct (label, original) pairs in the session.
