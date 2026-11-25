@@ -326,6 +326,42 @@ describe("rule sets matrix: new and deleted sets", () => {
     expect(callsOf(calls, "POST")).toHaveLength(0);
   });
 
+  it("Remove on a new rule set drops its column and the bar goes away when nothing else changed", async () => {
+    const calls = stubApi(routes());
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "New rule set" }, SLOW));
+    expect(saveButton()).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Remove the new rule set" }));
+    expect(screen.queryByRole("textbox", { name: "Name of the new rule set" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+    expect(callsOf(calls, "POST")).toHaveLength(0);
+  });
+
+  it("Remove on a new rule set sends back its clients and keeps other edits saving without the new set", async () => {
+    const calls = stubApi(
+      routes({ "PUT /api/rule-sets/2": () => ({ status: 200, body: { ...OPS, rule_ids: [1, 2], moved: [] } }) }),
+    );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "New rule set" }, SLOW));
+    const field = screen.getByRole("combobox", { name: "Add client to the new rule set" });
+    fireEvent.change(field, { target: { value: "web" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(screen.getByRole("button", { name: "Remove web from the new rule set" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove web from Support" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove the new rule set" }));
+    expect(screen.getByRole("button", { name: "Remove web from Support" })).toBeInTheDocument();
+    fireEvent.click(await cell("Card", "Ops"));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1), SLOW);
+    expect(callsOf(calls, "PUT")[0].path).toBe("/api/rule-sets/2");
+    expect(callsOf(calls, "PUT")[0].body).toEqual({ name: "Ops", rule_ids: [1, 2], clients: ["agentdesk"] });
+    expect(callsOf(calls, "POST")).toHaveLength(0);
+  });
+
   it("Rename in the column menu changes the set's name in the PUT", async () => {
     const calls = stubApi(
       routes({ "PUT /api/rule-sets/3": () => ({ status: 200, body: { ...SUPPORT, name: "Help", moved: [] } }) }),

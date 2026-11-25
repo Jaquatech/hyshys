@@ -184,6 +184,22 @@ export function unassignClient(columns: readonly Column[], drafts: Drafts, key: 
   return updateColumn(columns, drafts, key, (d) => ({ ...d, clients: d.clients.filter((c) => c !== client) }));
 }
 
+// Removes a column added with "New rule set". Its draft goes, and each client it held goes back to the saved set it
+// came from (assignClient only moved it in the draft, so nothing else has to be undone).
+export function removeNew(columns: readonly Column[], drafts: Drafts, key: string): Drafts {
+  const { [key]: _gone, ...rest } = drafts;
+  const column = columns.find((c) => c.key === key);
+  if (column === undefined) return rest;
+  let next: Drafts = rest;
+  for (const client of column.draft.clients) {
+    const home = columns.find((c) => c.base !== null && c.base.clients.includes(client));
+    if (home === undefined) continue;
+    const current = next[home.key] ?? home.draft;
+    next = { ...next, [home.key]: { ...current, clients: addClient(current.clients, client) } };
+  }
+  return next;
+}
+
 function diffCount<T extends string | number>(a: readonly T[], b: readonly T[]): number {
   return a.filter((x) => !b.includes(x)).length + b.filter((x) => !a.includes(x)).length;
 }

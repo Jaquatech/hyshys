@@ -16,6 +16,7 @@ import {
   movedNotice,
   newKey,
   planProblem,
+  removeNew,
   renameSet,
   savePlan,
   setKey,
@@ -263,6 +264,15 @@ export function RuleSetsInbox() {
         }}
         onAddClient={addClient}
         onRemoveClient={(key, client) => setDrafts(unassignClient(columns, drafts, key, client))}
+        onRemoveNew={(key) => {
+          setDrafts(removeNew(columns, drafts, key));
+          setNewKeys((keys) => keys.filter((k) => k !== key));
+          setInputs((prev) => {
+            const { [key]: _gone, ...rest } = prev;
+            return rest;
+          });
+          setClientNote((note) => (note?.key === key ? null : note));
+        }}
         onRequestDelete={(set) => {
           setDeleteError(null);
           setDeleteTarget(set);

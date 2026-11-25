@@ -30,6 +30,7 @@ interface RuleSetMatrixProps {
   onInput: (key: string, text: string) => void;
   onAddClient: (key: string) => void;
   onRemoveClient: (key: string, client: string) => void;
+  onRemoveNew: (key: string) => void;
   onRequestDelete: (set: RuleSet) => void;
   onAddSet: () => void;
 }
@@ -48,6 +49,7 @@ export function RuleSetMatrix({
   onInput,
   onAddClient,
   onRemoveClient,
+  onRemoveNew,
   onRequestDelete,
   onAddSet,
 }: RuleSetMatrixProps) {
@@ -117,6 +119,17 @@ export function RuleSetMatrix({
                         />
                       ) : (
                         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
+                      )}
+                      {fresh && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Remove the new rule set"
+                          title="Remove the new rule set"
+                          onClick={() => onRemoveNew(column.key)}
+                        >
+                          <X />
+                        </Button>
                       )}
                       {locked && <Lock aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
                       {!locked && column.base !== null && column.base.id !== null && (
