@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -102,11 +103,18 @@ interface KeysOfProps {
 
 // The keys of one client: a heading with "New key", then one line per key (revoked keys included).
 function KeysOf({ client, onNewKey, onRevoke }: KeysOfProps) {
+  const canWrite = useCanWrite();
   return (
     <div className="grid gap-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold">Keys for {client.name}</p>
-        <Button size="sm" variant="outline" onClick={() => onNewKey(client.name)}>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => onNewKey(client.name)}
+          disabled={!canWrite}
+          title={canWrite ? undefined : READ_ONLY_TIP}
+        >
           <Plus className="size-4" aria-hidden />
           New key
         </Button>
@@ -140,6 +148,8 @@ function KeysOf({ client, onNewKey, onRevoke }: KeysOfProps) {
                     variant="destructive"
                     className="ml-auto"
                     aria-label={`Revoke key ${prefixText(key.prefix)}`}
+                    disabled={!canWrite}
+                    title={canWrite ? undefined : READ_ONLY_TIP}
                     onClick={() => onRevoke(key, client.name)}
                   >
                     Revoke

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
+import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
 import { ClientTable } from "@/components/clients/ClientTable";
 import { KeyShownDialog } from "@/components/clients/KeyShownDialog";
 import { keyName } from "@/components/clients/clients-model";
@@ -25,6 +26,7 @@ interface RevokeTarget {
 // Clients and their API keys (ui/src/routes/client-keys.ts). The list is reloaded after every action.
 // A new key is shown once, from component state only: closing its dialog drops it.
 export function ClientsPage() {
+  const canWrite = useCanWrite();
   const [clients, setClients] = useState<ClientOverview[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -86,7 +88,11 @@ export function ClientsPage() {
             stored only as a hash.
           </p>
         </div>
-        <Button onClick={() => setNewKeyFor({})}>
+        <Button
+          onClick={() => setNewKeyFor({})}
+          disabled={!canWrite}
+          title={canWrite ? undefined : READ_ONLY_TIP}
+        >
           <Plus className="size-4" aria-hidden />
           New client
         </Button>

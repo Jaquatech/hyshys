@@ -94,12 +94,13 @@ describe("platform settings menu", () => {
   });
 });
 
-describe("placeholder pages", () => {
-  it("renders the Users page with its description and a Coming soon badge", () => {
+describe("Users page", () => {
+  it("renders the Users page without the Coming soon badge", async () => {
     renderAt("/users");
 
     expect(screen.getByRole("heading", { name: "Users" })).toBeInTheDocument();
-    expect(screen.getByText("Coming soon")).toBeInTheDocument();
-    expect(screen.getByText("Admin sign-in and roles. The admin UI has no login yet.")).toBeInTheDocument();
+    expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
+    // The users list is not in ANSWERS, so the page reports that it could not load.
+    expect(await screen.findByText(/Could not load users/, undefined, { timeout: 5000 })).toBeInTheDocument();
   });
 });

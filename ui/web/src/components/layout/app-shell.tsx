@@ -1,4 +1,6 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { AccountMenu } from "@/components/auth/AccountMenu";
+import { SetupBanner } from "@/components/auth/SetupBanner";
 import { HealthIndicator } from "@/components/health-indicator";
 import { VersionFooter } from "@/components/layout/version-footer";
 import { NAV_ITEMS, PLATFORM_NAV_ITEMS, type NavItem } from "@/lib/nav";
@@ -64,12 +66,14 @@ export function AppShell() {
         </nav>
 
         <div className="flex flex-col gap-2 border-t border-border p-3">
+          <AccountMenu />
           <HealthIndicator />
           <VersionFooter />
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <SetupBanner />
         <header className="border-b border-border px-6 py-4">
           <div data-testid="page-section" className="text-sm font-medium text-muted-foreground">
             {section}

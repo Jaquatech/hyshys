@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
+import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
 import { BuiltinRuleEditor } from "@/components/rules/BuiltinRuleEditor";
 import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
 import { CustomRuleEditor } from "@/components/rules/CustomRuleEditor";
@@ -22,6 +23,7 @@ const NARROW_QUERY = "(max-width: 1023px)";
 // The rules page as an inbox: the list on the left, the selected rule's editor on the right.
 // Below the large breakpoint the editor opens in a dialog instead. Selection lives in ?rule=<id>.
 export function RulesInbox() {
+  const canWrite = useCanWrite();
   const [searchParams, setSearchParams] = useSearchParams();
   const [rules, setRules] = useState<Rule[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -328,7 +330,11 @@ export function RulesInbox() {
           canDelete={checkedRules.some((r) => r.kind !== "builtin")}
           bulkNote={bulkNote}
           action={
-            <Button onClick={() => setBuilderOpen(true)}>
+            <Button
+              onClick={() => setBuilderOpen(true)}
+              disabled={!canWrite}
+              title={canWrite ? undefined : READ_ONLY_TIP}
+            >
               <Plus />
               New rule
             </Button>
