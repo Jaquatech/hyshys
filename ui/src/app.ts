@@ -1,5 +1,5 @@
 import fastifyStatic from "@fastify/static";
-import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -29,7 +29,8 @@ export interface AppDeps {
 }
 
 export interface AppOptions {
-  logger?: boolean;
+  // true/false, or Fastify logger options (the tests pass a stream to capture the log output).
+  logger?: boolean | FastifyServerOptions["logger"];
   // Folder with the built frontend (ui/web/dist). Relative to this file it resolves the same from src and dist.
   webDir?: string;
   // Repository root (README.md, docs/, CHANGELOG.md). Same relative resolution as webDir.

@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
-import { buildApp } from "./app.js";
+import { type AppOptions, buildApp } from "./app.js";
 
 const SCHEMA = readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8");
 const PASSWORD = "correct-horse-1";
@@ -17,12 +17,12 @@ interface Env {
 }
 
 // Fresh temp database per test, schema applied, one built-in rule so GET /api/rules has content.
-async function withEnv(fn: (env: Env) => Promise<void>): Promise<void> {
+async function withEnv(fn: (env: Env) => Promise<void>, logger?: AppOptions["logger"]): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "hyshys-auth-test-"));
   const db = new DatabaseSync(join(dir, "test.db"));
   db.exec(SCHEMA);
   db.exec("INSERT INTO rules (name, kind, pattern, label) VALUES ('Email address', 'builtin', 'email', 'EMAIL')");
-  const app = buildApp({ db, debugUrl: "http://127.0.0.1:1" });
+  const app = buildApp({ db, debugUrl: "http://127.0.0.1:1" }, { logger });
   try {
     await fn({ app, db });
   } finally {
@@ -417,3 +417,77 @@ test("deleting a user removes their sessions", () =>
     const left = db.prepare("SELECT COUNT(*) AS n FROM user_sessions WHERE user_id = ?").get(id) as { n: number };
     assert.equal(Number(left.n), 0);
   }));
+
+// The hash and the tokens never appear in any response, error body or log line. Runs the calls that
+// log or answer with errors (400, 401, 403, 409) and checks every captured byte.
+test("secrets stay out of response bodies, error bodies and the log", async () => {
+  const logLines: string[] = [];
+  const stream = { write: (chunk: string) => void logLines.push(chunk) };
+  await withEnv(
+    async ({ app, db }) => {
+      const bodies: string[] = [];
+      const errors: LightMyRequestResponse[] = [];
+      const keep = (res: LightMyRequestResponse): LightMyRequestResponse => {
+        bodies.push(res.body);
+        if (res.statusCode >= 400) errors.push(res);
+        return res;
+      };
+      const tokens: string[] = [];
+      const track = (res: LightMyRequestResponse): LightMyRequestResponse => {
+        tokens.push(sessionCookie(res).slice("hh_session=".length));
+        return keep(res);
+      };
+
+      const setup = track(await call(app, "POST", "/api/auth/setup", { payload: ADMIN }));
+      assert.equal(setup.statusCode, 201);
+      const adminCookie = sessionCookie(setup);
+      const stored = (db.prepare("SELECT password_hash FROM users WHERE id = 1").get() as { password_hash: string })
+        .password_hash;
+
+      keep(await call(app, "POST", "/api/auth/setup", { payload: ADMIN })); // 409
+      keep(await call(app, "POST", "/api/auth/login", { payload: { username: "admin", password: "wrong-password" } })); // 401
+      const good = track(await call(app, "POST", "/api/auth/login", { payload: ADMIN })); // 200
+      assert.equal(good.statusCode, 200);
+      keep(await call(app, "POST", "/api/auth/login", { payload: { username: "admin" } })); // 400
+      keep(await call(app, "GET", "/api/users", { cookie: adminCookie })); // 200
+      keep(await call(app, "GET", "/api/rules")); // 401, no session
+
+      const created = keep(
+        await call(app, "POST", "/api/users", {
+          cookie: adminCookie,
+          payload: { username: "watcher", password: PASSWORD, role: "viewer" },
+        }),
+      );
+      assert.equal(created.statusCode, 201);
+      const viewer = track(await call(app, "POST", "/api/auth/login", { payload: { username: "watcher", password: PASSWORD } }));
+      const viewerCookie = sessionCookie(viewer);
+      keep(
+        await call(app, "POST", "/api/rules", {
+          cookie: viewerCookie,
+          payload: { name: "Ticket", kind: "regex", pattern: "TK-[0-9]{4}", label: "TICKET" },
+        }),
+      ); // 403, viewer write
+
+      keep(
+        await call(app, "POST", "/api/auth/password", {
+          cookie: adminCookie,
+          payload: { current: "not-the-one", new: "brand-new-pass" },
+        }),
+      ); // 400, failing current
+
+      const secrets = [PASSWORD, "wrong-password", "not-the-one", "brand-new-pass", stored, "hh_session=", ...tokens];
+      const log = logLines.join("");
+      assert.ok(log.includes("incoming request"), "the logger must be capturing output for this test to mean anything");
+      for (const secret of secrets) {
+        assert.ok(!log.includes(secret), "a secret reached the log");
+        for (const body of bodies) assert.ok(!body.includes(secret), "a secret reached a response body");
+      }
+      const statuses = new Set(errors.map((res) => res.statusCode));
+      for (const code of [400, 401, 403, 409]) assert.ok(statuses.has(code), `expected a ${code} answer`);
+      for (const res of errors) {
+        for (const secret of secrets) assert.ok(!res.body.includes(secret), "a secret reached an error body");
+      }
+    },
+    { level: "debug", stream },
+  );
+});
