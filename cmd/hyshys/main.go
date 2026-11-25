@@ -123,6 +123,8 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 		Hint:          cfg.PlaceholderHint,
 		Log:           st,
 		ClientKeys:    cfg.ClientKeys,
+		KeyFor:        set.KeyFor,
+		TouchKey:      st.TouchClientKey,
 		UpstreamKey:   cfg.UpstreamKey,
 	}
 	live = withRoutes("hyshys-live", proxy.NewLive(opts), false)
