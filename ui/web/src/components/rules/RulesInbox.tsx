@@ -11,7 +11,10 @@ import { filterRules, parseRuleId, sortRules, type RuleFilter } from "@/componen
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { deleteRule, listRules, updateRule } from "@/lib/api";
-import { duplicateRule, listBuiltinRules, type BuiltinRule } from "@/lib/api-rules";
+import { RuleStats } from "@/components/rules/RuleStats";
+import { listRuleSets, type RuleSet } from "@/lib/api-rule-sets";
+import { duplicateRule, getRuleHits, listBuiltinRules, type BuiltinRule, type RuleHits } from "@/lib/api-rules";
+import { displayOrder } from "@/lib/rule-hits";
 import type { Rule, RuleCreate } from "@/lib/types";
 import { errorMessage } from "@/lib/utils";
 
@@ -29,6 +32,8 @@ export function RulesInbox() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [builtins, setBuiltins] = useState<BuiltinRule[] | null>(null);
   const [builtinsError, setBuiltinsError] = useState<string | null>(null);
+  const [hits, setHits] = useState<RuleHits>({});
+  const [ruleSets, setRuleSets] = useState<RuleSet[] | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RuleFilter>("all");
   const [checked, setChecked] = useState<ReadonlySet<number>>(() => new Set<number>());
@@ -62,12 +67,20 @@ export function RulesInbox() {
     }
   }, []);
 
+  // Hits and rule sets only decorate the page: when either call fails the list and the editor still work.
   useEffect(() => {
     void loadRules();
     void loadBuiltins();
+    getRuleHits()
+      .then(setHits)
+      .catch(() => setHits({}));
+    listRuleSets()
+      .then(setRuleSets)
+      .catch(() => setRuleSets(null));
   }, [loadRules, loadBuiltins]);
 
-  const sorted = rules === null ? [] : sortRules(rules);
+  // Grouped as the list shows them, so the default selection and the arrow keys follow what is on screen.
+  const sorted = rules === null ? [] : displayOrder(sortRules(rules));
   const visible = filterRules(sorted, filter, query);
   // The rule named in the URL, or the first rule when the URL names none (or a rule that no longer exists).
   const requestedId = parseRuleId(searchParams.get("rule"));
@@ -281,6 +294,7 @@ export function RulesInbox() {
         </p>
       )}
       {editor}
+      {selected !== null && <RuleStats rule={selected} series={hits[selected.name]} sets={ruleSets} />}
     </div>
   );
 
@@ -329,6 +343,7 @@ export function RulesInbox() {
           onBulkDelete={requestBulkDelete}
           canDelete={checkedRules.some((r) => r.kind !== "builtin")}
           bulkNote={bulkNote}
+          hits={hits}
           action={
             <Button
               onClick={() => setBuilderOpen(true)}

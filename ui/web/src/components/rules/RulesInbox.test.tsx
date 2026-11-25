@@ -17,7 +17,22 @@ const BUILTINS = [
   { name: "card", label: "CARD", pattern: "\\b\\d{13,16}\\b", validated: true },
 ];
 
-const SAMPLE = "Ask Acme about PROJ-1234, or write to jane@example.com.";
+// The stub matches the whole URL, query included.
+const HITS_ROUTE = "GET /api/rules/hits?hours=24&buckets=12";
+
+// Hits per rule name over 24 h in 12 buckets: Email 12, Project codes 1, the others none.
+const HITS = {
+  Email: [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6],
+  "Project codes": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+};
+
+const SETS = [
+  { id: 1, name: "default", all_rules: true, rule_ids: [], clients: [], created_at: null },
+  { id: 3, name: "Support", all_rules: false, rule_ids: [1, 9], clients: ["web"], created_at: null },
+  { id: 4, name: "Ops", all_rules: false, rule_ids: [1], clients: [], created_at: null },
+];
+
+const SAMPLE ="Ask Acme about PROJ-1234, or write to jane@example.com.";
 
 const EMPTY_TEST = { cleaned: "", matches: [], rules: [], errors: [], total_micros: 0 };
 
@@ -66,11 +81,11 @@ afterEach(() => {
 });
 
 describe("RulesInbox list", () => {
-  it("lists rules in engine order and filters them with the chips", async () => {
+  it("lists rules grouped by kind, engine order inside a group, and filters them with the chips", async () => {
     stubApi(routes());
     renderInbox();
 
-    expect(await rowNames()).toEqual(["Acme", "Project codes", "Email", "Card"]);
+    expect(await rowNames()).toEqual(["Email", "Card", "Acme", "Project codes"]);
     expect(screen.getByText("Earlier rules win when matches overlap.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Custom" }));
@@ -81,6 +96,52 @@ describe("RulesInbox list", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Disabled" }));
     expect(await rowNames()).toEqual(["Card"]);
+  });
+
+  it("shows the groups with their 24 h hit totals, a sparkline and the placeholder example per rule", async () => {
+    stubApi(routes({ [HITS_ROUTE]: () => ({ status: 200, body: HITS }) }));
+    renderInbox();
+    await list();
+
+    const people = await screen.findByRole("group", { name: "People and contact" });
+    expect(await within(people).findByText("12 hits in 24 h")).toBeInTheDocument();
+    expect(within(people).getByRole("img", { name: "12 hits in 24 hours" })).toBeInTheDocument();
+    expect(within(people).getByText("<EMAIL_1>")).toBeInTheDocument();
+    const money = screen.getByRole("group", { name: "Money" });
+    expect(within(money).getByText("0 hits in 24 h")).toBeInTheDocument();
+    expect(within(money).getByRole("img", { name: "0 hits in 24 hours" })).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Your rules" })).getByText("1 hit in 24 h")).toBeInTheDocument();
+  });
+
+  it("still lists the rules when the hits cannot be loaded", async () => {
+    stubApi(routes({ [HITS_ROUTE]: () => ({ status: 500, body: { error: "boom" } }) }));
+    renderInbox();
+
+    expect(await rowNames()).toEqual(["Email", "Card", "Acme", "Project codes"]);
+    expect(within(screen.getByRole("group", { name: "Money" })).getByText("0 hits in 24 h")).toBeInTheDocument();
+  });
+
+  it("shows the selected rule's 24 h count and the sets that use it", async () => {
+    stubApi(
+      routes({
+        [HITS_ROUTE]: () => ({ status: 200, body: HITS }),
+        "GET /api/rule-sets": () => ({ status: 200, body: SETS }),
+      }),
+    );
+    renderInbox("/rules?rule=9");
+    await heading("Project codes");
+
+    expect(await screen.findByText("Hushed in 24 h")).toBeInTheDocument();
+    const used = await screen.findByRole("list", { name: "Used by rule sets" });
+    expect(within(used).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["default", "Support"]);
+  });
+
+  it("lists no rule set for a disabled rule", async () => {
+    stubApi(routes({ "GET /api/rule-sets": () => ({ status: 200, body: SETS }) }));
+    renderInbox("/rules?rule=2");
+    await heading("Card");
+
+    expect(await screen.findByText("None: the rule is disabled")).toBeInTheDocument();
   });
 
   it("searches name, label and pattern and shows an empty state", async () => {
@@ -97,21 +158,23 @@ describe("RulesInbox list", () => {
 
   it("selects the rule named in ?rule= and moves the selection with the arrow keys", async () => {
     stubApi(routes());
-    renderInbox("/rules?rule=9");
+    renderInbox("/rules?rule=8");
 
-    await heading("Project codes");
+    await heading("Acme");
     const listbox = await list();
     fireEvent.keyDown(listbox, { key: "ArrowDown" });
-    await heading("Email");
-    fireEvent.keyDown(listbox, { key: "ArrowUp" });
     await heading("Project codes");
+    fireEvent.keyDown(listbox, { key: "ArrowUp" });
+    await heading("Acme");
+    fireEvent.keyDown(listbox, { key: "ArrowUp" });
+    await heading("Card");
   });
 
-  it("selects the first rule by default", async () => {
+  it("selects the first listed rule by default", async () => {
     stubApi(routes());
     renderInbox();
 
-    await heading("Acme");
+    await heading("Email");
   });
 });
 
@@ -322,7 +385,7 @@ describe("RulesInbox custom editor", () => {
 
   it("asks before deleting and then removes the rule", async () => {
     const calls = stubApi(routes({ "DELETE /api/rules/8": () => ({ status: 204 }) }));
-    renderInbox();
+    renderInbox("/rules?rule=8");
     await heading("Acme");
 
     fireEvent.click(within(screen.getByRole("region", { name: "Rule editor" })).getByRole("button", { name: "Delete" }));
@@ -381,7 +444,7 @@ describe("RulesInbox custom editor", () => {
 
     fireEvent.click(within(await list()).getAllByRole("option")[0]);
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard" }));
-    await heading("Acme");
+    await heading("Email");
   });
 });
 

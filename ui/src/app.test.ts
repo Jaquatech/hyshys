@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "./app.js";
-import { usesUnsupportedSyntax } from "./routes/rules.js";
+import { ruleHits, usesUnsupportedSyntax } from "./routes/rules.js";
 
 const SCHEMA = readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8");
 const RE2_MSG = "pattern uses syntax the proxy engine does not support";
@@ -954,6 +954,47 @@ function fakeRuleFetch(down: boolean): { fetch: typeof fetch; seen: string[] } {
   }) as typeof fetch;
   return { fetch: fetchFake, seen };
 }
+
+test("ruleHits puts events in the right bucket at the edges of the window", async () => {
+  await withEnv(async ({ db }) => {
+    // now = 2026-01-02 00:00:00 UTC, window 12 h, 4 buckets of 3 h: starts 12:00, 15:00, 18:00, 21:00 (Jan 1).
+    const now = Date.UTC(2026, 0, 2, 0, 0, 0) / 1000;
+    db.exec(`INSERT INTO events (id, ts, client) VALUES
+      (1, '2026-01-01 11:59:59', 'c'),  -- before the window: left out
+      (2, '2026-01-01 12:00:00', 'c'),  -- first second: bucket 0
+      (3, '2026-01-01 14:59:59', 'c'),  -- last second of bucket 0
+      (4, '2026-01-01 15:00:00', 'c'),  -- bucket 1
+      (5, '2026-01-01 23:59:59', 'c'),  -- bucket 3
+      (6, '2026-01-02 00:00:00', 'c'),  -- exactly now: last bucket
+      (7, '2026-01-02 00:00:01', 'c')   -- in the future: left out`);
+    db.exec(`INSERT INTO event_rules (event_id, rule_name, label, hits) VALUES
+      (1, 'email', 'EMAIL', 100), (2, 'email', 'EMAIL', 1), (3, 'email', 'EMAIL', 2), (4, 'email', 'EMAIL', 4),
+      (5, 'email', 'EMAIL', 8), (6, 'email', 'EMAIL', 16), (7, 'email', 'EMAIL', 100), (4, 'phone', 'PHONE', 5)`);
+    assert.deepEqual(ruleHits(db, 12, 4, now), { email: [3, 4, 0, 24], phone: [0, 5, 0, 0] });
+    assert.deepEqual(ruleHits(db, 12, 1, now), { email: [31], phone: [5] });
+  });
+});
+
+test("GET /api/rules/hits gives 12 buckets per rule by default and validates its query", async () => {
+  await withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (id, ts, client) VALUES (1, datetime('now', '-1 minutes'), 'c'),
+      (2, datetime('now', '-30 hours'), 'c')`);
+    db.exec(`INSERT INTO event_rules (event_id, rule_name, label, hits) VALUES
+      (1, 'email', 'EMAIL', 3), (2, 'email', 'EMAIL', 9)`);
+    const res = await app.inject({ method: "GET", url: "/api/rules/hits" });
+    assert.equal(res.statusCode, 200);
+    const body = res.json();
+    assert.deepEqual(Object.keys(body), ["email"]);
+    assert.equal(body.email.length, 12);
+    assert.equal(body.email[11], 3);
+    assert.equal(body.email.reduce((a: number, b: number) => a + b, 0), 3);
+    const wide = (await app.inject({ method: "GET", url: "/api/rules/hits?hours=48&buckets=2" })).json();
+    assert.deepEqual(wide.email, [9, 3]);
+    for (const url of ["/api/rules/hits?hours=0", "/api/rules/hits?buckets=0", "/api/rules/hits?buckets=x"]) {
+      assert.equal((await app.inject({ method: "GET", url })).statusCode, 400, url);
+    }
+  });
+});
 
 test("GET /api/rules/status and /api/rules/builtin relay the proxy's JSON", async () => {
   const fake = fakeRuleFetch(false);

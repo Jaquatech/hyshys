@@ -4,7 +4,11 @@ import { RULE_FILTERS, type RuleFilter } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Sparkline } from "@/components/rules/Sparkline";
 import { Switch } from "@/components/ui/switch";
+import { Token } from "@/components/ui/token";
+import type { RuleHits } from "@/lib/api-rules";
+import { groupRules, placeholderExample } from "@/lib/rule-hits";
 import type { Rule, RuleKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +41,8 @@ interface RuleListPaneProps {
   // False when no checked rule is a custom rule: built-ins cannot be deleted.
   canDelete: boolean;
   bulkNote: string | null;
+  // Hits per rule name over 24 h (12 buckets each). Empty while loading or when the call failed.
+  hits: RuleHits;
   // Shown on the right of the search box.
   action: ReactNode;
 }
@@ -61,6 +67,7 @@ export function RuleListPane({
   onBulkDelete,
   canDelete,
   bulkNote,
+  hits,
   action,
 }: RuleListPaneProps) {
   const selectAllRef = useRef<HTMLInputElement>(null);
@@ -178,46 +185,58 @@ export function RuleListPane({
           onKeyDown={onKeyDown}
           className="grid max-h-[70vh] content-start gap-0.5 overflow-y-auto rounded-lg border border-border bg-card p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {rules.map((rule) => {
-            const selected = rule.id === selectedId;
-            return (
-              <div
-                key={rule.id}
-                role="option"
-                aria-selected={selected}
-                onClick={() => onSelect(rule.id)}
-                className={cn(
-                  "flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-accent",
-                  selected && "bg-accent",
-                  !rule.enabled && "opacity-60",
-                )}
-              >
-                <span onClick={(e) => e.stopPropagation()}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${rule.name}`}
-                    checked={checked.has(rule.id)}
-                    onChange={(e) => onCheck(rule.id, e.target.checked)}
-                    className="size-4 accent-primary"
-                  />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{rule.name}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <code className="font-mono text-xs text-muted-foreground">{rule.label}</code>
-                    <Badge variant={KIND_VARIANT[rule.kind]}>{KIND_TEXT[rule.kind]}</Badge>
-                  </div>
-                </div>
-                <span onClick={(e) => e.stopPropagation()}>
-                  <Switch
-                    aria-label={`Enabled: ${rule.name}`}
-                    checked={rule.enabled}
-                    onCheckedChange={(enabled) => onToggle(rule, enabled)}
-                  />
+          {groupRules(rules, hits).map(({ group, rules: members, hits: groupHits }) => (
+            <div key={group.id} role="group" aria-label={group.name} className="grid content-start gap-0.5">
+              <div className="flex items-center gap-2 px-2.5 pb-1 pt-2.5 text-xs text-muted-foreground">
+                <span aria-hidden className="size-2 rounded-full" style={{ background: group.color }} />
+                <span className="font-semibold uppercase tracking-wide">{group.name}</span>
+                <span className="ml-auto tabular-nums">
+                  {groupHits.toLocaleString("en")} {groupHits === 1 ? "hit" : "hits"} in 24 h
                 </span>
               </div>
-            );
-          })}
+              {members.map((rule) => {
+                const selected = rule.id === selectedId;
+                return (
+                  <div
+                    key={rule.id}
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => onSelect(rule.id)}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-accent",
+                      selected && "bg-accent",
+                      !rule.enabled && "opacity-60",
+                    )}
+                  >
+                    <span onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${rule.name}`}
+                        checked={checked.has(rule.id)}
+                        onChange={(e) => onCheck(rule.id, e.target.checked)}
+                        className="size-4 accent-primary"
+                      />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{rule.name}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Token>{placeholderExample(rule.label)}</Token>
+                        <Badge variant={KIND_VARIANT[rule.kind]}>{KIND_TEXT[rule.kind]}</Badge>
+                      </div>
+                    </div>
+                    <Sparkline series={hits[rule.name]} />
+                    <span onClick={(e) => e.stopPropagation()}>
+                      <Switch
+                        aria-label={`Enabled: ${rule.name}`}
+                        checked={rule.enabled}
+                        onCheckedChange={(enabled) => onToggle(rule, enabled)}
+                      />
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
       )}
     </section>

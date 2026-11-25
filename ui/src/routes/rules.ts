@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { DatabaseSync } from "node:sqlite";
-import { badRequest, notFound, objectBody, parseId } from "../http.js";
+import { badRequest, notFound, objectBody, parseId, readString } from "../http.js";
+import { readHours } from "./stats.js";
 
 interface RuleRow {
   id: number;
@@ -91,6 +92,48 @@ export function validatePattern(kind: string, v: unknown): string {
   return v;
 }
 
+const DEFAULT_BUCKETS = 12;
+const MAX_BUCKETS = 96;
+
+// `buckets` is optional (default 12); anything other than a whole number from 1 to 96 is a 400.
+export function readBuckets(query: unknown): number {
+  const raw = readString(query, "buckets", 10);
+  if (raw === undefined) return DEFAULT_BUCKETS;
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || n < 1 || n > MAX_BUCKETS) {
+    throw badRequest(`buckets must be a whole number from 1 to ${MAX_BUCKETS}`);
+  }
+  return n;
+}
+
+// Hits per rule over the window (nowSec - hours h, nowSec], split into `buckets` equal slices, oldest first.
+// One GROUP BY over event_rules joined with events.ts. Slice k covers [start + k*w, start + (k+1)*w); an event at
+// `nowSec` itself falls in the last slice. Rules without hits are absent.
+export function ruleHits(
+  db: DatabaseSync,
+  hours: number,
+  buckets: number,
+  nowSec: number,
+): Record<string, number[]> {
+  const span = hours * 3600;
+  const start = nowSec - span;
+  const rows = db
+    .prepare(
+      "SELECT er.rule_name AS name, " +
+        "MIN(CAST((CAST(strftime('%s', e.ts) AS INTEGER) - ?1) * ?3 / ?2 AS INTEGER), ?3 - 1) AS bucket, " +
+        "SUM(er.hits) AS hits FROM event_rules er JOIN events e ON e.id = er.event_id " +
+        "WHERE CAST(strftime('%s', e.ts) AS INTEGER) >= ?1 AND CAST(strftime('%s', e.ts) AS INTEGER) <= ?4 " +
+        "GROUP BY er.rule_name, bucket",
+    )
+    .all(start, span, buckets, nowSec) as unknown as { name: string; bucket: number; hits: number }[];
+  const out: Record<string, number[]> = {};
+  for (const row of rows) {
+    const series = (out[row.name] ??= new Array<number>(buckets).fill(0));
+    series[row.bucket] = row.hits;
+  }
+  return out;
+}
+
 export function registerRules(app: FastifyInstance, db: DatabaseSync): void {
   const list = db.prepare("SELECT id, name, kind, pattern, label, enabled FROM rules ORDER BY id");
   const find = db.prepare("SELECT id, name, kind, pattern, label, enabled FROM rules WHERE id = ?");
@@ -108,6 +151,10 @@ export function registerRules(app: FastifyInstance, db: DatabaseSync): void {
   };
 
   app.get("/api/rules", async () => (list.all() as unknown as RuleRow[]).map(toRule));
+
+  app.get("/api/rules/hits", async (req) =>
+    ruleHits(db, readHours(req.query), readBuckets(req.query), Math.floor(Date.now() / 1000)),
+  );
 
   app.post("/api/rules", async (req, reply) => {
     const body = objectBody(req.body);
