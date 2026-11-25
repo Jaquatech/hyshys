@@ -78,6 +78,9 @@ const loadedName = (name: string) => waitFor(() => expect(screen.getByLabelText(
 
 const saveButtons = () => screen.queryAllByRole("button", { name: "Save" });
 
+// Steps that wait for async work (a fetch, then a re-render) get more than the default 1000 ms: CI runners are slower.
+const SLOW = { timeout: 5000 };
+
 beforeEach(() => {
   stubResizeObserver();
 });
@@ -290,26 +293,43 @@ describe("RuleSetsInbox editor", () => {
   });
 
   it("creating a set sends the name, the rules and the clients", async () => {
+    // A small stateful stand-in: the list the page reloads after the save includes the new set, as the server's would.
+    let sets = [DEFAULT, OPS, SUPPORT];
+    const created: RuleSet = {
+      id: 4,
+      name: "Support",
+      all_rules: false,
+      rule_ids: [1],
+      clients: ["agentdesk"],
+      created_at: "2026-11-25 09:00:00",
+    };
     const calls = stubApi(
       routes({
-        "POST /api/rule-sets": () => ({
-          status: 201,
-          body: { ...SUPPORT, id: 4, name: "Support", rule_ids: [1], clients: ["agentdesk"], moved: [] },
-        }),
+        "GET /api/rule-sets": () => ({ status: 200, body: sets }),
+        "POST /api/rule-sets": () => {
+          sets = [...sets, created];
+          return { status: 201, body: { ...created, moved: [] } };
+        },
       }),
     );
     renderPage();
 
-    fireEvent.click(await setButton(/^New set/));
-    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Support" } });
+    fireEvent.click(await screen.findByRole("button", { name: /^New set/ }, SLOW));
+    fireEvent.change(await screen.findByLabelText("Name", {}, SLOW), { target: { value: "Support" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Include Email" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "agentdesk" } });
     fireEvent.click(screen.getByRole("button", { name: "Add client" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(callsOf(calls, "POST")).toHaveLength(1));
+    await waitFor(() => expect(callsOf(calls, "POST")).toHaveLength(1), SLOW);
     expect(callsOf(calls, "POST")[0].body).toEqual({ name: "Support", rule_ids: [1], clients: ["agentdesk"] });
-    expect(await screen.findByText("Saved Support.")).toBeInTheDocument();
+    // Wait for the settled screen: the saved set's editor (it has a Delete button; the new-set editor does not)
+    // with the notice. Reading the notice from an earlier render would find a node the editor replaces.
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Name")).toHaveValue("Support");
+      expect(screen.getByText("Saved Support.")).toBeInTheDocument();
+    }, SLOW);
   });
 
   it("refuses an invalid name and does not save", async () => {
@@ -429,21 +449,33 @@ describe("RuleSetsInbox editor", () => {
 
 describe("RuleSetsInbox delete", () => {
   it("asks for confirmation, says which clients fall back to default, then deletes", async () => {
+    // A small stateful stand-in: after the delete the list no longer has Ops, as the server's would not.
+    let sets = [DEFAULT, OPS, SUPPORT];
     const calls = stubApi(
-      routes({ "DELETE /api/rule-sets/2": () => ({ status: 204 }) }),
+      routes({
+        "GET /api/rule-sets": () => ({ status: 200, body: sets }),
+        "DELETE /api/rule-sets/2": () => {
+          sets = [DEFAULT, SUPPORT];
+          return { status: 204 };
+        },
+      }),
     );
     renderPage("/rule-sets?set=2");
 
-    await loadedName("Ops");
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Ops"), SLOW);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/agentdesk will fall back to default/)).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", {}, SLOW);
+    expect(await within(dialog).findByText(/agentdesk will fall back to default/, {}, SLOW)).toBeInTheDocument();
     expect(callsOf(calls, "DELETE")).toHaveLength(0);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(callsOf(calls, "DELETE")).toHaveLength(1));
+    await waitFor(() => expect(callsOf(calls, "DELETE")).toHaveLength(1), SLOW);
     expect(callsOf(calls, "DELETE")[0].path).toBe("/api/rule-sets/2");
-    expect(await screen.findByText(/Deleted Ops\. agentdesk now use default\./)).toBeInTheDocument();
+    // Wait for the settled screen: the default set's editor (its name is "default") with the notice.
+    await waitFor(() => {
+      expect(screen.getByLabelText("Name")).toHaveValue("default");
+      expect(screen.getByText(/Deleted Ops\. agentdesk now use default\./)).toBeInTheDocument();
+    }, SLOW);
   });
 
   it("keeps the dialog open and shows the error when the delete fails", async () => {
