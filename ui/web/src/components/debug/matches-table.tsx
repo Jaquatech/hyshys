@@ -1,5 +1,7 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { RawValue } from "@/components/ui/raw-value";
+import { Token } from "@/components/ui/token";
 import type { MatchView } from "./run-view";
 
 // Where a match sits: message number (1-based), part for array content, and the UTF-8 byte range.
@@ -12,7 +14,7 @@ function positionOf(m: MatchView): string {
 // Rows stored before values were recorded show "-" for the original value.
 export function MatchesTable({ matches }: { matches: MatchView[] }) {
   if (matches.length === 0) {
-    return <p className="text-sm text-muted-foreground">No matches</p>;
+    return <p className="text-sm text-text-3">No matches</p>;
   }
   return (
     <Table className="table-fixed">
@@ -42,10 +44,14 @@ export function MatchesTable({ matches }: { matches: MatchView[] }) {
                 </Badge>
               </TableCell>
               <TableCell className="truncate" title={placeholder}>
-                <code className="font-mono text-xs">{placeholder}</code>
+                {m.placeholder ? <Token>{placeholder}</Token> : placeholder}
               </TableCell>
               <TableCell className="truncate" title={value}>
-                <code className="block truncate font-mono text-xs">{value}</code>
+                {m.value === null ? (
+                  value
+                ) : (
+                  <RawValue className="block truncate font-mono text-xs">{value}</RawValue>
+                )}
               </TableCell>
               <TableCell className="truncate text-xs text-muted-foreground" title={position}>
                 {position}

@@ -1,7 +1,18 @@
 import { useEffect } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { LogEvent } from "@/lib/api-log";
-import { errorLabel, GROUP_LABEL, groupRows, statusLabel, statusTone, TONE_CLASS, truncate } from "@/lib/log";
+import {
+  errorLabel,
+  GROUP_LABEL,
+  groupRows,
+  modeBadge,
+  resultText,
+  statusTone,
+  TONE_CLASS,
+  TONE_DOT_CLASS,
+  truncate,
+  type TrafficEvent,
+} from "@/lib/log";
 import { localTime, relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/lib/use-now";
@@ -10,14 +21,14 @@ const DETAIL_CHARS = 80;
 const COLUMNS = 8;
 
 interface LogTableProps {
-  rows: LogEvent[];
+  rows: TrafficEvent[];
   selectedId: number | null;
   onOpen: (id: number) => void;
-  // Puts the rows under status headers with their counts.
+  // Puts the rows under result headers with their counts.
   grouped: boolean;
 }
 
-// The events, newest first. A row opens the detail panel (Enter or Space on a focused row too).
+// The requests, newest first. A row opens the detail panel (Enter or Space on a focused row too).
 export function LogTable({ rows, selectedId, onOpen, grouped }: LogTableProps) {
   const now = useNow(15_000);
 
@@ -30,17 +41,17 @@ export function LogTable({ rows, selectedId, onOpen, grouped }: LogTableProps) {
   const sections = grouped ? groupRows(rows) : [{ group: null, rows }];
 
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
+    <div className="overflow-x-auto">
       <Table aria-label="Proxy events">
         <TableHeader>
           <TableRow>
             <TableHead>Time</TableHead>
             <TableHead>Client</TableHead>
             <TableHead>Model</TableHead>
-            <TableHead>Upstream</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead>Result</TableHead>
+            <TableHead className="text-right">Hushed</TableHead>
             <TableHead className="text-right">Duration</TableHead>
-            <TableHead className="text-right">Hits</TableHead>
+            <TableHead>Mode</TableHead>
             <TableHead>Error</TableHead>
           </TableRow>
         </TableHeader>
@@ -48,13 +59,14 @@ export function LogTable({ rows, selectedId, onOpen, grouped }: LogTableProps) {
           <TableBody key={section.group ?? "all"}>
             {section.group !== null && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={COLUMNS} className="bg-muted/40 text-xs font-medium text-muted-foreground">
+                <TableCell colSpan={COLUMNS} className="bg-glass text-[12.5px] font-medium text-text-2">
                   {GROUP_LABEL[section.group]} · {section.rows.length}
                 </TableCell>
               </TableRow>
             )}
             {section.rows.map((row) => {
               const selected = row.id === selectedId;
+              const tone = statusTone(row);
               return (
                 <TableRow
                   key={row.id}
@@ -69,31 +81,36 @@ export function LogTable({ rows, selectedId, onOpen, grouped }: LogTableProps) {
                       onOpen(row.id);
                     }
                   }}
-                  className={cn("cursor-pointer", selected ? "bg-accent" : "hover:bg-accent/50")}
+                  className={cn("cursor-pointer", selected ? "bg-hush/12" : "hover:bg-glass-2")}
                 >
                   <TableCell>
-                    <time dateTime={row.ts} title={relativeTime(row.ts, now)} className="whitespace-nowrap">
+                    <time dateTime={row.ts} title={relativeTime(row.ts, now)} className="whitespace-nowrap text-text-3">
                       {localTime(row.ts)}
                     </time>
                   </TableCell>
-                  <TableCell className="max-w-[10rem] truncate">{row.client ?? "—"}</TableCell>
+                  <TableCell className="max-w-[10rem] truncate font-medium">{row.client ?? "—"}</TableCell>
                   <TableCell className="max-w-[12rem] truncate">{row.model ?? "—"}</TableCell>
-                  <TableCell className="max-w-[12rem] truncate text-muted-foreground">{row.upstream ?? "—"}</TableCell>
                   <TableCell>
-                    <span className={cn("font-medium tabular-nums", TONE_CLASS[statusTone(row)])}>{statusLabel(row)}</span>
+                    <span className="inline-flex items-center gap-2 whitespace-nowrap tabular-nums">
+                      <span aria-hidden="true" className={cn("size-2 rounded-full", TONE_DOT_CLASS[tone])} />
+                      <span className={cn("font-medium", TONE_CLASS[tone])}>{resultText(row)}</span>
+                    </span>
                   </TableCell>
+                  <TableCell className="text-right tabular-nums">{row.hits}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {row.duration_ms === null ? "—" : `${row.duration_ms} ms`}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{row.hits}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{modeBadge(row)}</Badge>
+                  </TableCell>
                   <TableCell className="min-w-[10rem] max-w-[18rem]">
                     {row.error === null ? (
-                      <span className="text-muted-foreground">—</span>
+                      <span className="text-text-3">—</span>
                     ) : (
                       <span className="block max-w-[18rem] truncate" title={row.error_detail ?? errorLabel(row)}>
                         <span className="font-medium">{errorLabel(row)}</span>
                         {row.error_detail && (
-                          <span className="text-muted-foreground"> · {truncate(row.error_detail, DETAIL_CHARS)}</span>
+                          <span className="text-text-3"> · {truncate(row.error_detail, DETAIL_CHARS)}</span>
                         )}
                       </span>
                     )}

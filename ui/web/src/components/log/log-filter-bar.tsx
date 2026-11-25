@@ -8,7 +8,7 @@ import { type LogFilters, STATUS_OPTIONS, toggleStatus } from "@/lib/log";
 import { cn } from "@/lib/utils";
 
 const SELECT_CLASS =
-  "h-9 min-w-[9rem] rounded-md border border-input bg-background px-3 text-sm shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-8 min-w-[9rem] rounded-[9px] border border-line bg-ink/40 px-3 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-hush";
 
 interface LogFilterBarProps {
   filters: LogFilters;
@@ -44,10 +44,10 @@ export function LogFilterBar({ filters, options, onChange, onReset }: LogFilterB
   ];
 
   return (
-    <div role="search" aria-label="Log filters" className="flex flex-wrap items-end gap-3">
+    <div role="search" aria-label="Traffic filters" className="flex flex-wrap items-end gap-3">
       <div className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">Status</span>
-        <div role="group" aria-label="Status" className="flex flex-wrap gap-1.5">
+        <span className="text-xs text-text-3">Result</span>
+        <div role="group" aria-label="Result" className="flex flex-wrap gap-1.5">
           {STATUS_OPTIONS.map((option) => {
             const on = filters.status.includes(option.value);
             return (
@@ -57,10 +57,8 @@ export function LogFilterBar({ filters, options, onChange, onReset }: LogFilterB
                 aria-pressed={on}
                 onClick={() => onChange({ status: toggleStatus(filters.status, option.value) })}
                 className={cn(
-                  "h-9 rounded-full border px-3 text-sm transition-colors",
-                  on
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground",
+                  "h-[30px] rounded-full border px-3 text-[13px] transition-colors",
+                  on ? "border-line-2 bg-glass-2 text-foreground" : "border-line text-text-2 hover:bg-glass",
                 )}
               >
                 {option.label}

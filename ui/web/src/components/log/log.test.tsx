@@ -135,29 +135,62 @@ afterEach(() => {
 });
 
 describe("event table", () => {
-  it("renders the rows newest first with coloured status and the error detail", async () => {
+  it("names each result in plain words, newest first, with the error detail", async () => {
     stubApi();
     renderAt("/log");
 
     await waitForRows();
     const [first, second, third] = bodyRows();
-    expect(within(first).getByText("502")).toHaveClass("text-destructive");
-    expect(within(second).getByText("404")).toHaveClass("text-warning");
-    expect(within(third).getByText("200")).toHaveClass("text-primary");
+    expect(within(first).getByText("502 Provider failed")).toHaveClass("text-raw");
+    expect(within(second).getByText("404 Provider refused")).toHaveClass("text-warning");
+    expect(within(third).getByText("200 Answered")).toHaveClass("text-safe");
     // The error cell shows the category and the start of the detail; the full text sits in the tooltip.
     expect(within(first).getByTitle("upstream said: overloaded")).toHaveTextContent("Upstream 5xx");
+    // The hushed count is its own column.
+    expect(within(first).getAllByRole("cell")[4]).toHaveTextContent("4");
   });
 
-  it("shows a rejected request in the failure colour and a missing status as the failure in words", async () => {
+  it("shows a request that never reached the provider as Refused by HysHys, with or without a status", async () => {
     stubApi(() => ({
-      items: [event(5, { status: null, error: "rejected", model: null, client: null, upstream: null })],
+      items: [
+        event(6, { status: 401, error: "rejected", error_detail: "api key required", client: null }),
+        event(5, { status: null, error: "rejected", model: null, client: null, upstream: null }),
+      ],
+      next_before: null,
+    }));
+    renderAt("/log");
+
+    await waitForRows(2);
+    const [keyRefused, rejected] = bodyRows();
+    expect(within(keyRefused).getByText("401 Refused by HysHys")).toBeInTheDocument();
+    expect(within(rejected).getByText("Refused by HysHys")).toHaveClass("text-[#8E88B5]");
+  });
+
+  it("shows an unreachable upstream with its own result word", async () => {
+    stubApi(() => ({
+      items: [event(7, { status: null, error: "upstream_unreachable" })],
       next_before: null,
     }));
     renderAt("/log");
 
     await waitForRows(1);
-    // The status cell and the error cell both say "Rejected"; the status cell comes first.
-    expect(within(bodyRows()[0]).getAllByText("Rejected")[0]).toHaveClass("text-destructive/60");
+    expect(within(bodyRows()[0]).getByText("Upstream unreachable")).toHaveClass("text-raw");
+  });
+
+  it("badges the mode: AI for llm and for rows without a mode, Relay for relay", async () => {
+    stubApi(() => ({
+      items: [
+        { ...event(9), mode: "relay" } as LogEvent,
+        { ...event(8), mode: "llm" } as LogEvent,
+        event(7),
+      ],
+      next_before: null,
+    }));
+    renderAt("/log");
+
+    await waitForRows(3);
+    const badges = bodyRows().map((r) => within(r).getAllByRole("cell")[6].textContent);
+    expect(badges).toEqual(["Relay", "AI", "AI"]);
   });
 
   it("asks for the newest page of 50 rows for the preset range, and says when there are none", async () => {
@@ -316,7 +349,7 @@ describe("filters", () => {
     renderAt("/log?range=7d&status=5xx&q=api&group=status");
 
     // Grouped by status, the stub's three rows show under three headers.
-    expect(await screen.findByText("OK (2xx) · 1")).toBeInTheDocument();
+    expect(await screen.findByText("Answered · 1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "7 d" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "5xx" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("searchbox", { name: "Search events" })).toHaveValue("api");
@@ -334,9 +367,9 @@ describe("grouping", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Group by status" }));
 
     expect(where()).toContain("group=status");
-    expect(await screen.findByText("Server error (5xx) · 1")).toBeInTheDocument();
-    expect(screen.getByText("Client error (4xx) · 1")).toBeInTheDocument();
-    expect(screen.getByText("OK (2xx) · 1")).toBeInTheDocument();
+    expect(await screen.findByText("Provider failed (5xx) · 1")).toBeInTheDocument();
+    expect(screen.getByText("Provider refused (4xx) · 1")).toBeInTheDocument();
+    expect(screen.getByText("Answered · 1")).toBeInTheDocument();
     // The rows are still there, under their headers.
     expect(bodyRows().length).toBe(3 + 3);
   });
@@ -355,8 +388,13 @@ describe("live updates", () => {
       await vi.advanceTimersByTimeAsync(1_000);
     });
 
-    // Status is the fifth cell: the new row is on top, the loaded rows keep their order and nothing repeats.
-    expect(bodyRows().map((r) => within(r).getAllByRole("cell")[4].textContent)).toEqual(["201", "502", "404", "200"]);
+    // Result is the fourth cell: the new row is on top, the loaded rows keep their order and nothing repeats.
+    expect(bodyRows().map((r) => within(r).getAllByRole("cell")[3].textContent)).toEqual([
+      "201 Answered",
+      "502 Provider failed",
+      "404 Provider refused",
+      "200 Answered",
+    ]);
     expect(eventCalls(fetchMock).length).toBeGreaterThanOrEqual(2);
   });
 
@@ -408,7 +446,7 @@ describe("live updates", () => {
 });
 
 describe("side panel", () => {
-  it("opens on a row click and shows every field, the error detail, the rule hits and a link to Debug", async () => {
+  it("opens on a row click and shows every field, the error detail, the rule hits and a link to the Inspector", async () => {
     stubApi();
     renderAt("/log");
 
@@ -420,10 +458,54 @@ describe("side panel", () => {
     expect(within(panel()).getByText("api.anthropic.com")).toBeInTheDocument();
     expect(within(panel()).getByText("s-1")).toBeInTheDocument();
     expect(within(panel()).getByText(/IPV4: 3 hits/)).toBeInTheDocument();
-    expect(within(panel()).getByRole("link", { name: "Debug runs for this client and model" })).toHaveAttribute(
+    expect(within(panel()).getByText("502 Provider failed")).toBeInTheDocument();
+    expect(within(panel()).getByRole("link", { name: "Dry runs for this client and model" })).toHaveAttribute(
       "href",
-      "/debug?client=cli&model=claude-sonnet",
+      "/inspector?client=cli&model=claude-sonnet",
     );
+  });
+
+  it("shows the hushed values as tokens numbered per label, and the note about the debug URL", async () => {
+    stubApi();
+    renderAt("/log");
+
+    await waitForRows();
+    fireEvent.click(bodyRows()[0]);
+
+    const hushed = within(panel()).getByRole("region", { name: "Hushed in this request" });
+    const tokens = within(hushed)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent)
+      .filter((text) => text?.startsWith("<"));
+    expect(tokens).toEqual(["<IPV4_1>", "<IPV4_2>", "<IPV4_3>", "<EMAIL_1>"]);
+    expect(within(panel()).getByText(/send the same request to the debug URL/)).toBeInTheDocument();
+  });
+
+  it("says so when nothing was hushed", async () => {
+    stubApi();
+    renderAt("/log");
+
+    await waitForRows();
+    fireEvent.click(bodyRows()[1]);
+
+    expect(within(panel()).getByText(/Nothing matched/)).toBeInTheDocument();
+  });
+
+  it("shows the mode badge and the rule set", async () => {
+    stubApi(() => ({
+      items: [{ ...event(4), mode: "relay", rule_set: "strict" } as LogEvent, event(3)],
+      next_before: null,
+    }));
+    renderAt("/log");
+
+    await waitForRows(2);
+    fireEvent.click(bodyRows()[0]);
+    expect(field("Mode")).toBe("Relay Relay (pass-through)");
+    expect(field("Rule set")).toBe("strict");
+
+    fireEvent.click(bodyRows()[1]);
+    expect(field("Mode")).toBe("AI AI model (anonymize and restore)");
+    expect(field("Rule set")).toBe("—");
   });
 
   it("is a wide column on large screens: the width grows with the window, between 420 and 640 px", async () => {
@@ -494,7 +576,8 @@ describe("side panel", () => {
     await waitForRows(1);
     fireEvent.click(bodyRows()[0]);
 
-    expect(within(panel()).getByRole("heading")).toHaveTextContent(/^Rejected · cli$/);
+    expect(within(panel()).getByRole("heading", { level: 2 })).toHaveTextContent(/^cli$/);
+    expect(within(panel()).getByText("Refused by HysHys")).toBeInTheDocument();
   });
 
   it("copies the error detail", async () => {
@@ -508,5 +591,50 @@ describe("side panel", () => {
     fireEvent.click(within(panel()).getByRole("button", { name: "Copy error detail" }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("upstream said: overloaded"));
+  });
+});
+
+describe("export CSV", () => {
+  const readBlob = (blob: Blob) =>
+    new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(blob);
+    });
+
+  it("downloads the loaded rows as metadata columns only", async () => {
+    let saved: Blob | null = null;
+    let filename = "";
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      saved = blob;
+      return "blob:traffic";
+    });
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      filename = this.download;
+    });
+    stubApi();
+    renderAt("/log");
+    await waitForRows();
+
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+
+    expect(filename).toBe("hyshys-traffic.csv");
+    const text = await readBlob(saved as unknown as Blob);
+    const lines = text.trim().split("\r\n");
+    expect(lines[0]).toBe("id,time,client,model,upstream,status,result,error,error_detail,duration_ms,hits,mode");
+    expect(lines).toHaveLength(4);
+    // The newest row first; the error detail is metadata, and a field with no value stays empty.
+    expect(lines[1]).toBe("3,2026-01-10 11:58:00,cli,claude-sonnet,api.anthropic.com,502,Provider failed,upstream_5xx,upstream said: overloaded,812,4,llm");
+    expect(lines[3]).toBe("1,2026-01-10 11:58:00,cli,claude-sonnet,api.anthropic.com,200,Answered,,,230,1,llm");
+    vi.restoreAllMocks();
+  });
+
+  it("is disabled while there is nothing to export", async () => {
+    stubApi(() => ({ items: [], next_before: null }));
+    renderAt("/log");
+    await screen.findByText(/No events in this range/);
+
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
   });
 });

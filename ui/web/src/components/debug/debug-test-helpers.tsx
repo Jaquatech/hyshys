@@ -58,6 +58,8 @@ export interface RouteAnswers {
   // Answers GET /api/debug; the URL carries the query under test.
   runs?: (url: URL) => unknown;
   filters?: unknown;
+  // Answers GET /api/version; without it the call fails (404), as on an admin API that is not reachable.
+  version?: unknown;
 }
 
 // Routes the admin API by method and path. Clear answers {deleted: 2}; unknown paths answer 404.
@@ -71,6 +73,9 @@ export function stubApi(answers: RouteAnswers = {}) {
     }
     if (url.pathname === "/api/filters" && method === "GET") {
       return respond(answers.filters ?? { clients: [], models: [], upstreams: [] });
+    }
+    if (url.pathname === "/api/version" && method === "GET" && answers.version !== undefined) {
+      return respond(answers.version);
     }
     return respond({ error: "not found" }, 404);
   });

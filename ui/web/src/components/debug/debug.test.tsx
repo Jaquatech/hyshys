@@ -8,25 +8,49 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("debug page: table", () => {
+const runList = () => screen.findByRole("listbox", { name: "Debug runs" });
+const detail = () => screen.findByRole("region", { name: "Dry run" });
+const title = (text: RegExp) => screen.getByRole("heading", { name: text });
+
+describe("inspector: run list", () => {
   beforeEach(() => {
     stubApi({ runs: () => ({ items: [emailRun, rawRun], next_before: null }) });
   });
 
-  it("lists the runs newest first with time, client, model, matches, rules and size", async () => {
+  it("lists the runs newest first with client, model, hushed values and age", async () => {
     renderDebugPage();
 
-    const table = await screen.findByRole("table", { name: "Debug runs" });
-    const rows = within(table).getAllByRole("row");
-    expect(rows).toHaveLength(3); // header + two runs
-    expect(rows[1]).toHaveTextContent("claude-code");
-    expect(rows[1]).toHaveTextContent("claude-sonnet");
-    expect(rows[1]).toHaveTextContent("1 match");
-    expect(rows[1]).toHaveTextContent("EMAIL");
-    expect(within(rows[1]).getByText("2 min ago")).toHaveAttribute("title");
-    expect(rows[2]).toHaveTextContent("gpt-old");
-    expect(rows[2]).toHaveTextContent("none");
-    expect(rows[2]).toHaveTextContent(/\d+ B/);
+    const options = within(await runList()).getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(options[0]).toHaveTextContent("#2 claude-code");
+    expect(options[0]).toHaveTextContent("claude-sonnet");
+    expect(within(options[0]).getByTitle("1 value hushed")).toHaveTextContent("1");
+    expect(within(options[0]).getByText("2 min ago")).toHaveAttribute("title");
+    expect(options[1]).toHaveTextContent("#1 unknown client");
+    expect(options[1]).toHaveTextContent("gpt-old");
+    expect(within(options[1]).getByTitle("0 values hushed")).toBeInTheDocument();
+  });
+
+  it("shows the newest run first and selects another one on click", async () => {
+    renderDebugPage();
+    const options = within(await runList()).getAllByRole("option");
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    expect(title(/^Dry run #2 · claude-code · claude-sonnet$/)).toBeInTheDocument();
+
+    fireEvent.click(options[1]);
+
+    expect(title(/^Dry run #1 · unknown client · gpt-old$/)).toBeInTheDocument();
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+    expect(options[0]).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("selects a focused run with Enter", async () => {
+    renderDebugPage();
+    const options = within(await runList()).getAllByRole("option");
+
+    fireEvent.keyDown(options[1], { key: "Enter" });
+
+    expect(title(/^Dry run #1/)).toBeInTheDocument();
   });
 
   it("loads older runs with the before cursor and appends them", async () => {
@@ -35,99 +59,105 @@ describe("debug page: table", () => {
         url.searchParams.has("before") ? { items: [rawRun], next_before: null } : { items: [emailRun], next_before: 2 },
     });
     renderDebugPage();
-    const table = await screen.findByRole("table", { name: "Debug runs" });
-    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    const list = await runList();
+    expect(within(list).getAllByRole("option")).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
 
-    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3));
+    await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(2));
     const urls = debugUrls(fetchMock);
     expect(urls.some((u) => u.searchParams.get("before") === "2" && u.searchParams.get("limit") === "50")).toBe(true);
     expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });
 });
 
-describe("debug page: dialog", () => {
-  it("opens on the compare tab, marks the matched value and highlights the row", async () => {
+describe("inspector: side-by-side diff", () => {
+  it("shows the client's text with the real value and the upstream text with the token", async () => {
     stubApi({ runs: () => ({ items: [emailRun, rawRun], next_before: null }) });
     renderDebugPage();
-    const table = await screen.findByRole("table", { name: "Debug runs" });
-    const row = within(table).getAllByRole("row")[1];
+    await detail();
 
-    fireEvent.click(row);
-
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("claude-code · claude-sonnet");
-    expect(within(dialog).getByRole("tab", { name: "Compare" })).toHaveAttribute("data-state", "active");
+    const sent = screen.getByRole("region", { name: "Sent by the client" });
+    const upstream = screen.getByRole("region", { name: "Would be sent upstream" });
+    const raw = within(sent).getByText("anna@example.com");
+    expect(raw.className).toContain("decoration-raw");
+    const token = within(upstream).getByText("<EMAIL_1>");
+    expect(token.className).toContain("text-hush");
+    expect(within(upstream).queryByText("anna@example.com")).not.toBeInTheDocument();
+    expect(within(sent).queryByText("<EMAIL_1>")).not.toBeInTheDocument();
+    // The two sides sit in one container, the client's side first.
+    expect(sent.parentElement).toBe(upstream.parentElement);
+    expect(sent.compareDocumentPosition(upstream) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // One changed line per side: the content line.
-    expect(dialog.querySelectorAll('[data-changed="true"]')).toHaveLength(2);
-    expect(within(dialog).getByText("anna@example.com", { selector: "mark" })).toBeInTheDocument();
-    expect(row).toHaveAttribute("aria-selected", "true");
+    expect(document.querySelectorAll('[data-changed="true"]')).toHaveLength(2);
   });
 
-  it("stacks Original above Cleaned in one column, not side by side", async () => {
+  it("wraps long lines in both sides", async () => {
     stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
     renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
+    await detail();
 
-    const original = within(dialog).getByRole("heading", { name: "Original" });
-    const cleaned = within(dialog).getByRole("heading", { name: "Cleaned" });
-    expect(original.compareDocumentPosition(cleaned) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const column = original.closest("section")?.parentElement;
-    expect(column).toBe(cleaned.closest("section")?.parentElement);
-    expect(column?.className).not.toContain("grid-cols-2");
-    expect(column?.className).toContain("flex-col");
-    expect(dialog.querySelector(".grid-cols-2")).toBeNull();
-  });
-
-  it("wraps long lines in the payload blocks and keeps the dialog inside the window", async () => {
-    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
-    renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
-
-    const blocks = dialog.querySelectorAll("pre");
+    const blocks = document.querySelectorAll("pre");
     expect(blocks.length).toBeGreaterThan(0);
     for (const block of blocks) {
       expect(block.className).toContain("whitespace-pre-wrap");
       expect(block.className).toContain("break-words");
     }
-    expect(dialog.className).toContain("max-h-[90dvh]");
-    expect(dialog.className).toContain("w-[min(96vw,1100px)]");
-    expect(dialog.className).not.toContain("overflow-x-auto");
-    expect(dialog.className).toContain("overflow-hidden");
   });
 
-  it("puts the two copy buttons in one flex row and leaves room for the close button", async () => {
+  it("renders a raw-string column as it is, on both sides", async () => {
+    stubApi({ runs: () => ({ items: [rawRun], next_before: null }) });
+    renderDebugPage();
+    await detail();
+
+    expect(within(screen.getByRole("region", { name: "Sent by the client" })).getByText("not json {")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Would be sent upstream" })).getByText("not json {")).toBeInTheDocument();
+  });
+
+  it("copies the original payload to the clipboard", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
     stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
     renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
 
-    const copyOriginal = within(dialog).getByRole("button", { name: "Copy original" });
-    const copyCleaned = within(dialog).getByRole("button", { name: "Copy cleaned" });
-    expect(copyOriginal.parentElement).toBe(copyCleaned.parentElement);
-    expect(copyOriginal.parentElement?.className).toContain("flex");
-    expect(copyOriginal.parentElement?.className).toContain("gap-2");
-    const header = copyOriginal.closest("[class*='pr-12']");
-    expect(header).not.toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Close" })).toBeInTheDocument();
+    fireEvent.click(within(await detail()).getByRole("button", { name: "Copy original" }));
+
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("anna@example.com"));
   });
 
-  it("switches tabs and shows the original and cleaned payloads alone", async () => {
+  it("shows 'Copy failed' when the clipboard is not available", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, writable: true, configurable: true });
     stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
     renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
 
-    fireEvent.mouseDown(within(dialog).getByRole("tab", { name: "Cleaned" }), { button: 0, ctrlKey: false });
-    expect(within(dialog).getByRole("tab", { name: "Cleaned" })).toHaveAttribute("data-state", "active");
-    expect(within(dialog).queryByRole("heading", { name: "Original" })).not.toBeInTheDocument();
-    expect(within(dialog).getByText(/<EMAIL_1>/, { selector: "pre" })).toBeInTheDocument();
+    fireEvent.click(within(await detail()).getByRole("button", { name: "Copy cleaned" }));
+
+    expect(await screen.findByRole("button", { name: "Copy failed" })).toBeInTheDocument();
+  });
+});
+
+describe("inspector: matches", () => {
+  const matchesPanel = () => screen.findByRole("region", { name: "Matches" });
+
+  it("shows the matches with the real value and the token", async () => {
+    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
+    renderDebugPage();
+    const panel = await matchesPanel();
+
+    expect(within(panel).getByText("anna@example.com").className).toContain("decoration-raw");
+    expect(within(panel).getByText("<EMAIL_1>").className).toContain("text-hush");
   });
 
-  it("truncates long matched values with a title in the matches table", async () => {
+  it("shows '-' for a match stored without its original value", async () => {
+    stubApi({ runs: () => ({ items: [legacyRun], next_before: null }) });
+    renderDebugPage();
+    const panel = await matchesPanel();
+
+    expect(within(panel).getByText("-", { selector: "td" })).toBeInTheDocument();
+    expect(within(panel).getByText("<PHONE_1>")).toBeInTheDocument();
+  });
+
+  it("keeps the full long value in the cell title", async () => {
     const longValue = "anna.with.a.very.long.address.that.goes.on.and.on@example.com";
     const longRun = {
       ...emailRun,
@@ -138,114 +168,103 @@ describe("debug page: dialog", () => {
     };
     stubApi({ runs: () => ({ items: [longRun], next_before: null }) });
     renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.mouseDown(within(dialog).getByRole("tab", { name: "Matches" }), { button: 0, ctrlKey: false });
+    const panel = await matchesPanel();
 
-    const cell = within(dialog).getByText(longValue, { selector: "code" });
+    const cell = within(panel).getByText(longValue);
     expect(cell.closest("td")).toHaveAttribute("title", longValue);
-    expect(cell.closest("td")?.className).toContain("truncate");
-    expect(dialog.querySelector("table")?.className).toContain("table-fixed");
   });
 
-  it("shows the matches with their original value", async () => {
-    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
-    renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
-
-    // Radix tabs switch on mousedown (not click).
-    fireEvent.mouseDown(within(dialog).getByRole("tab", { name: "Matches" }), { button: 0, ctrlKey: false });
-
-    expect(within(dialog).getByText("anna@example.com", { selector: "code" })).toBeInTheDocument();
-    expect(within(dialog).getByText("<EMAIL_1>", { selector: "code" })).toBeInTheDocument();
-  });
-
-  it("shows '-' for a match stored without its original value", async () => {
-    stubApi({ runs: () => ({ items: [legacyRun], next_before: null }) });
-    renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
-
-    fireEvent.mouseDown(within(dialog).getByRole("tab", { name: "Matches" }), { button: 0, ctrlKey: false });
-
-    expect(within(dialog).getByText("-", { selector: "code" })).toBeInTheDocument();
-    expect(within(dialog).getByText("<PHONE_1>", { selector: "code" })).toBeInTheDocument();
-  });
-
-  it("renders a raw-string column as it is on the Original tab", async () => {
+  it("says so when a run has no matches", async () => {
     stubApi({ runs: () => ({ items: [rawRun], next_before: null }) });
     renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
 
-    fireEvent.mouseDown(within(dialog).getByRole("tab", { name: "Original" }), { button: 0, ctrlKey: false });
-
-    expect(within(dialog).getByText("not json {", { selector: "pre" })).toBeInTheDocument();
-  });
-
-  it("closes with Escape", async () => {
-    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
-    renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
-
-    fireEvent.keyDown(dialog, { key: "Escape" });
-
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  });
-
-  it("moves to the next and previous run with the arrow keys, and stops at the ends", async () => {
-    stubApi({ runs: () => ({ items: [emailRun, rawRun], next_before: null }) });
-    renderDebugPage();
-    const table = await screen.findByRole("table", { name: "Debug runs" });
-    fireEvent.click(within(table).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("claude-code · claude-sonnet");
-
-    fireEvent.keyDown(dialog, { key: "ArrowDown" });
-    expect(screen.getByRole("dialog")).toHaveTextContent("unknown client · gpt-old");
-    // The page behind the open dialog is aria-hidden, so the rows need { hidden: true }.
-    expect(within(table).getAllByRole("row", { hidden: true })[2]).toHaveAttribute("aria-selected", "true");
-
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowDown" });
-    expect(screen.getByRole("dialog")).toHaveTextContent("unknown client · gpt-old");
-
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowUp" });
-    expect(screen.getByRole("dialog")).toHaveTextContent("claude-code · claude-sonnet");
-  });
-
-  it("copies the original payload to the clipboard", async () => {
-    const writeText = vi.fn(async () => undefined);
-    Object.assign(navigator, { clipboard: { writeText } });
-    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
-    renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Copy original" }));
-
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("anna@example.com"));
-  });
-
-  it("shows 'Copy failed' when the clipboard is not available", async () => {
-    Object.defineProperty(navigator, "clipboard", { value: undefined, writable: true, configurable: true });
-    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
-    renderDebugPage();
-    fireEvent.click(within(await screen.findByRole("table", { name: "Debug runs" })).getAllByRole("row")[1]);
-    const dialog = await screen.findByRole("dialog");
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Copy cleaned" }));
-
-    expect(await within(dialog).findByRole("button", { name: "Copy failed" })).toBeInTheDocument();
+    expect(within(await matchesPanel()).getByText("No matches")).toBeInTheDocument();
   });
 });
 
-describe("debug page: clearing", () => {
+describe("inspector: stepping through runs", () => {
+  beforeEach(() => {
+    stubApi({ runs: () => ({ items: [emailRun, rawRun], next_before: null }) });
+  });
+
+  it("moves with the Previous and Next buttons, which are disabled at the ends", async () => {
+    renderDebugPage();
+    const panel = await detail();
+    const previous = within(panel).getByRole("button", { name: "Previous" });
+    const next = within(panel).getByRole("button", { name: "Next" });
+    expect(previous).toBeDisabled();
+    expect(next).toBeEnabled();
+
+    fireEvent.click(next);
+
+    expect(title(/^Dry run #1 · unknown client · gpt-old$/)).toBeInTheDocument();
+    expect(within(await detail()).getByRole("button", { name: "Next" })).toBeDisabled();
+
+    fireEvent.click(within(await detail()).getByRole("button", { name: "Previous" }));
+    expect(title(/^Dry run #2 · claude-code/)).toBeInTheDocument();
+  });
+
+  it("moves with the arrow keys and stops at the ends", async () => {
+    renderDebugPage();
+    const options = within(await runList()).getAllByRole("option");
+
+    fireEvent.keyDown(document.body, { key: "ArrowUp" });
+    expect(title(/^Dry run #2/)).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: "ArrowDown" });
+    expect(title(/^Dry run #1 · unknown client · gpt-old$/)).toBeInTheDocument();
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(document.body, { key: "ArrowDown" });
+    expect(title(/^Dry run #1/)).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: "ArrowUp" });
+    expect(title(/^Dry run #2/)).toBeInTheDocument();
+  });
+
+  it("ignores the arrow keys while a field has the focus", async () => {
+    renderDebugPage();
+    await detail();
+    const field = screen.getAllByRole("combobox")[0];
+
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+
+    expect(title(/^Dry run #2/)).toBeInTheDocument();
+  });
+});
+
+describe("inspector: retention banner", () => {
+  const banner = () => screen.findByRole("note");
+
+  it("says 24 hours when the admin API gives no retention", async () => {
+    stubApi();
+    renderDebugPage();
+
+    const note = await banner();
+    expect(note).toHaveTextContent("Contains real prompt text.");
+    expect(note).toHaveTextContent("deleted automatically after 24 hours");
+  });
+
+  it("uses the retention from /api/version when it has one", async () => {
+    stubApi({ version: { ui: {}, proxy: null, system: { debug_retention_hours: 12 } } });
+    renderDebugPage();
+
+    await waitFor(async () => expect(await banner()).toHaveTextContent("after 12 hours"));
+  });
+
+  it("writes whole days for a long retention", async () => {
+    stubApi({ version: { system: { debug_retention_hours: 72 } } });
+    renderDebugPage();
+
+    await waitFor(async () => expect(await banner()).toHaveTextContent("after 3 days"));
+  });
+});
+
+describe("inspector: clearing", () => {
   it("asks for confirmation, then deletes and empties the list", async () => {
     const fetchMock = stubApi({ runs: () => ({ items: [emailRun, rawRun], next_before: null }) });
     renderDebugPage();
-    await screen.findByRole("table", { name: "Debug runs" });
+    await runList();
 
     fireEvent.click(screen.getByRole("button", { name: "Clear all debug data" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Clear all debug data?");
@@ -262,7 +281,7 @@ describe("debug page: clearing", () => {
   });
 });
 
-describe("debug page: polling", () => {
+describe("inspector: polling", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
   });
@@ -294,24 +313,26 @@ describe("debug page: polling", () => {
     expect(debugUrls(fetchMock)).toHaveLength(3);
   });
 
-  it("does not refresh while a run's dialog is open", async () => {
-    const fetchMock = stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
+  it("keeps refreshing while a run is shown, and the picked run stays picked", async () => {
+    const newer = { ...emailRun, id: 3 };
+    let items = [emailRun, rawRun];
+    const fetchMock = stubApi({ runs: () => ({ items, next_before: null }) });
     renderDebugPage();
     await flush();
-    fireEvent.click(screen.getAllByRole("row")[1]);
-    await flush();
-    const opened = debugUrls(fetchMock).length;
+    fireEvent.click(screen.getAllByRole("option")[1]);
+    expect(title(/^Dry run #1/)).toBeInTheDocument();
+    const before = debugUrls(fetchMock).length;
 
-    await advance(20_000);
-    expect(debugUrls(fetchMock)).toHaveLength(opened);
-
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    items = [newer, emailRun, rawRun];
     await advance(5_000);
-    expect(debugUrls(fetchMock)).toHaveLength(opened + 1);
+
+    expect(debugUrls(fetchMock)).toHaveLength(before + 1);
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(title(/^Dry run #1/)).toBeInTheDocument();
   });
 });
 
-describe("debug page: empty states", () => {
+describe("inspector: empty states", () => {
   it("explains how to send a test request, with the curl text", async () => {
     stubApi();
     renderDebugPage();

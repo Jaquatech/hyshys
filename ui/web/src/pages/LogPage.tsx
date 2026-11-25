@@ -8,9 +8,10 @@ import { RangeSelect } from "@/components/log/range-select";
 import { useLogFeed } from "@/components/log/use-log-feed";
 import { useLogHistogram } from "@/components/log/use-log-histogram";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Panel } from "@/components/ui/panel";
 import { ApiError } from "@/lib/api";
+import { downloadCsv, eventsToCsv } from "@/lib/csv";
 import { getDebugFilters, type DebugFilterOptions } from "@/lib/api-debug";
 import {
   DEFAULT_LOG_FILTERS,
@@ -32,7 +33,7 @@ function isEditable(target: EventTarget | null): boolean {
 // The side panel: beside the list on wide screens (a width that grows with the window, 420 to 640 px), a full-width
 // overlay on narrow ones. The grid column and the panel use the same width. Tailwind needs whole class names here.
 const PANEL_CLASS =
-  "fixed inset-0 z-40 overflow-y-auto rounded-none border-0 lg:sticky lg:top-4 lg:inset-auto lg:z-auto lg:max-h-[calc(100dvh-2rem)] lg:rounded-md lg:border lg:w-[clamp(420px,34vw,640px)]";
+  "fixed inset-0 z-40 overflow-y-auto rounded-none border-0 bg-ink-2 lg:sticky lg:top-20 lg:inset-auto lg:z-auto lg:max-h-[calc(100dvh-6rem)] lg:rounded-xl lg:border lg:bg-transparent lg:w-[clamp(420px,34vw,640px)]";
 const GRID_WITH_PANEL = "lg:grid-cols-[minmax(0,1fr)_clamp(420px,34vw,640px)]";
 
 // The proxy's events, newest first: a time range with a histogram, filters and search in the URL, and a side panel
@@ -102,25 +103,34 @@ export function LogPage() {
         title="Traffic"
         purpose="Every request the proxy handled, newest first. Shows metadata only: never prompt text, values or keys."
         actions={
-          <Button variant={paused ? "outline" : "secondary"} size="sm" onClick={() => setPaused((p) => !p)}>
-            {paused ? "Paused" : "Live"}
-          </Button>
+          <>
+            <Button variant={paused ? "outline" : "secondary"} size="sm" onClick={() => setPaused((p) => !p)}>
+              {paused ? "Paused" : "Live"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={feed.rows.length === 0}
+              title="Download the loaded rows as CSV (metadata only)"
+              onClick={() => downloadCsv("hyshys-traffic.csv", eventsToCsv(feed.rows))}
+            >
+              Export CSV
+            </Button>
+          </>
         }
       />
 
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-1">
-          <CardTitle>Requests over time</CardTitle>
-          <RangeSelect range={range} onChange={changeRange} />
-        </CardHeader>
-        <CardContent className="pb-3">
-          <LogHistogram
-            data={chart.data}
-            error={chart.error}
-            onPick={(picked) => changeRange({ kind: "custom", from: picked.from, to: picked.to })}
-          />
-        </CardContent>
-      </Card>
+      <Panel
+        title="Requests by result"
+        subtitle="Click a bar to zoom into that period."
+        actions={<RangeSelect range={range} onChange={changeRange} />}
+      >
+        <LogHistogram
+          data={chart.data}
+          error={chart.error}
+          onPick={(picked) => changeRange({ kind: "custom", from: picked.from, to: picked.to })}
+        />
+      </Panel>
 
       <LogFilterBar filters={filters} options={options} onChange={changeFilters} onReset={resetFilters} />
 
@@ -137,57 +147,53 @@ export function LogPage() {
       )}
 
       {empty && filters.q !== "" && (
-        <Card>
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm">
-            <p className="text-muted-foreground">No events match “{filters.q}” in this range.</p>
-            <Button variant="ghost" size="sm" onClick={() => changeFilters({ q: "" })}>
-              Clear search
-            </Button>
-          </CardContent>
-        </Card>
+        <Panel className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-text-2">No events match “{filters.q}” in this range.</p>
+          <Button variant="ghost" size="sm" onClick={() => changeFilters({ q: "" })}>
+            Clear search
+          </Button>
+        </Panel>
       )}
       {empty && filters.q === "" && otherFilters && (
-        <Card>
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm">
-            <p className="text-muted-foreground">No events match these filters.</p>
-            <Button variant="ghost" size="sm" onClick={resetFilters}>
-              Reset filters
-            </Button>
-          </CardContent>
-        </Card>
+        <Panel className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-text-2">No events match these filters.</p>
+          <Button variant="ghost" size="sm" onClick={resetFilters}>
+            Reset filters
+          </Button>
+        </Panel>
       )}
       {empty && filters.q === "" && !otherFilters && (
-        <Card>
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm">
-            <p className="text-muted-foreground">
-              No events in this range. Widen the range, or send a request through the proxy and it appears here within a
-              second.
-            </p>
-            {!(range.kind === "preset" && range.preset === "30d") && (
-              <Button variant="ghost" size="sm" onClick={() => changeRange({ kind: "preset", preset: "30d" })}>
-                Show the last 30 d
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <Panel className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-text-2">
+            No events in this range. Widen the range, or send a request through the proxy and it appears here within a
+            second.
+          </p>
+          {!(range.kind === "preset" && range.preset === "30d") && (
+            <Button variant="ghost" size="sm" onClick={() => changeRange({ kind: "preset", preset: "30d" })}>
+              Show the last 30 d
+            </Button>
+          )}
+        </Panel>
       )}
 
-      <div className={cn("grid items-start gap-6", openRow !== null && GRID_WITH_PANEL)}>
+      <div className={cn("grid items-start gap-4", openRow !== null && GRID_WITH_PANEL)}>
         {feed.rows.length > 0 && (
-          <Card className="min-w-0">
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-              <CardTitle>Events</CardTitle>
+          <Panel
+            className="min-w-0"
+            title="Requests"
+            actions={
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={group}
                   onChange={(event) => changeGroup(event.target.checked)}
-                  className="size-4 accent-primary"
+                  className="size-4 accent-hush"
                 />
                 Group by status
               </label>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+            }
+          >
+            <div className="flex flex-col gap-4">
               <LogTable rows={feed.rows} selectedId={openRow?.id ?? null} onOpen={setOpenId} grouped={group} />
               {feed.hasMore && (
                 <div className="flex justify-center">
@@ -196,8 +202,8 @@ export function LogPage() {
                   </Button>
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </Panel>
         )}
 
         {openRow !== null && (

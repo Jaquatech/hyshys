@@ -2,113 +2,135 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { X } from "lucide-react";
 import { CopyButton } from "@/components/debug/copy-button";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants, Button } from "@/components/ui/button";
-import type { LogEvent } from "@/lib/api-log";
-import { errorText, statusLabel, statusTone, TONE_CLASS } from "@/lib/log";
+import { Token } from "@/components/ui/token";
+import {
+  errorText,
+  hushedTokens,
+  modeBadge,
+  modeText,
+  resultText,
+  statusTone,
+  TONE_CLASS,
+  TONE_DOT_CLASS,
+  type TrafficEvent,
+} from "@/lib/log";
 import { localTime, relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
-// Link to the Debug page with the same client and model (its filters are read from the URL).
-export function debugHref(row: Pick<LogEvent, "client" | "model">): string {
+// Link to the Inspector with the same client and model (its filters are read from the URL).
+export function debugHref(row: Pick<TrafficEvent, "client" | "model">): string {
   const params = new URLSearchParams();
   if (row.client) params.set("client", row.client);
   if (row.model) params.set("model", row.model);
   const qs = params.toString();
-  return qs === "" ? "/debug" : `/debug?${qs}`;
+  return qs === "" ? "/inspector" : `/inspector?${qs}`;
 }
 
 function Field({ term, children }: { term: string; children: ReactNode }) {
   return (
     <>
-      <dt className="text-muted-foreground">{term}</dt>
+      <dt className="text-text-3">{term}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </>
   );
 }
 
 interface LogPanelProps {
-  row: LogEvent;
+  row: TrafficEvent;
   onClose: () => void;
   className?: string;
 }
 
-// One event with every field, beside the list. Esc and the close button close it; the arrow keys are handled by the page.
+// One request with every field, beside the list. Esc and the close button close it; the arrow keys are handled by the page.
 export function LogPanel({ row, onClose, className }: LogPanelProps) {
-  const tone = TONE_CLASS[statusTone(row)];
-  // The title: the status, then the client and the model when there are any (no empty parts, no stray separators).
+  const tone = statusTone(row);
+  // The title: the client and the model when there are any (no empty parts, no stray separators).
   const parts = [row.client ?? "unknown client", row.model].filter((p): p is string => p !== null && p !== "");
+  const tokens = hushedTokens(row.hit_rules);
 
   return (
-    <aside
-      aria-label="Event details"
-      className={cn(
-        "flex flex-col gap-4 rounded-md border border-border bg-card p-4 text-sm text-card-foreground",
-        className,
-      )}
-    >
+    <aside aria-label="Event details" className={cn("glass-panel flex flex-col gap-4 rounded-xl p-4 text-sm", className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="break-words text-base font-semibold">
-            <span className={tone}>{statusLabel(row)}</span>
-            {parts.map((part, i) => (
-              <span key={i}> · {part}</span>
-            ))}
-          </h2>
-          <p className="text-xs text-muted-foreground">Event #{row.id}</p>
+          <h2 className="break-words text-[15px] font-semibold">{parts.join(" · ")}</h2>
+          <p className="text-[12.5px] text-text-3">Event #{row.id}</p>
         </div>
         <Button variant="ghost" size="icon" aria-label="Close details" title="Close (Esc)" onClick={onClose}>
           <X />
         </Button>
       </div>
 
-      <dl className="grid grid-cols-[minmax(7rem,max-content)_1fr] gap-x-4 gap-y-3">
+      <p className="flex items-center gap-2 font-medium">
+        <span aria-hidden="true" className={cn("size-2 rounded-full", TONE_DOT_CLASS[tone])} />
+        <span className={TONE_CLASS[tone]}>{resultText(row)}</span>
+      </p>
+
+      {row.error_detail && (
+        <div className="flex min-w-0 flex-col items-stretch gap-2 rounded-lg border border-line bg-ink/40 p-3 font-mono text-[13px] text-raw">
+          <span className="block min-w-0 break-words whitespace-pre-wrap">{row.error_detail}</span>
+          <CopyButton text={row.error_detail} label="Copy error detail" />
+        </div>
+      )}
+
+      <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-4 gap-y-3">
         <Field term="Time">
           <time dateTime={row.ts}>{localTime(row.ts)}</time>{" "}
-          <span className="text-muted-foreground">({relativeTime(row.ts)})</span>
+          <span className="text-text-3">({relativeTime(row.ts)})</span>
         </Field>
         <Field term="Client">{row.client ?? "—"}</Field>
         <Field term="Model">{row.model ?? "—"}</Field>
         <Field term="Upstream">{row.upstream ?? "—"}</Field>
-        <Field term="Status">
-          <span className={cn("font-medium", tone)}>{row.status ?? "—"}</span>
-        </Field>
+        <Field term="Status">{row.status ?? "—"}</Field>
         <Field term="Error">{errorText(row)}</Field>
-        <Field term="Error detail">
-          {row.error_detail ? (
-            <div className="flex min-w-0 flex-col items-stretch gap-2">
-              <span className="block min-w-0 break-words whitespace-pre-wrap">{row.error_detail}</span>
-              <CopyButton text={row.error_detail} label="Copy error detail" />
-            </div>
-          ) : (
-            "—"
-          )}
-        </Field>
         <Field term="Duration">{row.duration_ms === null ? "—" : `${row.duration_ms} ms`}</Field>
-        <Field term="Hits">{row.hits}</Field>
-        <Field term="Rules that hit">
-          {row.hit_rules.length === 0 ? (
-            "none"
-          ) : (
-            <ul className="flex flex-col gap-0.5">
-              {row.hit_rules.map((rule) => (
-                <li key={rule.rule_name}>
-                  {rule.label}: {rule.hits} {rule.hits === 1 ? "hit" : "hits"}{" "}
-                  <span className="text-muted-foreground">({rule.rule_name})</span>
-                </li>
-              ))}
-            </ul>
-          )}
+        <Field term="Mode">
+          <Badge variant="outline" title={modeText(row)}>
+            {modeBadge(row)}
+          </Badge>{" "}
+          <span className="text-text-3">{modeText(row)}</span>
         </Field>
+        <Field term="Rule set">{row.rule_set ?? "—"}</Field>
         <Field term="Session">
           {row.session_id ? <code className="font-mono text-xs">{row.session_id}</code> : "—"}
         </Field>
       </dl>
 
+      <section aria-label="Hushed in this request" className="flex flex-col gap-2">
+        <h3 className="text-[13.5px] font-semibold">Hushed in this request</h3>
+        {tokens.length === 0 ? (
+          <p className="text-[12.5px] text-text-3">Nothing matched. The prompt went out unchanged.</p>
+        ) : (
+          <ul className="flex flex-wrap gap-1.5">
+            {tokens.map((token) => (
+              <li key={token}>
+                <Token>{token}</Token>
+              </li>
+            ))}
+          </ul>
+        )}
+        {row.hit_rules.length > 0 && (
+          <ul className="flex flex-col gap-0.5 text-[12.5px] text-text-2" aria-label="Rules that hit">
+            {row.hit_rules.map((rule) => (
+              <li key={rule.rule_name}>
+                {rule.label}: {rule.hits} {rule.hits === 1 ? "hit" : "hits"}{" "}
+                <span className="text-text-3">({rule.rule_name})</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <p className="text-[12.5px] text-text-3">
+        Values are never logged. To see the text, send the same request to the debug URL and open it in Inspector.
+      </p>
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link to={debugHref(row)} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          Debug runs for this client and model
+          Dry runs for this client and model
         </Link>
-        <p className="text-xs text-muted-foreground">↑ ↓ previous or next row · Esc closes</p>
+        <p className="text-[12.5px] text-text-3">↑ ↓ previous or next row · Esc closes</p>
       </div>
     </aside>
   );
