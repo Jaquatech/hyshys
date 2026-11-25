@@ -1,33 +1,19 @@
-// Types, API calls and pure helpers for the Tester page (contract v2). Kept apart from lib/api.ts and lib/types.ts.
+// Types, API calls and pure helpers for the Playground page. Kept apart from lib/api.ts and lib/types.ts.
 
 import { api } from "./api";
+import type { RuleSet } from "./api-rule-sets";
 import { draftsToRules, type DraftRule } from "./tester";
-import type { Rule, RuleKind, TestResponse } from "./types";
+import type { Rule, TestResponse, TestRuleInput } from "./types";
 
 export const MAX_DRAFTS = 10;
 
-// One built-in detector as the proxy knows it (GET /api/rules/builtin).
-export interface BuiltinRule {
-  name: string;
-  label: string;
-  pattern: string;
-  validated: boolean;
-}
-
-export type TesterRuleKind = "keyword" | "regex" | "builtin";
-
-// A rule sent to POST /api/test. Built-ins are sent as kind "builtin" with the built-in name as pattern.
-export interface TesterRuleInput {
-  name: string;
-  kind: TesterRuleKind;
-  pattern: string;
-  label: string;
-}
-
-// One request: the text and the rules to run, drafts first. include_saved is never sent.
+// One request. Without drafts only the text (and the rule set) is sent and the engine uses the set's rules. With
+// drafts they are sent first and include_saved adds the set's own rules after them.
 export interface TesterRequest {
   text: string;
-  rules: TesterRuleInput[];
+  rule_set_id?: number;
+  rules?: TestRuleInput[];
+  include_saved?: boolean;
 }
 
 export interface TesterRuleStat {
@@ -45,33 +31,34 @@ export interface TesterResponse extends Omit<TestResponse, "rules"> {
   total_nanos?: number;
 }
 
-export const listBuiltinRules = () => api<BuiltinRule[]>("GET", "/rules/builtin");
-
 export const runTester = (req: TesterRequest, signal?: AbortSignal) =>
   api<TesterResponse>("POST", "/test", req, signal);
 
-// Engine order of the saved rules: keyword, then regex, then built-ins in the order of GET /api/rules/builtin.
-// Custom rules keep ascending id order. Built-ins unknown to the list go last.
-const KIND_RANK: Record<RuleKind, number> = { keyword: 0, regex: 1, builtin: 2 };
+// The value of the "default" entry when the database has no default row (id null): no rule_set_id is sent.
+export const DEFAULT_SET_VALUE = "default";
 
-export function enginePriority(rules: readonly Rule[], builtins: readonly BuiltinRule[]): Rule[] {
-  const position = new Map<string, number>(builtins.map((b, i): [string, number] => [b.name, i]));
-  const builtinPos = (r: Rule) => position.get(r.pattern) ?? builtins.length;
-  return [...rules].sort(
-    (a, b) =>
-      KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
-      (a.kind === "builtin" ? builtinPos(a) - builtinPos(b) : 0) ||
-      a.id - b.id,
-  );
+export function setValue(set: RuleSet): string {
+  return set.id === null ? DEFAULT_SET_VALUE : String(set.id);
 }
 
-function ruleToInput(rule: Rule): TesterRuleInput {
-  return { name: rule.name, kind: rule.kind, pattern: rule.pattern, label: rule.label };
+// "name (N rules)". Only enabled rules count (disabled rules are in no set). Without the rule list the name stands alone.
+export function setLabel(set: RuleSet, rules: readonly Rule[] | null): string {
+  if (rules === null) return set.name;
+  const enabled = rules.filter((r) => r.enabled);
+  const count = set.all_rules ? enabled.length : enabled.filter((r) => set.rule_ids.includes(r.id)).length;
+  return `${set.name} (${count} ${count === 1 ? "rule" : "rules"})`;
 }
 
-// Drafts first (rows without a pattern are dropped), then the selected saved rules in engine order.
-export function buildRunRules(drafts: readonly DraftRule[], selectedInOrder: readonly Rule[]): TesterRuleInput[] {
-  return [...draftsToRules(drafts), ...selectedInOrder.map(ruleToInput)];
+// The request for one run. `setId` null means the default rules (no rule_set_id).
+export function buildRequest(text: string, setId: number | null, drafts: readonly DraftRule[]): TesterRequest {
+  const req: TesterRequest = { text };
+  if (setId !== null) req.rule_set_id = setId;
+  const own = draftsToRules(drafts);
+  if (own.length > 0) {
+    req.rules = own;
+    req.include_saved = true;
+  }
+  return req;
 }
 
 // Engine time for nanoseconds: "412 ns", "12.4 µs", "1.25 ms". "-" when zero or unknown.
@@ -85,27 +72,4 @@ export function formatNanos(nanos: number | null | undefined): string {
 // Table order: most matches first, then by name.
 export function sortByHits(a: TesterRuleStat, b: TesterRuleStat): number {
   return b.matches - a.matches || a.name.localeCompare(b.name);
-}
-
-// The selection of saved rules survives a reload of the page in the same browser session.
-const SELECTION_KEY = "hyshys.tester.selection";
-
-export function readSelection(): number[] | null {
-  try {
-    const raw = window.sessionStorage.getItem(SELECTION_KEY);
-    if (raw === null) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
-    return parsed.filter((id): id is number => typeof id === "number");
-  } catch {
-    return null;
-  }
-}
-
-export function writeSelection(ids: readonly number[]): void {
-  try {
-    window.sessionStorage.setItem(SELECTION_KEY, JSON.stringify(ids));
-  } catch {
-    // Storage can be blocked (private mode, quota); the selection then lasts until the page is left.
-  }
 }

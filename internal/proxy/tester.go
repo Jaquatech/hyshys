@@ -37,6 +37,7 @@ type rulesTestRequest struct {
 	Text         *string   `json:"text"`
 	Rules        []ruleDef `json:"rules"`
 	IncludeSaved bool      `json:"include_saved"`
+	RuleSetID    *int64    `json:"rule_set_id"` // optional: use this rule set's rules as the saved rules
 }
 
 type ruleDef struct {
@@ -159,7 +160,18 @@ func (h *handler) rulesTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	set, errs := h.testRules(req)
+	saved := h.rules()
+	if req.RuleSetID != nil {
+		var ok bool
+		if h.o.RuleSourceForSet != nil {
+			saved, ok = h.o.RuleSourceForSet(*req.RuleSetID)
+		}
+		if !ok {
+			writeError(w, http.StatusBadRequest, "unknown rule set", "invalid_request_error")
+			return
+		}
+	}
+	set, errs := h.testRules(req, saved)
 	text := *req.Text
 
 	matches, stats := rules.FindDetailed(text, set)
@@ -218,9 +230,10 @@ func (h *handler) rulesTest(w http.ResponseWriter, r *http.Request) {
 }
 
 // testRules picks the rules for one tester request and returns them with any build errors as text.
-func (h *handler) testRules(req rulesTestRequest) ([]rules.Rule, []string) {
+// saved is the saved rules to use: the default set, or the chosen rule set.
+func (h *handler) testRules(req rulesTestRequest, saved []rules.Rule) ([]rules.Rule, []string) {
 	if req.Rules == nil {
-		return h.rules(), []string{}
+		return saved, []string{}
 	}
 	defs := make([]rules.Def, 0, len(req.Rules))
 	for _, d := range req.Rules {
@@ -233,7 +246,7 @@ func (h *handler) testRules(req rulesTestRequest) ([]rules.Rule, []string) {
 	}
 	if req.IncludeSaved {
 		// Draft rules come first, so they have priority over the saved ones.
-		draft = append(draft, h.rules()...)
+		draft = append(draft, saved...)
 	}
 	return draft, errs
 }

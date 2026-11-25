@@ -424,3 +424,41 @@ func TestLiveDoesNotServeRulesTest(t *testing.T) {
 		t.Errorf("live POST /rules/test status = %d, want 404", rec.Code)
 	}
 }
+
+// rule_set_id picks that set's rules as the saved rules; an unknown id is a 400.
+func TestRulesTestRuleSetID(t *testing.T) {
+	var emailOnly []rules.Rule
+	for _, r := range rules.Builtin() {
+		if r.Name == "email" {
+			emailOnly = append(emailOnly, r)
+		}
+	}
+	o := options(closedURL(t), &fakeLog{})
+	o.RuleSourceForSet = func(id int64) ([]rules.Rule, bool) {
+		if id == 7 {
+			return emailOnly, true
+		}
+		return nil, false
+	}
+	h := proxy.NewDebug(o)
+	text := "Mail jan@example.fi or call +358 40 123 4567"
+
+	all := decodeTester(t, postTest(t, h, `{"text":"`+text+`"}`))
+	if len(all.Matches) < 2 {
+		t.Fatalf("default matches = %d, want at least 2", len(all.Matches))
+	}
+	one := decodeTester(t, postTest(t, h, `{"text":"`+text+`","rule_set_id":7}`))
+	if len(one.Matches) != 1 || one.Matches[0].Label != "EMAIL" {
+		t.Errorf("set 7 matches = %+v, want one EMAIL", one.Matches)
+	}
+	for _, body := range []string{`{"text":"x","rule_set_id":99}`, `{"text":"x","rule_set_id":"a"}`} {
+		if rec := postTest(t, h, body); rec.Code != http.StatusBadRequest {
+			t.Errorf("body %s status = %d, want 400", body, rec.Code)
+		}
+	}
+	// Without a source for sets, any id is unknown.
+	bare := proxy.NewDebug(options(closedURL(t), &fakeLog{}))
+	if rec := postTest(t, bare, `{"text":"x","rule_set_id":7}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("no source status = %d, want 400", rec.Code)
+	}
+}

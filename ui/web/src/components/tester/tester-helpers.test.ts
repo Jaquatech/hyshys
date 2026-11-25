@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildRunRules, enginePriority, formatNanos, type BuiltinRule } from "@/lib/api-tester";
+import type { RuleSet } from "@/lib/api-rule-sets";
+import { buildRequest, formatNanos, setLabel, setValue } from "@/lib/api-tester";
 import { newDraftRule, type DraftRule } from "@/lib/tester";
 import type { Rule } from "@/lib/types";
 
@@ -16,40 +17,46 @@ describe("formatNanos", () => {
   });
 });
 
-describe("enginePriority", () => {
-  const builtins: BuiltinRule[] = [
-    { name: "email", label: "EMAIL", pattern: "x", validated: false },
-    { name: "iban", label: "IBAN", pattern: "y", validated: true },
-  ];
+describe("buildRequest", () => {
+  const filled: DraftRule = { ...newDraftRule(), name: "", pattern: "x+", label: "X" };
 
-  it("orders keyword, regex, then built-ins by the built-in list, custom rules by id", () => {
-    const rules: Rule[] = [
-      { id: 9, name: "Iban", kind: "builtin", pattern: "iban", label: "IBAN", enabled: true },
-      { id: 7, name: "Regex B", kind: "regex", pattern: "b", label: "B", enabled: true },
-      { id: 8, name: "Keyword", kind: "keyword", pattern: "k", label: "K", enabled: true },
-      { id: 6, name: "Regex A", kind: "regex", pattern: "a", label: "A", enabled: true },
-      { id: 5, name: "Email", kind: "builtin", pattern: "email", label: "EMAIL", enabled: true },
-    ];
+  it("sends only the text and the set id without drafts", () => {
+    expect(buildRequest("hi", 7, [newDraftRule()])).toEqual({ text: "hi", rule_set_id: 7 });
+  });
 
-    expect(enginePriority(rules, builtins).map((r) => r.name)).toEqual([
-      "Keyword",
-      "Regex A",
-      "Regex B",
-      "Email",
-      "Iban",
-    ]);
+  it("sends no set id for the default rules", () => {
+    expect(buildRequest("hi", null, [])).toEqual({ text: "hi" });
+  });
+
+  it("puts drafts in rules with include_saved, dropping drafts without a pattern", () => {
+    expect(buildRequest("hi", 7, [newDraftRule(), filled])).toEqual({
+      text: "hi",
+      rule_set_id: 7,
+      rules: [{ name: "X", kind: "regex", pattern: "x+", label: "X" }],
+      include_saved: true,
+    });
   });
 });
 
-describe("buildRunRules", () => {
-  it("puts the drafts first, drops drafts without a pattern, and sends built-ins as kind builtin", () => {
-    const filled: DraftRule = { ...newDraftRule(), name: "", pattern: "x+", label: "X" };
-    const empty = newDraftRule();
-    const saved: Rule[] = [{ id: 1, name: "Email", kind: "builtin", pattern: "email", label: "EMAIL", enabled: true }];
+describe("setLabel and setValue", () => {
+  const rules: Rule[] = [
+    { id: 1, name: "Email", kind: "builtin", pattern: "email", label: "EMAIL", enabled: true },
+    { id: 2, name: "IBAN", kind: "builtin", pattern: "iban", label: "IBAN", enabled: true },
+    { id: 3, name: "Off", kind: "regex", pattern: "x", label: "X", enabled: false },
+  ];
+  const base: RuleSet = { id: 5, name: "dev", all_rules: false, rule_ids: [1, 3], clients: [], created_at: null };
 
-    expect(buildRunRules([empty, filled], saved)).toEqual([
-      { name: "X", kind: "regex", pattern: "x+", label: "X" },
-      { name: "Email", kind: "builtin", pattern: "email", label: "EMAIL" },
-    ]);
+  it("counts enabled rules of the set, or all enabled rules for all_rules", () => {
+    expect(setLabel(base, rules)).toBe("dev (1 rule)");
+    expect(setLabel({ ...base, name: "default", all_rules: true }, rules)).toBe("default (2 rules)");
+  });
+
+  it("is just the name without the rule list", () => {
+    expect(setLabel(base, null)).toBe("dev");
+  });
+
+  it("uses 'default' as the value of a set without an id", () => {
+    expect(setValue(base)).toBe("5");
+    expect(setValue({ ...base, id: null })).toBe("default");
   });
 });

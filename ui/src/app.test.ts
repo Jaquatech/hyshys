@@ -431,6 +431,28 @@ test("POST /api/test relays the text to the proxy and returns its JSON", async (
   }
 });
 
+test("POST /api/test passes rule_set_id through and rejects a bad one", async () => {
+  const proxy = await fakeProxy();
+  try {
+    await withEnv(
+      async ({ app }) => {
+        const ok = await app.inject({ method: "POST", url: "/api/test", payload: { text: "hi", rule_set_id: 3 } });
+        assert.equal(ok.statusCode, 200);
+        assert.deepEqual(JSON.parse(proxy.received[0].body), { text: "hi", rule_set_id: 3 });
+        for (const bad of ["3", 1.5, 0, null]) {
+          const res = await app.inject({ method: "POST", url: "/api/test", payload: { text: "hi", rule_set_id: bad } });
+          assert.equal(res.statusCode, 400, `rule_set_id ${String(bad)}`);
+        }
+        assert.equal(proxy.received.length, 1);
+      },
+      { debugUrl: proxy.url },
+    );
+  } finally {
+    proxy.server.closeAllConnections();
+    await new Promise((resolve) => proxy.server.close(resolve));
+  }
+});
+
 test("POST /api/test returns 502 when the proxy is not reachable", async () => {
   const proxy = await fakeProxy();
   const url = proxy.url;

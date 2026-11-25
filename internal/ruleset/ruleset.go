@@ -179,6 +179,17 @@ func (s *Set) RulesFor(client string) []rules.Rule {
 	return cur.defaults
 }
 
+// RulesForSet returns the rules of the rule set with this id, from the same snapshot RulesFor reads. The
+// bool is false when no such set exists. The slice must not be modified.
+func (s *Set) RulesForSet(id int64) ([]rules.Rule, bool) {
+	cur := s.cur.Load()
+	if cur == nil {
+		return nil, false
+	}
+	picked, ok := cur.sets[id]
+	return picked, ok
+}
+
 // KeyFor looks up an active database proxy key by the lowercase hex SHA-256 of its token. Revoked keys are
 // not in the snapshot, so they never match. The lookup is lock-free.
 func (s *Set) KeyFor(tokenHash string) (KeyRef, bool) {

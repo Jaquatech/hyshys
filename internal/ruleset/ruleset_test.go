@@ -71,6 +71,26 @@ func mustRefresh(t *testing.T, set *Set) bool {
 	return changed
 }
 
+func TestRulesForSetByID(t *testing.T) {
+	st, raw := openStore(t)
+	set := New(st)
+	if _, ok := set.RulesForSet(1); ok {
+		t.Error("RulesForSet before Refresh = true, want false")
+	}
+	mustRefresh(t, set)
+	var id int64
+	if err := raw.QueryRow(`SELECT id FROM rule_sets WHERE name = 'default'`).Scan(&id); err != nil {
+		t.Fatalf("default id: %v", err)
+	}
+	got, ok := set.RulesForSet(id)
+	if !ok || len(got) != len(set.Rules()) {
+		t.Errorf("RulesForSet(default) = %d rules, ok %v; want %d, true", len(got), ok, len(set.Rules()))
+	}
+	if _, ok := set.RulesForSet(id + 1000); ok {
+		t.Error("RulesForSet(unknown) = true, want false")
+	}
+}
+
 func TestRulesBeforeRefreshIsEmptyNotNil(t *testing.T) {
 	s, _ := openStore(t)
 	set := New(s)
