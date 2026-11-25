@@ -17,6 +17,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - `scripts/run-proxy.ps1` runs the proxy from source with VCS info (commit and build time on `/version`).
 
 ### Changed
+- Copyright holder in `LICENSE` is now Jan Romppanen.
 
 - The admin UI's build date falls back to the commit date of HEAD when `HYSHYS_BUILT` is not set (`GET /api/version` reports `builtSource`).
 - Updated `@fastify/static` to 10.x and `react-router-dom` to 7.x to fix reported security advisories.
