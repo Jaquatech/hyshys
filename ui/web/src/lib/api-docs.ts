@@ -73,6 +73,8 @@ export interface LicenseSummary {
 }
 
 export interface Licenses {
+  // The first "Copyright (c) ..." line of LICENSE; null when the file is missing or has no such line.
+  copyright: string | null;
   npm: NpmPackage[];
   go: GoModule[];
   summary: LicenseSummary[];
