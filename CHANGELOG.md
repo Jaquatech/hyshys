@@ -30,6 +30,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Streaming on the live listener (`"stream": true`, OpenAI-compatible SSE): the reply is relayed event by event with placeholders restored, including placeholders split across events (only a tail that could still become a placeholder is held back). Replaces the 501 answer. A stream has an idle timeout of 5 minutes instead of a total timeout.
 
 ### Changed
+- Overview: the panels in each row are now equal width (6 + 6 columns) and equal height.
 - Copyright holder in `LICENSE` is now Jan Romppanen.
 
 - The admin UI's build date falls back to the commit date of HEAD when `HYSHYS_BUILT` is not set (`GET /api/version` reports `builtSource`).

@@ -17,7 +17,7 @@ export function AttentionPanel({ items }: { items: AttentionItem[] }) {
     <Panel
       title="Needs attention"
       subtitle="Things that change what leaves this machine, or that fail."
-      className="lg:col-span-6"
+      className="h-full min-w-0 lg:col-span-6"
     >
       {items.length === 0 ? (
         <p className="text-sm text-text-2">Nothing needs your attention.</p>
