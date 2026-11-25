@@ -483,7 +483,68 @@ test("GET /api/stats reports the window, a zero-filled hourly series and active 
     assert.equal(three.events_window, 3);
   }));
 
-test("GET /api/stats rejects hours outside 1 to 168", async () => {
+test("GET /api/stats groups by client, upstream and label, and reports the previous window and rule errors", async () => {
+  const fake = fakeRuleFetch(false);
+  await withEnv(
+    async ({ app, db }) => {
+      db.exec(`INSERT INTO rule_sets (id, name, all_rules) VALUES (7, 'dev-tools', 0)`);
+      db.exec(`INSERT INTO client_rule_sets (client, rule_set_id) VALUES ('web', 7)`);
+      db.exec(`INSERT INTO client_keys (client, key_hash, key_prefix, revoked_at) VALUES
+        ('cli', 'h1', 'hh_aaaaa', NULL), ('web', 'h2', 'hh_bbbbb', datetime('now'))`);
+      db.exec(`INSERT INTO events (id, ts, client, model, upstream, hits, error, mode) VALUES
+        (1, datetime('now', '-10 minutes'), 'cli', 'gpt-x', 'api.openai.com', 3, NULL, 'llm'),
+        (2, datetime('now', '-20 minutes'), 'cli', 'gpt-x', 'api.openai.com', 1, 'upstream_5xx', 'llm'),
+        (3, datetime('now', '-30 minutes'), 'web', 'claude-x', 'api.anthropic.com', 2, NULL, 'llm'),
+        (4, datetime('now', '-40 minutes'), 'web', 'claude-x', 'api.anthropic.com', 9, NULL, 'relay'),
+        (5, datetime('now', '-26 hours'), 'cli', 'gpt-x', 'api.openai.com', 5, 'upstream_4xx', 'llm'),
+        (6, datetime('now', '-30 hours'), 'cli', 'gpt-x', 'api.openai.com', 1, NULL, 'llm'),
+        (7, datetime('now', '-60 hours'), 'cli', 'gpt-x', 'api.openai.com', 8, NULL, 'llm')`);
+      db.exec(`INSERT INTO event_rules (event_id, rule_name, label, hits) VALUES
+        (1, 'Email address', 'EMAIL', 2), (1, 'IPv4 address', 'IPV4', 1),
+        (2, 'Email address', 'EMAIL', 1), (3, 'Phone number', 'PHONE', 2),
+        (4, 'Phone number', 'PHONE', 9), (5, 'Email address', 'EMAIL', 5)`);
+
+      const day = (await app.inject({ method: "GET", url: "/api/stats" })).json();
+      assert.deepEqual(day.by_client, [
+        { client: "cli", requests: 2, hits: 4, errors: 1, rule_set: "default", has_key: true },
+        { client: "web", requests: 1, hits: 2, errors: 0, rule_set: "dev-tools", has_key: false },
+      ]);
+      assert.deepEqual(day.by_upstream, [
+        { upstream: "api.openai.com", model: "gpt-x", requests: 2 },
+        { upstream: "api.anthropic.com", model: "claude-x", requests: 1 },
+      ]);
+      assert.deepEqual(day.by_label, [
+        { label: "EMAIL", hits: 3 },
+        { label: "PHONE", hits: 2 },
+        { label: "IPV4", hits: 1 },
+      ]);
+      assert.deepEqual(day.previous, { events: 2, hits: 6, errors: 1, avg_duration_ms: null });
+      assert.equal(day.rule_errors, 0);
+    },
+    { fetch: fake.fetch },
+  );
+});
+
+test("GET /api/stats rule_errors counts the proxy's rule build errors and is 0 when the proxy is down", async () => {
+  const failing = (async () =>
+    new Response(JSON.stringify({ version: 1, loaded: 2, errors: ["a", "b"] }), { status: 200 })) as unknown as typeof fetch;
+  await withEnv(
+    async ({ app }) => {
+      assert.equal((await app.inject({ method: "GET", url: "/api/stats" })).json().rule_errors, 2);
+    },
+    { fetch: failing },
+  );
+  await withEnv(
+    async ({ app }) => {
+      const res = await app.inject({ method: "GET", url: "/api/stats" });
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.json().rule_errors, 0);
+    },
+    { fetch: fakeRuleFetch(true).fetch },
+  );
+});
+
+test("GET /api/stats rejects hours outside 1 to 720", async () => {
   for (const url of ["/api/stats?hours=0", "/api/stats?hours=999", "/api/stats?hours=abc", "/api/stats?hours=1.5"]) {
     await withEnv(async ({ app }) => {
       const res = await app.inject({ method: "GET", url });
