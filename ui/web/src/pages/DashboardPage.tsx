@@ -1,44 +1,81 @@
-import { useState } from "react";
-import { ActiveSessionsCard } from "@/components/dashboard/sessions-card";
-import { TopRulesCard, UpstreamsCard } from "@/components/dashboard/breakdown";
-import { KpiStrip, SessionsHero } from "@/components/dashboard/hero";
-import { ProblemsCard } from "@/components/dashboard/problems-card";
-import { useRefreshing } from "@/components/dashboard/use-refresh";
+import { useMemo } from "react";
+import { Link } from "react-router-dom";
+import { AttentionPanel } from "@/components/overview/attention-panel";
+import { ClientsPanel } from "@/components/overview/clients-panel";
+import { ConnectGuide } from "@/components/overview/connect-guide";
+import { FlowPanel } from "@/components/overview/flow-panel";
+import { HushedPanel } from "@/components/overview/hushed-panel";
+import { RequestsChart } from "@/components/overview/requests-chart";
+import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { DEFAULT_HOURS, WindowSelect, windowTitle } from "@/components/dashboard/window-select";
-import { getDashboardStats, getRuleStatus, listActiveSessions, listFailedRequests } from "@/lib/api-dashboard";
+import { Panel } from "@/components/ui/panel";
+import { useRefreshing } from "@/components/dashboard/use-refresh";
+import { getRuleStatus } from "@/lib/api-dashboard";
+import { getVersion } from "@/lib/api-docs";
+import { getOverviewStats } from "@/lib/api-overview";
+import { getRequireKey } from "@/lib/api-settings";
+import { buildAttention, windowPhrase } from "@/lib/overview";
+import { useWindow, windowHours } from "@/lib/use-window";
+import { cn } from "@/lib/utils";
 
-// Overview: sessions, KPIs for the chosen window, top rules, upstreams, active sessions and problems.
-// Every card loads on its own and refreshes every 10 s while the tab is visible.
+// Overview: what left this machine and what HysHys kept back (spec section 4). The window is the global ?w= setting.
+// Every call refreshes every 10 s while the tab is visible; the three side calls only feed the attention list and the
+// shield's rule count, so a failure there hides that item instead of the page.
 export function DashboardPage() {
-  const [hours, setHours] = useState<number>(DEFAULT_HOURS);
-  const stats = useRefreshing(() => getDashboardStats(hours), String(hours));
-  const sessions = useRefreshing(() => listActiveSessions(8), "sessions");
+  const [timeWindow] = useWindow();
+  const hours = windowHours(timeWindow);
+  const stats = useRefreshing(() => getOverviewStats(hours), `stats:${hours}`);
+  const requireKey = useRefreshing(getRequireKey, "require-key");
+  const version = useRefreshing(getVersion, "version");
   const rules = useRefreshing(getRuleStatus, "rules");
-  const failures = useRefreshing(() => listFailedRequests(5), "failures");
+
+  const data = stats.data;
+  const attention = useMemo(
+    () =>
+      data === undefined
+        ? []
+        : buildAttention({ stats: data, requireKey: requireKey.data?.enabled, version: version.data }),
+    [data, requireKey.data, version.data],
+  );
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Overview"
-        purpose="What your tools sent to AI providers in the last 24 hours, and what HysHys kept on this machine."
-        actions={<WindowSelect value={hours} onChange={setHours} />}
+        purpose={`What your tools sent to AI providers in the ${windowPhrase(hours)}, and what HysHys kept on this machine.`}
+        actions={
+          <>
+            <Link to="/playground" className={cn(buttonVariants({ variant: "outline" }))}>
+              Try a prompt
+            </Link>
+            <Link to="/connect" className={cn(buttonVariants({ variant: "default" }))}>
+              Connect a client
+            </Link>
+          </>
+        }
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <SessionsHero stats={stats} className="lg:col-span-2" />
-        <KpiStrip stats={stats} title={windowTitle(hours)} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <TopRulesCard stats={stats} />
-        <UpstreamsCard stats={stats} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ActiveSessionsCard sessions={sessions} />
-        <ProblemsCard rules={rules} failures={failures} />
-      </div>
+      {data === undefined ? (
+        <Panel title="Live flow">
+          <p role={stats.error ? "alert" : "status"} className="text-sm text-text-2">
+            {stats.error ? "API unreachable. The numbers will appear when the admin API answers." : "Loading…"}
+          </p>
+        </Panel>
+      ) : (
+        <>
+          {data.events_window === 0 ? (
+            <ConnectGuide />
+          ) : (
+            <FlowPanel stats={data} hours={hours} ruleCount={rules.data?.loaded} />
+          )}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <HushedPanel byLabel={data.by_label} />
+            <RequestsChart series={data.series} />
+            <AttentionPanel items={attention} />
+            <ClientsPanel clients={data.by_client} />
+          </div>
+        </>
+      )}
     </div>
   );
 }
