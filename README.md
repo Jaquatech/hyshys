@@ -149,6 +149,28 @@ Turning the switch on asks for confirmation and shows the number of active datab
 locked out unless its keys come from `HYSHYS_CLIENT_KEYS`. The change takes effect within about a second, without a
 restart. To turn it on by hand: `UPDATE settings SET value = '1' WHERE key = 'require_api_key';` (and `'0'` to turn it off).
 
+### Admin sign-in
+
+The admin API (`/api/*`) signs people in with a username and password. Sign-in is enforced only once at least one
+user exists; until then the API is open, as before.
+
+- **First user:** `POST /api/auth/setup` with `{"username", "password"}` (the sign-in screens come later). It
+  creates an admin, signs that browser in and turns sign-in on. A second setup answers 409.
+- **Roles:** `admin` may do everything. `viewer` may read (GET) and sign out or change its own password; every other
+  request gets 403. The user list (`/api/users`) is admin only.
+- **Accounts:** usernames are 1 to 64 of `a-z A-Z 0-9 . _ - @` (not case sensitive). Passwords are 10 to 200
+  characters, stored as scrypt hashes. The last active admin can not be demoted, disabled or deleted, and nobody
+  disables or deletes their own account.
+- **Sessions:** a random token in the cookie `hh_session` (`HttpOnly; SameSite=Strict; Path=/`, 7 days, `Secure` over
+  https or with `X-Forwarded-Proto: https`). Only its SHA-256 is stored. Changing a password or disabling an account
+  ends that user's other sessions (a password change keeps the current one). Writes with a cookie need the header
+  `X-Requested-With: hyshys`.
+- **Failed sign-ins:** five failures for one username within 10 minutes lock that name for 60 seconds (429), also for
+  the right password. The count is kept in memory, so a restart clears it.
+- **Recovery:** if the last admin password is lost, stop the admin API and run `DELETE FROM users;` in `hyshys.db`
+  (for example with `sqlite3 hyshys.db`). Sign-in is then off again and the API is open; create a new first user with
+  setup.
+
 ## License
 
 MIT
