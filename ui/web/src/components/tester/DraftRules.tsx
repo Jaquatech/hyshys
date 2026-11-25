@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAX_DRAFTS } from "@/lib/api-tester";
@@ -10,10 +9,8 @@ interface DraftRulesProps {
   onChange: (drafts: DraftRule[]) => void;
 }
 
-// Collapsed by default. Draft rules always run first and are never saved.
+// The draft rule editor (inside the collapsible "Draft rules and timing" panel). Drafts run first and are never saved.
 export function DraftRules({ drafts, onChange }: DraftRulesProps) {
-  const [open, setOpen] = useState(false);
-
   const update = (id: number, patch: Partial<DraftRule>) =>
     onChange(drafts.map((d) => (d.id === id ? { ...d, ...patch } : d)));
   const remove = (id: number) => onChange(drafts.filter((d) => d.id !== id));
@@ -22,19 +19,11 @@ export function DraftRules({ drafts, onChange }: DraftRulesProps) {
   };
 
   return (
-    <div className="border-t border-border pt-3">
-      <button
-        type="button"
-        aria-expanded={open}
-        className="flex w-full items-center gap-1 text-left text-sm font-medium"
-        onClick={() => setOpen((v) => !v)}
-      >
-        {open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
-        <span>Draft rules</span>
-        <span className="ml-auto text-xs font-normal text-muted-foreground">{`${drafts.length} of ${MAX_DRAFTS}`}</span>
-      </button>
+    <div>
+      <h3 className="text-sm font-medium">Draft rules</h3>
+      <p className="mt-1 text-[12.5px] text-text-3">Drafts run first and are never saved.</p>
 
-      {open && (
+      {(
         <div className="mt-3 flex flex-col gap-3">
           <ul className="flex flex-col gap-2" aria-label="Draft rules">
             {drafts.map((d, i) => {

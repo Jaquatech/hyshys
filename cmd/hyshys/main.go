@@ -135,19 +135,20 @@ func logRules(set *ruleset.Set) {
 // buildHandlers returns the two top-level handlers, one per listener. Both read rules from set on every request.
 func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, set *ruleset.Set) (live, debug http.Handler) {
 	opts := proxy.Options{
-		Upstream:      cfg.Upstream,
-		Rules:         rules.Builtin(),
-		RuleSource:    set.Rules,
-		RuleSourceFor: set.RulesFor,
-		RuleStatus:    func() proxy.RuleStatus { return ruleStatus(set) },
-		Sessions:      sessions,
-		Hint:          cfg.PlaceholderHint,
-		Log:           st,
-		ClientKeys:    cfg.ClientKeys,
-		KeyFor:        set.KeyFor,
-		TouchKey:      st.TouchClientKey,
-		UpstreamKey:   cfg.UpstreamKey,
-		RequireKey:    set.RequireKey,
+		Upstream:         cfg.Upstream,
+		Rules:            rules.Builtin(),
+		RuleSource:       set.Rules,
+		RuleSourceFor:    set.RulesFor,
+		RuleSourceForSet: set.RulesForSet,
+		RuleStatus:       func() proxy.RuleStatus { return ruleStatus(set) },
+		Sessions:         sessions,
+		Hint:             cfg.PlaceholderHint,
+		Log:              st,
+		ClientKeys:       cfg.ClientKeys,
+		KeyFor:           set.KeyFor,
+		TouchKey:         st.TouchClientKey,
+		UpstreamKey:      cfg.UpstreamKey,
+		RequireKey:       set.RequireKey,
 	}
 	live = withRoutes("hyshys-live", proxy.NewLive(opts), false)
 	debug = withRoutes("hyshys-debug", proxy.NewDebug(opts), true)

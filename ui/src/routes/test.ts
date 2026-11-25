@@ -14,6 +14,10 @@ export function registerTestRelay(app: FastifyInstance, deps: RelayDeps): void {
     if (body.text.length > MAX_TEXT) throw badRequest(`text must be at most ${MAX_TEXT} characters`);
     if (body.rules !== undefined && !Array.isArray(body.rules)) throw badRequest("rules must be an array");
 
+    if (body.rule_set_id !== undefined && !(Number.isInteger(body.rule_set_id) && (body.rule_set_id as number) > 0)) {
+      throw badRequest("rule_set_id must be a positive integer");
+    }
+
     const res = await relay({ method: "POST", path: "/rules/test", body });
     return reply.code(res.status).send(res.payload);
   });
