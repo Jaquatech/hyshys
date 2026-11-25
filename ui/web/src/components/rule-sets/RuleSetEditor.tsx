@@ -15,6 +15,7 @@ import {
   suggestions,
   type Draft,
 } from "@/components/rule-sets/rule-set-model";
+import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
 import { sortRules, filterRules } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ export function RuleSetEditor({
   const [query, setQuery] = useState("");
   const [clientInput, setClientInput] = useState("");
   const [clientNote, setClientNote] = useState<string | null>(null);
+  const canWrite = useCanWrite();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -212,14 +214,19 @@ export function RuleSetEditor({
                   variant="outline"
                   className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => onRequestDelete(set)}
-                  disabled={saving}
+                  disabled={saving || !canWrite}
+                  title={canWrite ? undefined : READ_ONLY_TIP}
                 >
                   <Trash2 />
                   Delete
                 </Button>
               )}
               {!readOnly && (
-                <Button onClick={() => void save()} disabled={!canSave} title={saveReason}>
+                <Button
+                  onClick={() => void save()}
+                  disabled={!canSave || !canWrite}
+                  title={canWrite ? saveReason : READ_ONLY_TIP}
+                >
                   {saving ? "Saving…" : "Save"}
                 </Button>
               )}

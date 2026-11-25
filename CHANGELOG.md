@@ -7,7 +7,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Added
 
-- "Platform settings" menu group at the bottom of the sidebar (Clients, Users, Documentation, Version). Users is a placeholder page without API calls; Clients is a real page (see below).
+- Users page (`/users`): admins list users, create them (admin or viewer), change a role, disable or enable, reset a password and delete after confirmation; the API's refusals (last admin, own account) show as notices. A viewer sees a notice instead. With no users yet, a "Create first admin" form turns sign-in on.
+- Sign-in screen: while users exist and nobody is signed in, the app shows only the sign-in form (username, password, Enter submits, API messages for wrong login and lock-out). A banner tells you while sign-in is off (no users). Viewers see the app read-only: write buttons are disabled with the tooltip "Viewer role: read only".
+- Account menu at the bottom of the sidebar: the signed-in user and role, Change password (same rules as the API) and Sign out.
+- "Platform settings" menu group at the bottom of the sidebar (Clients, Users, Documentation, Version). Clients and Users are real pages (see below).
 - Proxy `/version` reports the commit and build time.
 - Admin API: `GET /api/docs`, `GET /api/docs/:name` (allowlisted README and docs), `GET /api/version` (admin UI and proxy builds), `GET /api/changelog`.
 - Documentation page (`/docs`, `/docs/:name`): README and the docs rendered as Markdown (no raw HTML, external links in a new tab, relative doc links stay in the page). Version page (`/version`): admin UI and proxy builds side by side, and the version history from the changelog.

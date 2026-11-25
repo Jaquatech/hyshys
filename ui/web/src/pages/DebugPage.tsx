@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
 import { DebugDialog } from "@/components/debug/debug-dialog";
 import { EmptyState } from "@/components/debug/empty-state";
 import { FilterBar } from "@/components/debug/filter-bar";
@@ -16,6 +17,7 @@ import { messageOf } from "@/lib/use-poll";
 
 // Debug runs: a filter bar, a table of runs and a dialog with one run's input and cleaned payload.
 export function DebugPage() {
+  const canWrite = useCanWrite();
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => parseDebugFilters(searchParams), [searchParams]);
   const [paused, setPaused] = useState(false);
@@ -85,7 +87,13 @@ export function DebugPage() {
             <Switch id="debug-pause" checked={paused} onCheckedChange={setPaused} />
             <Label htmlFor="debug-pause">Pause auto refresh</Label>
           </div>
-          <Button variant="destructive" size="sm" onClick={() => setConfirmOpen(true)} disabled={feed.runs.length === 0}>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setConfirmOpen(true)}
+            disabled={feed.runs.length === 0 || !canWrite}
+            title={canWrite ? undefined : READ_ONLY_TIP}
+          >
             Clear all debug data
           </Button>
         </div>

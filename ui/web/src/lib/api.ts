@@ -23,11 +23,20 @@ export class ApiError extends Error {
   }
 }
 
+// Called when any call (except the sign-in itself) gets 401: the auth provider clears the user.
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 // Calls the admin API under /api. Sends JSON bodies, parses JSON answers, throws ApiError otherwise.
 // An optional signal lets the caller cancel the request (the live tester aborts stale runs).
+// Every write sends X-Requested-With: hyshys, the second layer of CSRF protection behind the session cookie.
 export async function api<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   const init: RequestInit = { method, headers };
+  if (method !== "GET") headers["X-Requested-With"] = "hyshys";
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
@@ -35,6 +44,7 @@ export async function api<T>(method: string, path: string, body?: unknown, signa
   if (signal !== undefined) init.signal = signal;
 
   const res = await fetch(`/api${path}`, init);
+  if (res.status === 401 && path !== "/auth/login") unauthorizedHandler?.();
   const text = await res.text();
 
   let payload: unknown;

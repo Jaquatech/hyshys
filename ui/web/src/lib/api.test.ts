@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, createRule } from "./api";
+import { ApiError, api, createRule, setUnauthorizedHandler } from "./api";
 
 function stubFetch(response: Response) {
   const fetchMock = vi.fn(async () => response);
@@ -56,5 +56,44 @@ describe("api client", () => {
     stubFetch(new Response(null, { status: 204 }));
 
     await expect(api("DELETE", "/rules/3")).resolves.toBeUndefined();
+  });
+
+  it("sends X-Requested-With on writes only", async () => {
+    const fetchMock = stubFetch(new Response(null, { status: 204 }));
+
+    await api("GET", "/rules");
+    await api("POST", "/rules", {});
+
+    const [, getInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [, postInit] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect((getInit.headers as Record<string, string>)["X-Requested-With"]).toBeUndefined();
+    expect((postInit.headers as Record<string, string>)["X-Requested-With"]).toBe("hyshys");
+  });
+});
+
+describe("401 handling", () => {
+  afterEach(() => {
+    setUnauthorizedHandler(null);
+  });
+
+  it("calls the handler for a 401 from any call", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    stubFetch(new Response('{"error":"sign in required"}', { status: 401 }));
+
+    await expect(api("GET", "/rules")).rejects.toMatchObject({ status: 401 });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call the handler for a wrong login (the login call itself)", async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    stubFetch(new Response('{"error":"invalid username or password"}', { status: 401 }));
+
+    await expect(api("POST", "/auth/login", { username: "a", password: "b" })).rejects.toMatchObject({
+      status: 401,
+      message: "invalid username or password",
+    });
+    expect(handler).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Copy, Save, Trash2 } from "lucide-react";
+import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
 import { QuickTest } from "@/components/rules/QuickTest";
 import { ruleProblem } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,7 @@ export function CustomRuleEditor({
   onRequestDelete,
   onDuplicate,
 }: CustomRuleEditorProps) {
+  const canWrite = useCanWrite();
   const kind = rule.kind === "keyword" ? "keyword" : "regex";
   const [name, setName] = useState(rule.name);
   const [label, setLabel] = useState(rule.label);
@@ -157,7 +159,13 @@ export function CustomRuleEditor({
 
       {/* Icon buttons: the name is in aria-label and title, so the row never overflows the panel. */}
       <div className="flex flex-wrap gap-2">
-        <Button size="icon" aria-label="Save" title="Save" onClick={() => void save()} disabled={!canSave}>
+        <Button
+          size="icon"
+          aria-label="Save"
+          title={canWrite ? "Save" : READ_ONLY_TIP}
+          onClick={() => void save()}
+          disabled={!canSave || !canWrite}
+        >
           <Save />
         </Button>
         <Button
@@ -174,8 +182,9 @@ export function CustomRuleEditor({
           variant="ghost"
           size="icon"
           aria-label="Delete"
-          title="Delete"
+          title={canWrite ? "Delete" : READ_ONLY_TIP}
           className="text-destructive"
+          disabled={!canWrite}
           onClick={() => onRequestDelete(rule)}
         >
           <Trash2 />

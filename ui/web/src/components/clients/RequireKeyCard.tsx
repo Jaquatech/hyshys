@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +15,7 @@ interface RequireKeyCardProps {
 // The "Require API key" switch (ui/src/routes/settings.ts). The saved state is loaded on mount. Turning it on asks for
 // confirmation first; turning it off saves at once.
 export function RequireKeyCard({ activeKeys }: RequireKeyCardProps) {
+  const canWrite = useCanWrite();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -82,7 +84,8 @@ export function RequireKeyCard({ activeKeys }: RequireKeyCardProps) {
         <Switch
           aria-labelledby="require-key-label"
           checked={enabled === true}
-          disabled={enabled === null || busy || loadError !== null}
+          disabled={enabled === null || busy || loadError !== null || !canWrite}
+          title={canWrite ? undefined : READ_ONLY_TIP}
           onCheckedChange={onCheckedChange}
         />
       </CardContent>
