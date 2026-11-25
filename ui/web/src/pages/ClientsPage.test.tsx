@@ -119,6 +119,69 @@ describe("ClientsPage", () => {
     expect(document.body.textContent).not.toContain("key_hash");
   });
 
+  it("a click anywhere on the client row opens the keys, and a second click closes them", async () => {
+    calls = stubApi(routes());
+    renderPage();
+    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+
+    fireEvent.click(within(rowOf("agentdesk")).getByText("12"));
+    expect(await screen.findByRole("button", { name: "New key" }, { timeout: TIMEOUT })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "agentdesk" })).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(within(rowOf("agentdesk")).getByText("1"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "New key" })).not.toBeInTheDocument(), {
+      timeout: TIMEOUT,
+    });
+    expect(screen.getByRole("button", { name: "agentdesk" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("the arrow button toggles exactly once per click", async () => {
+    calls = stubApi(routes());
+    renderPage();
+    const toggle = await screen.findByRole("button", { name: "agentdesk" }, { timeout: TIMEOUT });
+
+    fireEvent.click(toggle);
+    expect(await screen.findByRole("button", { name: "New key" }, { timeout: TIMEOUT })).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", "false"), { timeout: TIMEOUT });
+    expect(screen.queryByRole("button", { name: "New key" })).not.toBeInTheDocument();
+  });
+
+  it("clicking the rule set link follows the link and does not toggle the row", async () => {
+    calls = stubApi(routes());
+    renderPage();
+    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+
+    fireEvent.click(within(rowOf("agentdesk")).getByRole("link", { name: "Ops" }));
+    expect(screen.getByRole("button", { name: "agentdesk" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "New key" })).not.toBeInTheDocument();
+  });
+
+  it("New key in the open detail does not close it", async () => {
+    calls = stubApi(routes());
+    renderPage();
+    const newKey = await openClient("agentdesk");
+    fireEvent.click(newKey);
+
+    expect(await screen.findByRole("heading", { name: "New key for agentdesk" }, { timeout: TIMEOUT })).toBeInTheDocument();
+    expect(document.getElementById("client-keys-agentdesk")).not.toBeNull();
+    // The open dialog hides the page from the accessibility tree, so include hidden elements.
+    expect(screen.getByRole("button", { name: "agentdesk", hidden: true })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("a click that ends a text selection does not toggle the row", async () => {
+    calls = stubApi(routes());
+    renderPage();
+    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+
+    const selection = vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "agentdesk" } as Selection);
+    fireEvent.click(within(rowOf("agentdesk")).getByText("12"));
+    selection.mockRestore();
+    expect(screen.getByRole("button", { name: "agentdesk" })).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("New key shows the full key once with Copy and an example; closing the dialog removes the key", async () => {
     calls = stubApi(
       routes({
