@@ -78,3 +78,17 @@ CREATE TABLE IF NOT EXISTS client_rule_sets (
   client      TEXT PRIMARY KEY,
   rule_set_id INTEGER NOT NULL REFERENCES rule_sets(id) ON DELETE CASCADE
 );
+
+-- Proxy API keys issued in the admin UI. Only the SHA-256 hex of the full key is stored (key_hash); key_prefix is
+-- the first 8 characters, for display. Revoked keys keep their row with revoked_at set. Never store the full key.
+CREATE TABLE IF NOT EXISTS client_keys (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  client       TEXT NOT NULL,                      -- client name, 1 to 64 of a-z A-Z 0-9 . _ -
+  label        TEXT NOT NULL DEFAULT '',
+  key_hash     TEXT NOT NULL UNIQUE,               -- lowercase hex SHA-256 of the full key
+  key_prefix   TEXT NOT NULL,                      -- first 8 characters of the key, display only
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  last_used_at TEXT,                               -- written by the proxy, at most once a minute per key
+  revoked_at   TEXT                                -- NULL while the key is active
+);
+CREATE INDEX IF NOT EXISTS idx_client_keys_client ON client_keys(client);

@@ -174,6 +174,7 @@ type fakeSource struct {
 	rows    []store.RuleRow
 	sets    []store.RuleSetRow
 	clients map[string]int64
+	keys    []store.ClientKeyRow
 	version int64
 	listErr error
 	versErr error
@@ -192,6 +193,10 @@ func (f *fakeSource) ListRuleSets() ([]store.RuleSetRow, error) {
 
 func (f *fakeSource) ListClientRuleSets() (map[string]int64, error) {
 	return f.clients, nil
+}
+
+func (f *fakeSource) ListActiveClientKeys() ([]store.ClientKeyRow, error) {
+	return f.keys, nil
 }
 
 func (f *fakeSource) DataVersion() (int64, error) {

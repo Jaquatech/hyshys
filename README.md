@@ -89,6 +89,35 @@ clients, and see which set each known client is on. Assigning a client that is o
 set sends its clients back to `default`. A set only filters which rules run (priority stays global), disabled rules are
 in no set, and the proxy picks up changes within about a second.
 
+### API keys
+
+A client can send a proxy key as its Bearer token instead of `X-HysHys-Client`. Keys live in the `client_keys` table:
+
+| Column | Meaning |
+|---|---|
+| `client` | Client name: 1 to 64 of `a-z A-Z 0-9 . _ -` |
+| `label` | Free text for people (may be empty) |
+| `key_hash` | Lowercase hex SHA-256 of the full key (unique) |
+| `key_prefix` | First 8 characters of the key, for display only |
+| `created_at`, `last_used_at`, `revoked_at` | Timestamps; `last_used_at` is written by the proxy at most once a minute per key |
+
+The full key is never stored. The proxy hashes the Bearer token and looks the hash up; a revoked key (`revoked_at` set)
+never matches. A key added or revoked in the database takes effect within about a second, without a restart.
+
+To add a key by hand, compute the SHA-256 hex of the key text and insert only that hash; the key itself stays with the
+client. SQLite has no hash function, so the hash is a literal:
+
+```sql
+INSERT INTO client_keys(client, label, key_hash, key_prefix)
+VALUES ('agentdesk', 'laptop', '<64 lowercase hex characters>', '<first 8 characters of the key>');
+```
+
+To get the hash in Git Bash: `printf '%s' "$KEY" | sha256sum` (take the first field). Use `printf`, not `echo`, so no
+newline is hashed. Keep the key out of shared files and shell history.
+
+`HYSHYS_CLIENT_KEYS` keeps working as the fallback: its keys are checked after the database. When a key is in both,
+the database wins. `HYSHYS_UPSTREAM_KEY` is sent upstream for keys of either kind.
+
 ## License
 
 MIT

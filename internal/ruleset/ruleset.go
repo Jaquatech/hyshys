@@ -15,13 +15,20 @@ import (
 	"hyshys/internal/store"
 )
 
-// Source is where rule rows, rule sets, client assignments and the change counter come from.
+// Source is where rule rows, rule sets, client assignments, proxy keys and the change counter come from.
 // *store.Store satisfies it.
 type Source interface {
 	ListRules() ([]store.RuleRow, error)
 	ListRuleSets() ([]store.RuleSetRow, error)
 	ListClientRuleSets() (map[string]int64, error)
+	ListActiveClientKeys() ([]store.ClientKeyRow, error)
 	DataVersion() (int64, error)
+}
+
+// KeyRef is an active database proxy key: the client it names and its row id.
+type KeyRef struct {
+	ID     int64
+	Client string
 }
 
 // state is one published snapshot. It is never modified after it is stored.
@@ -30,6 +37,7 @@ type state struct {
 	defaults []rules.Rule           // rules of the default rule set
 	sets     map[int64][]rules.Rule // rules per rule set id, shared compiled rules
 	clients  map[string]int64       // client name -> rule set id
+	keys     map[string]KeyRef      // SHA-256 hex of an active key -> its client
 	errs     []string
 	version  int64
 }
@@ -71,6 +79,14 @@ func (s *Set) Refresh() (bool, error) {
 	clients, err := s.src.ListClientRuleSets()
 	if err != nil {
 		return false, fmt.Errorf("ruleset: list client rule sets: %w", err)
+	}
+	keyRows, err := s.src.ListActiveClientKeys()
+	if err != nil {
+		return false, fmt.Errorf("ruleset: list client keys: %w", err)
+	}
+	keys := make(map[string]KeyRef, len(keyRows))
+	for _, k := range keyRows {
+		keys[k.KeyHash] = KeyRef{ID: k.ID, Client: k.Client}
 	}
 
 	// Each enabled row is compiled once. Rows that fail to build are reported and left out of every set.
@@ -122,6 +138,7 @@ func (s *Set) Refresh() (bool, error) {
 		defaults: defaults,
 		sets:     sets,
 		clients:  clients,
+		keys:     keys,
 		errs:     msgs,
 		version:  version,
 	})
@@ -153,6 +170,17 @@ func (s *Set) RulesFor(client string) []rules.Rule {
 		}
 	}
 	return cur.defaults
+}
+
+// KeyFor looks up an active database proxy key by the lowercase hex SHA-256 of its token. Revoked keys are
+// not in the snapshot, so they never match. The lookup is lock-free.
+func (s *Set) KeyFor(tokenHash string) (KeyRef, bool) {
+	cur := s.cur.Load()
+	if cur == nil {
+		return KeyRef{}, false
+	}
+	ref, ok := cur.keys[tokenHash]
+	return ref, ok
 }
 
 // Status reports the data version of the current snapshot, how many rules loaded, and the build errors.

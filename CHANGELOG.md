@@ -15,6 +15,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Version page: a "running" badge on the changelog heading of the running admin UI version, a "To update" note, and a hint to start the proxy with `go run -buildvcs=true` when its commit is unknown.
 - Third-party packages on the Version page: licence summary, a searchable table of npm packages and the Go modules (`GET /api/licenses`).
 - `scripts/run-proxy.ps1` runs the proxy from source with VCS info (commit and build time on `/version`).
+- Proxy API keys in the database (`client_keys`, stored as SHA-256 hashes, picked up within about a second); `HYSHYS_CLIENT_KEYS` stays as the fallback.
 
 ### Changed
 - Copyright holder in `LICENSE` is now Jan Romppanen.

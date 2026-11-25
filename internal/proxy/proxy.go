@@ -7,7 +7,9 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,10 +17,12 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
 	"hyshys/internal/rules"
+	"hyshys/internal/ruleset"
 	"hyshys/internal/session"
 	"hyshys/internal/store"
 )
@@ -33,6 +37,8 @@ const (
 	rulesBuiltinPath = "/rules/builtin"
 	rulesTestPath    = "/rules/test"
 	hintHeader       = "X-HysHys-Hint"
+	// keyTouchInterval is the least time between two last_used_at writes for the same database key.
+	keyTouchInterval = time.Minute
 )
 
 // PlaceholderHint is the system message the live path adds when it replaced at least one value
@@ -68,12 +74,18 @@ type Options struct {
 	// ClientKeys maps proxy keys to client names. A request whose Bearer token matches one is
 	// identified by that name; its own Authorization is never sent upstream.
 	ClientKeys map[string]string
+	// KeyFor looks up a proxy key issued in the database, by the lowercase hex SHA-256 of its token.
+	// *ruleset.Set satisfies it. Database keys are checked before ClientKeys; nil -> none.
+	KeyFor func(tokenHash string) (ruleset.KeyRef, bool)
+	// TouchKey sets last_used_at of a database key. nil -> nothing is recorded. It runs in its own goroutine,
+	// at most once a minute per key, and its error is ignored.
+	TouchKey func(id int64) error
 	// UpstreamKey is sent upstream as Bearer for requests identified by a mapped key. Empty -> no Authorization.
 	UpstreamKey string
 }
 
-// identity is who sent a request. KeyMatched is true when a mapped proxy key identified it;
-// a route can later be resolved next to Client.
+// identity is who sent a request. KeyMatched is true when a proxy key (from the database or ClientKeys)
+// identified it.
 type identity struct {
 	Client     string
 	KeyMatched bool
@@ -98,11 +110,14 @@ func (h *handler) rulesFor(client string) []rules.Rule {
 type handler struct {
 	o        Options
 	upstream string // host of o.Upstream, parsed once; empty when it does not parse
+
+	touchMu sync.Mutex
+	touched map[int64]time.Time // database key id -> when last_used_at was last written
 }
 
 func newHandler(o Options) *handler {
 	o = withDefaults(o)
-	return &handler{o: o, upstream: upstreamHost(o.Upstream)}
+	return &handler{o: o, upstream: upstreamHost(o.Upstream), touched: make(map[int64]time.Time)}
 }
 
 // upstreamHost returns the host (and port, if any) of an upstream base URL, without scheme, path or user info.
@@ -456,10 +471,14 @@ func sessionID(r *http.Request) string {
 	return "anon-" + host
 }
 
-// resolve identifies the client. A Bearer token that matches a configured proxy key wins (compared in
-// constant time); otherwise the X-HysHys-Client header, otherwise the client is unnamed.
+// resolve identifies the client. A Bearer token that matches a database proxy key wins, then one that matches
+// a configured proxy key (compared in constant time); otherwise the X-HysHys-Client header, otherwise the
+// client is unnamed. A revoked database key is not in the lookup, so it falls through like an unknown key.
 func (h *handler) resolve(r *http.Request) identity {
 	if token, ok := bearerToken(r.Header.Get("Authorization")); ok {
+		if id, ok := h.databaseKey(token); ok {
+			return id
+		}
 		matched := false
 		name := ""
 		for key, client := range h.o.ClientKeys {
@@ -474,6 +493,39 @@ func (h *handler) resolve(r *http.Request) identity {
 		}
 	}
 	return identity{Client: r.Header.Get("X-HysHys-Client")}
+}
+
+// databaseKey identifies a request by a key issued in the database and records its use. The token is hashed
+// before the lookup and is never stored or logged.
+func (h *handler) databaseKey(token string) (identity, bool) {
+	if h.o.KeyFor == nil {
+		return identity{}, false
+	}
+	sum := sha256.Sum256([]byte(token))
+	ref, ok := h.o.KeyFor(hex.EncodeToString(sum[:]))
+	if !ok {
+		return identity{}, false
+	}
+	h.touchKey(ref.ID)
+	return identity{Client: ref.Client, KeyMatched: true}, true
+}
+
+// touchKey writes last_used_at for a database key in a goroutine, at most once per keyTouchInterval per key.
+// The request never waits for the write, and a failed write changes nothing for the request.
+func (h *handler) touchKey(id int64) {
+	if h.o.TouchKey == nil {
+		return
+	}
+	now := h.o.Now()
+	h.touchMu.Lock()
+	last, seen := h.touched[id]
+	if seen && now.Sub(last) < keyTouchInterval {
+		h.touchMu.Unlock()
+		return
+	}
+	h.touched[id] = now
+	h.touchMu.Unlock()
+	go func() { _ = h.o.TouchKey(id) }()
 }
 
 // bearerToken returns the token of a "Bearer <token>" Authorization value (scheme case-insensitive).
