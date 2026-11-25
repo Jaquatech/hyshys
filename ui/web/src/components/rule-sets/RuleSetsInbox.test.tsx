@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RuleSetsInbox } from "./RuleSetsInbox";
 import { stubApi, stubResizeObserver, type Call, type Reply } from "@/components/rules/test-helpers";
@@ -45,7 +45,6 @@ const KNOWN: KnownClient[] = [
 
 type Routes = Record<string, (body: unknown) => Reply>;
 
-// Routes every test needs. A test adds or replaces routes through `extra`.
 function routes(extra: Routes = {}, sets: RuleSet[] = [DEFAULT, OPS, SUPPORT]): Routes {
   return {
     "GET /api/rule-sets": () => ({ status: 200, body: sets }),
@@ -55,30 +54,23 @@ function routes(extra: Routes = {}, sets: RuleSet[] = [DEFAULT, OPS, SUPPORT]): 
   };
 }
 
-function renderPage(path = "/rule-sets") {
+function renderPage() {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <RuleSetsInbox />
+    <MemoryRouter initialEntries={["/rule-sets"]}>
+      <Link to="/rules">Rules</Link>
+      <Routes>
+        <Route path="/rule-sets" element={<RuleSetsInbox />} />
+        <Route path="/rules" element={<p>Rules page</p>} />
+      </Routes>
     </MemoryRouter>,
   );
 }
 
-const setButton = (name: RegExp) => screen.findByRole("button", { name });
+const callsOf = (calls: Call[], method: string): Call[] => calls.filter((c) => c.method === method);
+const cell = (rule: string, set: string) => screen.findByRole("checkbox", { name: `${rule} in ${set}` });
+const saveButton = () => screen.getByRole("button", { name: "Save" });
 
-function callsOf(calls: Call[], method: string): Call[] {
-  return calls.filter((c) => c.method === method);
-}
-
-function editorSection(): HTMLElement {
-  return screen.getByRole("region", { name: "Rule set editor" });
-}
-
-// The editor has loaded the set once its name field shows the set's name.
-const loadedName = (name: string) => waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(name));
-
-const saveButtons = () => screen.queryAllByRole("button", { name: "Save" });
-
-// Steps that wait for async work (a fetch, then a re-render) get more than the default 1000 ms: CI runners are slower.
+// Steps that wait for async work get more than the default 1000 ms: CI runners are slower.
 const SLOW = { timeout: 5000 };
 
 beforeEach(() => {
@@ -89,220 +81,213 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("RuleSetsInbox list", () => {
-  it("lists the sets with rule and client counts, default first", async () => {
+describe("rule sets matrix", () => {
+  it("has the rules as rows and the sets as columns, default first, with ticks from each set", async () => {
     stubApi(routes());
     renderPage();
 
-    const items = within(await screen.findByRole("list", { name: "Rule set list" })).getAllByRole("listitem");
-    expect(items.map((li) => li.textContent)).toEqual([
-      "defaultevery rule · 0 clients",
-      "Ops1 rule · 1 client",
-      "Support2 rules · 1 client",
-    ]);
+    const table = await screen.findByRole("table", {}, SLOW);
+    const headers = within(table).getAllByRole("columnheader").map((h) => h.textContent ?? "");
+    expect(headers[1]).toContain("default");
+    expect(headers[2]).toContain("Ops");
+    expect(headers[3]).toContain("Support");
+    expect(await cell("Email", "Ops")).toBeChecked();
+    expect(await cell("Project codes", "Ops")).not.toBeChecked();
+    expect(await cell("Project codes", "Support")).toBeChecked();
   });
 
-  it("shows the empty hint when only the default set exists", async () => {
-    stubApi(routes({}, [DEFAULT]));
+  it("shows the default column as locked ticks that cannot be changed", async () => {
+    const calls = stubApi(routes());
     renderPage();
 
-    expect(await screen.findByText(/No other rule sets yet/)).toBeInTheDocument();
+    const box = await cell("Project codes", "default");
+    expect(box).toBeChecked();
+    expect(box).toBeDisabled();
+    expect(box.closest("td")).toHaveAttribute("title", "default always has every rule");
+    fireEvent.click(box);
+    expect(box).toBeChecked();
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+    expect(callsOf(calls, "PUT")).toHaveLength(0);
   });
 
-  it("shows an error with Retry when the admin API cannot be reached", async () => {
-    const calls = stubApi(routes({ "GET /api/rule-sets": () => ({ status: 500, body: { error: "boom" } }) }));
+  it("shows no save bar until something changes, then counts the changes", async () => {
+    stubApi(routes());
     renderPage();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load rule sets: boom");
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(callsOf(calls, "GET").length).toBeGreaterThan(3));
+    fireEvent.click(await cell("Card", "Ops"));
+    const bar = screen.getByRole("region", { name: "Unsaved changes" });
+    expect(within(bar).getByText("1 change")).toBeInTheDocument();
+    fireEvent.click(await cell("Email", "Support"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove web from Support" }));
+    expect(within(bar).getByText("3 changes")).toBeInTheDocument();
+  });
+
+  it("Save sends one PUT per changed set with that set's rules and clients, and no other", async () => {
+    const calls = stubApi(
+      routes({
+        "PUT /api/rule-sets/2": () => ({ status: 200, body: { ...OPS, rule_ids: [1, 2], moved: [] } }),
+        "PUT /api/rule-sets/3": () => ({ status: 200, body: { ...SUPPORT, rule_ids: [9], clients: [], moved: [] } }),
+      }),
+    );
+    renderPage();
+
+    fireEvent.click(await cell("Card", "Ops"));
+    fireEvent.click(await cell("Email", "Support"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove web from Support" }));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(2), SLOW);
+    const bodies = Object.fromEntries(callsOf(calls, "PUT").map((c) => [c.path, c.body]));
+    expect(bodies["/api/rule-sets/2"]).toEqual({ name: "Ops", rule_ids: [1, 2], clients: ["agentdesk"] });
+    expect(bodies["/api/rule-sets/3"]).toEqual({ name: "Support", rule_ids: [9], clients: [] });
+    expect(await screen.findByText(/Saved Ops, Support\./, {}, SLOW)).toBeInTheDocument();
+  });
+
+  it("Discard drops every edit and the bar goes away", async () => {
+    const calls = stubApi(routes());
+    renderPage();
+
+    const box = await cell("Card", "Ops");
+    fireEvent.click(box);
+    expect(box).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(box).not.toBeChecked();
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
+    expect(callsOf(calls, "PUT")).toHaveLength(0);
+  });
+
+  it("Ctrl+S saves the changes", async () => {
+    const calls = stubApi(
+      routes({ "PUT /api/rule-sets/2": () => ({ status: 200, body: { ...OPS, rule_ids: [1, 2], moved: [] } }) }),
+    );
+    renderPage();
+
+    fireEvent.click(await cell("Card", "Ops"));
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1), SLOW);
+  });
+
+  it("warns when a set ends up with no rules", async () => {
+    stubApi(routes());
+    renderPage();
+
+    fireEvent.click(await cell("Email", "Ops"));
+    expect(screen.getByText(/No rules are ticked for Ops/)).toBeInTheDocument();
+  });
+
+  it("shows the server's message when a save fails and keeps the edit", async () => {
+    stubApi(routes({ "PUT /api/rule-sets/2": () => ({ status: 400, body: { error: "unknown rule ids: 99" } }) }));
+    renderPage();
+
+    fireEvent.click(await cell("Card", "Ops"));
+    fireEvent.click(saveButton());
+    expect(await screen.findByRole("alert", {}, SLOW)).toHaveTextContent("Could not save Ops: unknown rule ids: 99");
+    expect(await cell("Card", "Ops")).toBeChecked();
+    expect(screen.getByRole("region", { name: "Unsaved changes" })).toBeInTheDocument();
   });
 });
 
-describe("RuleSetsInbox editor", () => {
-  it("selecting a set loads its name, rules and clients into the editor", async () => {
-    stubApi(routes());
+describe("rule sets matrix: clients", () => {
+  const addField = (set: string) => screen.findByRole("combobox", { name: `Add client to ${set}` });
+
+  it("Enter adds a client chip to the set's header and Save sends it", async () => {
+    const calls = stubApi(
+      routes({ "PUT /api/rule-sets/3": () => ({ status: 200, body: { ...SUPPORT, clients: ["cli", "web"], moved: [] } }) }),
+    );
     renderPage();
 
-    fireEvent.click(await setButton(/^Ops/));
-    await loadedName("Ops");
-    expect(screen.getByLabelText("Name")).toHaveValue("Ops");
-    expect(screen.getByRole("checkbox", { name: "Include Email" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Include Project codes" })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Remove agentdesk" })).toBeInTheDocument();
-    expect(screen.getByText("All changes saved")).toBeInTheDocument();
+    const field = await addField("Support");
+    fireEvent.change(field, { target: { value: "cli" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(screen.getByRole("button", { name: "Remove cli from Support" })).toBeInTheDocument();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1), SLOW);
+    expect(callsOf(calls, "PUT")[0].body).toEqual({ name: "Support", rule_ids: [1, 9], clients: ["cli", "web"] });
   });
 
-  it("the default set is read-only except for its clients", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=1");
-
-    await loadedName("default");
-    expect(screen.getByLabelText("Name")).toBeDisabled();
-    const email = screen.getByRole("checkbox", { name: "Include Email" });
-    expect(email).toBeChecked();
-    expect(email).toBeDisabled();
-    expect(screen.getByText("Contains every rule.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-  });
-
-  it("the default set shows its rules as a read-only list beside the clients", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=1");
-
-    await loadedName("default");
-    const rulesList = within(screen.getByRole("region", { name: "Rules in this set" })).getByRole("group", {
-      name: "Rules",
-    });
-    const boxes = within(rulesList).getAllByRole("checkbox");
-    expect(boxes).toHaveLength(rules.length);
-    for (const box of boxes) {
-      expect(box).toBeChecked();
-      expect(box).toBeDisabled();
-    }
-    expect(screen.getByRole("region", { name: "Clients in this set" })).toBeInTheDocument();
-  });
-
-  it("puts the header with the name, Delete and Save at the top of the rules column, clients beside it", async () => {
-    stubApi(routes());
+  it("Save adds a valid client still in the add field", async () => {
+    const calls = stubApi(
+      routes({ "PUT /api/rule-sets/3": () => ({ status: 200, body: { ...SUPPORT, clients: ["cli", "web"], moved: [] } }) }),
+    );
     renderPage();
 
-    fireEvent.click(await setButton(/^Ops/));
-    await loadedName("Ops");
-    const columns = screen.getByTestId("rule-set-columns");
-    const [rulesColumn, clientsColumn] = Array.from(columns.children);
-    const header = rulesColumn.querySelector("header");
-    const rulesRegion = screen.getByRole("region", { name: "Rules in this set" });
-    const clientsRegion = screen.getByRole("region", { name: "Clients in this set" });
-
-    expect(header).not.toBeNull();
-    expect(header?.firstElementChild).toContainElement(screen.getByLabelText("Name"));
-    expect(header).toContainElement(screen.getByRole("button", { name: "Delete" }));
-    expect(header).toContainElement(screen.getByRole("button", { name: "Save" }));
-    expect(rulesColumn.firstElementChild).toBe(header);
-    expect(rulesColumn).toContainElement(rulesRegion);
-    expect(clientsColumn).toContainElement(clientsRegion);
-    expect(clientsColumn).not.toContainElement(screen.getByRole("button", { name: "Save" }));
-    expect(rulesRegion.compareDocumentPosition(clientsRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(await addField("Support"), { target: { value: "cli" } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1), SLOW);
+    expect(callsOf(calls, "PUT")[0].body).toEqual({ name: "Support", rule_ids: [1, 9], clients: ["cli", "web"] });
   });
 
-  it("keeps one Save button in the DOM", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=2");
-
-    await loadedName("Ops");
-    expect(saveButtons()).toHaveLength(1);
-  });
-
-  it("the default set has a Save button but no Delete", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=1");
-
-    await loadedName("default");
-    expect(saveButtons()).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
-  });
-
-  it("Save is disabled without changes and says why", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=2");
-
-    await loadedName("Ops");
-    const save = screen.getByRole("button", { name: "Save" });
-    expect(save).toBeDisabled();
-    expect(save).toHaveAttribute("title", "No changes to save");
-  });
-
-  it("Ctrl+S in the editor saves the changes", async () => {
-    const calls = stubApi(
-      routes({
-        "PUT /api/rule-sets/2": () => ({ status: 200, body: { ...OPS, rule_ids: [1, 9], moved: [] } }),
-      }),
-    );
-    renderPage("/rule-sets?set=2");
-
-    await loadedName("Ops");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Include Project codes" }));
-    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "s", ctrlKey: true });
-
-    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
-    expect(callsOf(calls, "PUT")[0].body).toEqual({ name: "Ops", rule_ids: [1, 9], clients: ["agentdesk"] });
-  });
-
-  it("Enter in the client field adds the client", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=2");
-
-    await loadedName("Ops");
-    fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "cli" } });
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Add client" }), { key: "Enter" });
-
-    expect(screen.getByRole("button", { name: "Remove cli" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Add client" })).toHaveValue("");
-  });
-
-  it("Save sends a valid client still in the add field", async () => {
-    const calls = stubApi(
-      routes({
-        "PUT /api/rule-sets/2": () => ({ status: 200, body: { ...OPS, clients: ["agentdesk", "cli"], moved: [] } }),
-      }),
-    );
-    renderPage("/rule-sets?set=2");
-
-    await loadedName("Ops");
-    fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "cli" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
-    expect(callsOf(calls, "PUT")[0].body).toEqual({ name: "Ops", rule_ids: [1], clients: ["agentdesk", "cli"] });
-  });
-
-  it("Save with an invalid client in the add field sends nothing and shows the message", async () => {
+  it("an invalid client name is refused with a message, on Enter and on Save", async () => {
     const calls = stubApi(routes());
-    renderPage("/rule-sets?set=2");
+    renderPage();
 
-    await loadedName("Ops");
-    fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "agent desk" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(await screen.findByText(/Client names are 1 to 64 characters/)).toBeInTheDocument();
+    const field = await addField("Ops");
+    fireEvent.change(field, { target: { value: "agent desk" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(screen.getByRole("alert")).toHaveTextContent(/Client names are 1 to 64 characters/);
+    expect(screen.queryByRole("button", { name: /Remove agent desk/ })).not.toBeInTheDocument();
+    fireEvent.click(saveButton());
     expect(callsOf(calls, "PUT")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "Remove agent desk" })).not.toBeInTheDocument();
   });
 
-  it("the editor and its columns have min-w-0 so they never grow past their column", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=2");
+  it("moving a client to another set takes it out of the first and reports the move after the save", async () => {
+    const calls = stubApi(
+      routes({
+        "PUT /api/rule-sets/2": () => ({ status: 200, body: { ...OPS, clients: ["agentdesk", "web"], moved: [] } }),
+        "PUT /api/rule-sets/3": () => ({ status: 200, body: { ...SUPPORT, clients: [], moved: [] } }),
+      }),
+    );
+    renderPage();
 
-    await loadedName("Ops");
-    const columns = screen.getByTestId("rule-set-columns");
-    expect(columns).toHaveClass("min-w-0");
-    expect(editorSection()).toHaveClass("min-w-0");
-    for (const column of Array.from(columns.children)) {
-      expect(column).toHaveClass("min-w-0");
-    }
-    expect(screen.getByRole("combobox", { name: "Add client" })).toHaveClass("min-w-[10rem]", "flex-1");
+    const field = await addField("Ops");
+    fireEvent.change(field, { target: { value: "web" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(screen.queryByRole("button", { name: "Remove web from Support" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove web from Ops" })).toBeInTheDocument();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(2), SLOW);
+    const bodies = Object.fromEntries(callsOf(calls, "PUT").map((c) => [c.path, c.body]));
+    expect(bodies["/api/rule-sets/2"]).toEqual({ name: "Ops", rule_ids: [1], clients: ["agentdesk", "web"] });
+    expect(bodies["/api/rule-sets/3"]).toEqual({ name: "Support", rule_ids: [1, 9], clients: [] });
   });
 
-  it("warns when a set has no rules", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=new");
+  it("reports clients the server moved", async () => {
+    stubApi(
+      routes({
+        "PUT /api/rule-sets/2": () => ({
+          status: 200,
+          body: { ...OPS, clients: ["agentdesk", "cli"], moved: [{ client: "cli", from: "Support" }] },
+        }),
+      }),
+    );
+    renderPage();
 
-    expect(await screen.findByText(/clients on this set are not cleaned at all/)).toBeInTheDocument();
+    const field = await addField("Ops");
+    fireEvent.change(field, { target: { value: "cli" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText(/Saved Ops\. Moved to Ops: cli \(from Support\)\./, {}, SLOW)).toBeInTheDocument();
   });
 
-  it("creating a set sends the name, the rules and the clients", async () => {
-    // A small stateful stand-in: the list the page reloads after the save includes the new set, as the server's would.
+  it("the default column takes clients but sends only them", async () => {
+    const calls = stubApi(
+      routes({ "PUT /api/rule-sets/1": () => ({ status: 200, body: { ...DEFAULT, clients: ["cli"], moved: [] } }) }),
+    );
+    renderPage();
+
+    const field = await addField("default");
+    fireEvent.change(field, { target: { value: "cli" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1), SLOW);
+    expect(callsOf(calls, "PUT")[0].body).toEqual({ clients: ["cli"] });
+  });
+});
+
+describe("rule sets matrix: new and deleted sets", () => {
+  it("New rule set adds a column; the POST carries its name, ticks and clients", async () => {
+    const created: RuleSet = { id: 4, name: "Dev", all_rules: false, rule_ids: [1], clients: ["cli"], created_at: null };
     let sets = [DEFAULT, OPS, SUPPORT];
-    const created: RuleSet = {
-      id: 4,
-      name: "Support",
-      all_rules: false,
-      rule_ids: [1],
-      clients: ["agentdesk"],
-      created_at: "2026-11-25 09:00:00",
-    };
     const calls = stubApi(
       routes({
         "GET /api/rule-sets": () => ({ status: 200, body: sets }),
@@ -314,142 +299,56 @@ describe("RuleSetsInbox editor", () => {
     );
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: /^New set/ }, SLOW));
-    fireEvent.change(await screen.findByLabelText("Name", {}, SLOW), { target: { value: "Support" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Include Email" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "agentdesk" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add client" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(await screen.findByRole("button", { name: "New rule set" }, SLOW));
+    fireEvent.change(screen.getByRole("textbox", { name: "Name of the new rule set" }), { target: { value: "Dev" } });
+    fireEvent.click(await cell("Email", "Dev"));
+    const field = screen.getByRole("combobox", { name: "Add client to Dev" });
+    fireEvent.change(field, { target: { value: "cli" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.click(saveButton());
 
     await waitFor(() => expect(callsOf(calls, "POST")).toHaveLength(1), SLOW);
-    expect(callsOf(calls, "POST")[0].body).toEqual({ name: "Support", rule_ids: [1], clients: ["agentdesk"] });
-    // Wait for the settled screen: the saved set's editor (it has a Delete button; the new-set editor does not)
-    // with the notice. Reading the notice from an earlier render would find a node the editor replaces.
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
-      expect(screen.getByLabelText("Name")).toHaveValue("Support");
-      expect(screen.getByText("Saved Support.")).toBeInTheDocument();
-    }, SLOW);
+    expect(callsOf(calls, "POST")[0].body).toEqual({ name: "Dev", rule_ids: [1], clients: ["cli"] });
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Name of the new rule set" })).not.toBeInTheDocument(), SLOW);
+    expect(screen.getByRole("columnheader", { name: /Dev/ })).toBeInTheDocument();
   });
 
-  it("refuses an invalid name and does not save", async () => {
+  it("refuses a new set without a name or with a reserved one, and sends nothing", async () => {
     const calls = stubApi(routes());
-    renderPage("/rule-sets?set=new");
+    renderPage();
 
-    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "default" } });
-    expect(screen.getByText("The name default is reserved.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(await screen.findByRole("button", { name: "New rule set" }, SLOW));
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByText("Give the new rule set a name.")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Name of the new rule set" }), { target: { value: "default" } });
+    expect(screen.getAllByText("The name default is reserved.").length).toBeGreaterThan(0);
+    expect(saveButton()).toBeDisabled();
     expect(callsOf(calls, "POST")).toHaveLength(0);
   });
 
-  it("toggling a rule and removing a client mark the set unsaved and send them on save", async () => {
+  it("Rename in the column menu changes the set's name in the PUT", async () => {
     const calls = stubApi(
-      routes({
-        "PUT /api/rule-sets/2": () => ({ status: 200, body: { ...OPS, rule_ids: [1, 9], clients: [], moved: [] } }),
-      }),
+      routes({ "PUT /api/rule-sets/3": () => ({ status: 200, body: { ...SUPPORT, name: "Help", moved: [] } }) }),
     );
-    renderPage("/rule-sets?set=2");
+    renderPage();
 
-    await loadedName("Ops");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Include Project codes" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove agentdesk" }));
-    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
-    expect(callsOf(calls, "PUT")[0].body).toEqual({ name: "Ops", rule_ids: [1, 9], clients: [] });
+    fireEvent.click(await screen.findByRole("button", { name: "Options for Support" }, SLOW));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Name of Support" }), { target: { value: "Help" } });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1), SLOW);
+    expect(callsOf(calls, "PUT")[0].body).toEqual({ name: "Help", rule_ids: [1, 9], clients: ["web"] });
   });
 
-  it("select none clears the rules shown", async () => {
+  it("the default column has no menu, so it cannot be deleted or renamed", async () => {
     stubApi(routes());
-    renderPage("/rule-sets?set=3");
+    renderPage();
 
-    await loadedName("Support");
-    fireEvent.click(screen.getByRole("button", { name: "Select none" }));
-    expect(screen.getByRole("checkbox", { name: "Include Email" })).not.toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Include Project codes" })).not.toBeChecked();
-    expect(screen.getByText("No rules are selected: clients on this set are not cleaned at all.")).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Options for Ops" }, SLOW);
+    expect(screen.queryByRole("button", { name: "Options for default" })).not.toBeInTheDocument();
   });
 
-  it("adding a client that is on another set warns, and the save reports the move", async () => {
-    const calls = stubApi(
-      routes({
-        "PUT /api/rule-sets/2": () => ({
-          status: 200,
-          body: { ...OPS, clients: ["agentdesk", "web"], moved: [{ client: "web", from: "Support" }] },
-        }),
-      }),
-    );
-    renderPage("/rule-sets?set=2");
-
-    await loadedName("Ops");
-    fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "web" } });
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Add client" }), { key: "Enter" });
-    expect(screen.getByText("web is on Support. Saving moves it to Ops.")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
-    expect(await screen.findByText(/Saved Ops\. Moved to Ops: web \(from Support\)\./)).toBeInTheDocument();
-  });
-
-  it("rejects a malformed client name before saving", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=2");
-
-    await loadedName("Ops");
-    fireEvent.change(screen.getByRole("combobox", { name: "Add client" }), { target: { value: "agent desk" } });
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Add client" }), { key: "Enter" });
-    expect(screen.getByText(/Client names are 1 to 64 characters/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove agent desk" })).not.toBeInTheDocument();
-  });
-
-  it("shows the server's message when a save fails", async () => {
-    stubApi(
-      routes({
-        "PUT /api/rule-sets/2": () => ({ status: 400, body: { error: "unknown rule ids: 99" } }),
-      }),
-    );
-    renderPage("/rule-sets?set=2");
-
-    await loadedName("Ops");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Include Card" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save: unknown rule ids: 99");
-  });
-
-  it("shows the set each known client is on", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=2");
-
-    const table = await screen.findByRole("table", { name: "Known clients and the set each one is on" });
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((r) => r.textContent)).toEqual([
-      expect.stringContaining("agentdesk"),
-      expect.stringContaining("cli"),
-      expect.stringContaining("web"),
-    ]);
-    expect(within(rows[1]).getByText("default")).toBeInTheDocument();
-    expect(within(rows[2]).getByText("Support")).toBeInTheDocument();
-  });
-
-  it("switching sets with unsaved changes asks first", async () => {
-    stubApi(routes());
-    renderPage("/rule-sets?set=2");
-
-    await loadedName("Ops");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Include Card" }));
-    fireEvent.click(await setButton(/^Support/));
-
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Your changes to \"Ops\" will be lost.")).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
-    await loadedName("Ops");
-  });
-});
-
-describe("RuleSetsInbox delete", () => {
-  it("asks for confirmation, says which clients fall back to default, then deletes", async () => {
-    // A small stateful stand-in: after the delete the list no longer has Ops, as the server's would not.
+  it("Delete in the column menu asks first, names the clients that fall back, then deletes", async () => {
     let sets = [DEFAULT, OPS, SUPPORT];
     const calls = stubApi(
       routes({
@@ -460,34 +359,84 @@ describe("RuleSetsInbox delete", () => {
         },
       }),
     );
-    renderPage("/rule-sets?set=2");
+    renderPage();
 
-    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Ops"), SLOW);
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog", {}, SLOW);
-    expect(await within(dialog).findByText(/agentdesk will fall back to default/, {}, SLOW)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Options for Ops" }, SLOW));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete rule set" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/agentdesk will fall back to default/)).toBeInTheDocument();
     expect(callsOf(calls, "DELETE")).toHaveLength(0);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(callsOf(calls, "DELETE")).toHaveLength(1), SLOW);
     expect(callsOf(calls, "DELETE")[0].path).toBe("/api/rule-sets/2");
-    // Wait for the settled screen: the default set's editor (its name is "default") with the notice.
-    await waitFor(() => {
-      expect(screen.getByLabelText("Name")).toHaveValue("default");
-      expect(screen.getByText(/Deleted Ops\. agentdesk now use default\./)).toBeInTheDocument();
-    }, SLOW);
+    expect(await screen.findByText(/Deleted Ops\. agentdesk now use default\./, {}, SLOW)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Options for Ops" })).not.toBeInTheDocument(), SLOW);
   });
 
   it("keeps the dialog open and shows the error when the delete fails", async () => {
-    stubApi(
-      routes({ "DELETE /api/rule-sets/3": () => ({ status: 500, body: { error: "internal error" } }) }),
-    );
-    renderPage("/rule-sets?set=3");
+    stubApi(routes({ "DELETE /api/rule-sets/3": () => ({ status: 500, body: { error: "internal error" } }) }));
+    renderPage();
 
-    await loadedName("Support");
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Options for Support" }, SLOW));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete rule set" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("internal error");
+  });
+});
+
+describe("rule sets matrix: loading and leaving", () => {
+  it("shows an error with Retry when the admin API cannot be reached", async () => {
+    stubApi({});
+    renderPage();
+    expect(await screen.findByRole("alert", {}, SLOW)).toHaveTextContent(/Could not load rule sets/);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("clicking a link away from the page with unsaved changes asks first; Keep editing stays", async () => {
+    stubApi(routes());
+    renderPage();
+
+    fireEvent.click(await cell("Card", "Ops"));
+    fireEvent.click(screen.getByRole("link", { name: "Rules" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Discard unsaved changes?")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByText("Rules page")).not.toBeInTheDocument();
+    expect(await cell("Card", "Ops")).toBeChecked();
+  });
+
+  it("Discard in that dialog leaves the page", async () => {
+    stubApi(routes());
+    renderPage();
+
+    fireEvent.click(await cell("Card", "Ops"));
+    fireEvent.click(screen.getByRole("link", { name: "Rules" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
+    expect(await screen.findByText("Rules page")).toBeInTheDocument();
+  });
+
+  it("leaves without asking when nothing changed", async () => {
+    stubApi(routes());
+    renderPage();
+
+    await cell("Card", "Ops");
+    fireEvent.click(screen.getByRole("link", { name: "Rules" }));
+    expect(await screen.findByText("Rules page")).toBeInTheDocument();
+  });
+
+  it("asks the browser before the tab is closed while there are unsaved changes", async () => {
+    stubApi(routes());
+    renderPage();
+
+    const clean = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(clean);
+    expect(clean.defaultPrevented).toBe(false);
+    fireEvent.click(await cell("Card", "Ops"));
+    const dirty = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(dirty);
+    expect(dirty.defaultPrevented).toBe(true);
   });
 });

@@ -117,3 +117,126 @@ export function deleteDescription(set: RuleSet): string {
   }
   return `"${set.name}" will be deleted. ${set.clients.join(", ")} will fall back to default. This cannot be undone.`;
 }
+
+// ---- The matrix: every set's draft in one place --------------------------------------------------------------------
+// Edits to all sets are collected in `Drafts` (key to draft) and saved together. A key is setKey(set) for a saved set
+// and "new-<n>" for a column added with "New rule set". A set without an entry has no edits.
+
+export type Drafts = Record<string, Draft>;
+
+const NEW_PREFIX = "new-";
+
+export const newKey = (n: number): string => `${NEW_PREFIX}${n}`;
+export const isNewKey = (key: string): boolean => key.startsWith(NEW_PREFIX);
+
+// One column of the matrix: the saved set (null for a new column), its key and its working copy.
+export interface Column {
+  key: string;
+  base: RuleSet | null;
+  draft: Draft;
+}
+
+// Saved sets (default first) with their drafts, then the new columns in the order they were added.
+export function buildColumns(sets: readonly RuleSet[], drafts: Drafts, newKeys: readonly string[]): Column[] {
+  const saved = orderSets(sets).map((base) => {
+    const key = setKey(base);
+    return { key, base, draft: drafts[key] ?? draftFromSet(base) };
+  });
+  const added = newKeys.map((key) => ({ key, base: null, draft: drafts[key] ?? EMPTY_DRAFT }));
+  return [...saved, ...added];
+}
+
+function updateColumn(columns: readonly Column[], drafts: Drafts, key: string, change: (d: Draft) => Draft): Drafts {
+  const column = columns.find((c) => c.key === key);
+  return column === undefined ? drafts : { ...drafts, [key]: change(column.draft) };
+}
+
+// Ticks or unticks a rule in one set. The default set always has every rule, so it never changes.
+export function toggleRule(columns: readonly Column[], drafts: Drafts, key: string, ruleId: number): Drafts {
+  const column = columns.find((c) => c.key === key);
+  if (column === undefined || (column.base !== null && isDefault(column.base))) return drafts;
+  return updateColumn(columns, drafts, key, (d) => ({
+    ...d,
+    ruleIds: d.ruleIds.includes(ruleId) ? d.ruleIds.filter((r) => r !== ruleId) : [...d.ruleIds, ruleId],
+  }));
+}
+
+export function renameSet(columns: readonly Column[], drafts: Drafts, key: string, name: string): Drafts {
+  return updateColumn(columns, drafts, key, (d) => ({ ...d, name }));
+}
+
+// A client has one set: adding it to a column takes it out of every other column's draft.
+export function assignClient(columns: readonly Column[], drafts: Drafts, key: string, raw: string): Drafts {
+  const name = raw.trim();
+  if (clientError(name) !== null) return drafts;
+  let next = drafts;
+  for (const column of columns) {
+    if (column.key === key) {
+      next = { ...next, [key]: { ...column.draft, clients: addClient(column.draft.clients, name) } };
+    } else if (column.draft.clients.includes(name)) {
+      next = { ...next, [column.key]: { ...column.draft, clients: column.draft.clients.filter((c) => c !== name) } };
+    }
+  }
+  return next;
+}
+
+export function unassignClient(columns: readonly Column[], drafts: Drafts, key: string, client: string): Drafts {
+  return updateColumn(columns, drafts, key, (d) => ({ ...d, clients: d.clients.filter((c) => c !== client) }));
+}
+
+function diffCount<T extends string | number>(a: readonly T[], b: readonly T[]): number {
+  return a.filter((x) => !b.includes(x)).length + b.filter((x) => !a.includes(x)).length;
+}
+
+// Number of single edits in one column: a ticked or unticked rule, an added or removed client, a rename.
+// A new column counts as one change (the set itself).
+export function columnChanges(column: Column): number {
+  const { base, draft } = column;
+  if (base === null) return 1;
+  const clients = diffCount(draft.clients, base.clients);
+  if (isDefault(base)) return clients;
+  return clients + diffCount(draft.ruleIds, base.rule_ids) + (draft.name !== base.name ? 1 : 0);
+}
+
+export function countChanges(columns: readonly Column[]): number {
+  return columns.reduce((sum, c) => sum + columnChanges(c), 0);
+}
+
+// One request of a save. `id` is null for a set that does not exist yet (POST), else PUT /rule-sets/:id.
+export interface SaveStep {
+  key: string;
+  id: number | null;
+  name: string;
+  body: RuleSetWrite;
+}
+
+// The requests a save sends: only columns that changed, updates before creates. A default row without an id
+// (an older database) cannot be addressed, so it is left out.
+export function savePlan(columns: readonly Column[]): SaveStep[] {
+  const steps: SaveStep[] = [];
+  for (const { key, base, draft } of columns) {
+    if (base !== null && (base.id === null || !isDirty(draft, base))) continue;
+    steps.push({ key, id: base?.id ?? null, name: draft.name, body: buildBody(draft, base) });
+  }
+  return [...steps.filter((s) => s.id !== null), ...steps.filter((s) => s.id === null)];
+}
+
+// The first reason the plan cannot be saved (a bad or repeated name), or null.
+export function planProblem(columns: readonly Column[]): string | null {
+  const seen = new Set<string>([DEFAULT_SET]);
+  for (const column of columns) {
+    if (column.base !== null && isDefault(column.base)) continue;
+    const name = column.draft.name.trim();
+    if (name === "") return "Give the new rule set a name.";
+    const problem = nameError(column.draft.name);
+    if (problem !== null) return problem;
+    if (seen.has(name.toLowerCase())) return `There is already a rule set named ${name}.`;
+    seen.add(name.toLowerCase());
+  }
+  return null;
+}
+
+// The save bar's count: "1 change", "3 changes".
+export function changesLabel(count: number): string {
+  return count === 1 ? "1 change" : `${count} changes`;
+}

@@ -1,36 +1,58 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
 import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
-import { RuleSetEditor } from "@/components/rule-sets/RuleSetEditor";
-import { RuleSetList } from "@/components/rule-sets/RuleSetList";
-import { deleteDescription, DEFAULT_SET, movedNotice, orderSets, setKey } from "@/components/rule-sets/rule-set-model";
+import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
+import { RuleSetMatrix } from "@/components/rule-sets/RuleSetMatrix";
+import { useLeaveGuard } from "@/components/rule-sets/use-leave-guard";
+import {
+  assignClient,
+  buildColumns,
+  changesLabel,
+  clientError,
+  countChanges,
+  CLIENT_HINT,
+  DEFAULT_SET,
+  deleteDescription,
+  isDefault,
+  movedNotice,
+  newKey,
+  planProblem,
+  renameSet,
+  savePlan,
+  setKey,
+  toggleRule,
+  unassignClient,
+  type Drafts,
+} from "@/components/rule-sets/rule-set-model";
 import { Button } from "@/components/ui/button";
 import {
+  createRuleSet,
   deleteRuleSet,
   listKnownClients,
   listRuleSets,
+  updateRuleSet,
   type KnownClient,
+  type MovedClient,
   type RuleSet,
-  type RuleSetSaved,
 } from "@/lib/api-rule-sets";
 import { listRules } from "@/lib/api";
 import type { Rule } from "@/lib/types";
 import { errorMessage } from "@/lib/utils";
 
-// URL value for the new-set editor (?set=new).
-const NEW = "new";
-
-// The Rule sets page as an inbox: the sets on the left, the selected set's editor on the right.
-// Selection lives in ?set=<id> ("default" for a default row without an id, "new" for a new set).
+// The Rule sets page: one matrix (rules by sets) with one draft for every edit. A sticky bar shows the number of
+// changes with Save and Discard; Ctrl+S saves. Deleting a set is its own confirmed action, not part of the draft.
 export function RuleSetsInbox() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const canWrite = useCanWrite();
   const [sets, setSets] = useState<RuleSet[] | null>(null);
   const [rules, setRules] = useState<Rule[]>([]);
   const [known, setKnown] = useState<KnownClient[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
-  const [pending, setPending] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const [newKeys, setNewKeys] = useState<string[]>([]);
+  const [nextNew, setNextNew] = useState(1);
+  const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [clientNote, setClientNote] = useState<{ key: string; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RuleSet | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -38,11 +60,7 @@ export function RuleSetsInbox() {
 
   const load = useCallback(async () => {
     try {
-      const [loadedSets, loadedRules, loadedKnown] = await Promise.all([
-        listRuleSets(),
-        listRules(),
-        listKnownClients(),
-      ]);
+      const [loadedSets, loadedRules, loadedKnown] = await Promise.all([listRuleSets(), listRules(), listKnownClients()]);
       setSets(loadedSets);
       setRules(loadedRules);
       setKnown(loadedKnown);
@@ -56,53 +74,108 @@ export function RuleSetsInbox() {
     void load();
   }, [load]);
 
-  const requested = searchParams.get("set");
-  const isNew = requested === NEW;
-  // The set named in the URL, or the first set (default) when the URL names none or a set that is gone.
-  const selected = sets === null || isNew ? null : (sets.find((s) => setKey(s) === requested) ?? sets[0] ?? null);
-  const selectedKey = isNew ? NEW : selected !== null ? setKey(selected) : null;
+  const columns = buildColumns(sets ?? [], drafts, newKeys);
+  const pendingInputs = Object.values(inputs).filter((text) => text.trim() !== "").length;
+  const changes = countChanges(columns) + pendingInputs;
+  const dirty = changes > 0;
+  const problem = planProblem(columns);
+  const canSave = dirty && !saving && canWrite && problem === null;
+  const guard = useLeaveGuard(dirty);
 
-  // Changes the selection. The unsaved flag and the notice belong to the old set, so both are cleared.
-  const choose = (key: string | null) => {
-    setDirty(false);
+  const discard = () => {
+    setDrafts({});
+    setNewKeys([]);
+    setInputs({});
+    setClientNote(null);
+    setSaveError(null);
+  };
+
+  const addSet = () => {
+    const key = newKey(nextNew);
+    setNextNew(nextNew + 1);
+    setNewKeys((keys) => [...keys, key]);
     setNotice(null);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (key === null) next.delete("set");
-        else next.set("set", key);
-        return next;
-      },
-      { replace: true },
-    );
   };
 
-  const requestSelect = (key: string) => {
-    if (key === selectedKey) return;
-    if (dirty) setPending(key);
-    else choose(key);
+  const addClient = (key: string) => {
+    const text = (inputs[key] ?? "").trim();
+    if (text === "") return;
+    const bad = clientError(text);
+    if (bad !== null) {
+      setClientNote({ key, text: bad });
+      return;
+    }
+    setDrafts(assignClient(columns, drafts, key, text));
+    setInputs((prev) => ({ ...prev, [key]: "" }));
+    setClientNote(null);
   };
 
-  const confirmPending = () => {
-    const target = pending;
-    setPending(null);
-    if (target !== null) choose(target);
+  // Saves every changed set, one request each: updates first, then new sets. A non-empty add-client field is added
+  // first (an invalid one stops the save with its message). On an error the sets already saved stay saved and the
+  // rest stay in the draft.
+  const save = async () => {
+    let working = drafts;
+    for (const column of columns) {
+      const text = (inputs[column.key] ?? "").trim();
+      if (text === "") continue;
+      const bad = clientError(text);
+      if (bad !== null) {
+        setClientNote({ key: column.key, text: bad });
+        return;
+      }
+      working = assignClient(buildColumns(sets ?? [], working, newKeys), working, column.key, text);
+    }
+    const plan = savePlan(buildColumns(sets ?? [], working, newKeys));
+    setDrafts(working);
+    setInputs({});
+    setClientNote(null);
+    setSaving(true);
+    setSaveError(null);
+    setNotice(null);
+    const saved: string[] = [];
+    const moved: { target: string; list: MovedClient[] }[] = [];
+    try {
+      for (const step of plan) {
+        try {
+          const result =
+            step.id === null ? await createRuleSet(step.body) : await updateRuleSet(step.id, step.body);
+          saved.push(result.name);
+          if (result.moved.length > 0) moved.push({ target: result.name, list: result.moved });
+          const { moved: _moved, ...set } = result;
+          setSets((prev) => (prev === null ? prev : [...prev.filter((s) => s.id !== set.id), set]));
+          setDrafts((prev) => {
+            const { [step.key]: _gone, ...rest } = prev;
+            return rest;
+          });
+          setNewKeys((keys) => keys.filter((k) => k !== step.key));
+        } catch (err) {
+          setSaveError(`Could not save ${step.name || "the new rule set"}: ${errorMessage(err)}`);
+          return;
+        }
+      }
+    } finally {
+      setSaving(false);
+      if (saved.length > 0) {
+        const lines = [`Saved ${saved.join(", ")}.`, ...moved.map((m) => movedNotice(m.list, m.target))];
+        setNotice(lines.filter(Boolean).join(" "));
+        void load();
+      }
+    }
   };
 
-  // The saved set replaces its old copy at once, so the editor is clean without waiting for the reload.
-  const onSaved = (saved: RuleSetSaved) => {
-    const { moved, ...set } = saved;
-    setSets((prev) => (prev === null ? prev : orderSets([...prev.filter((s) => s.id !== set.id), set])));
-    if (isNew) choose(setKey(set)); // choose() also clears the notice, so the notice is set after it
-    setDirty(false);
-    setNotice([`Saved ${set.name}.`, movedNotice(moved, set.name)].filter(Boolean).join(" "));
-    void load();
-  };
-
-  const requestDelete = (set: RuleSet) => {
-    setDeleteError(null);
-    setDeleteTarget(set);
-  };
+  // Ctrl+S (Cmd+S on macOS) saves, as the Save button does. Always taken over while there is something to save, so
+  // the browser's own "save page" dialog does not open.
+  useEffect(() => {
+    if (!dirty) return;
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (canSave) void save();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const confirmDelete = async () => {
     const target = deleteTarget;
@@ -112,7 +185,12 @@ export function RuleSetsInbox() {
     try {
       await deleteRuleSet(target.id);
       setDeleteTarget(null);
-      if (selected?.id === target.id) choose(null);
+      // Edits to the deleted set are gone with it. Its clients fall back to default on the server.
+      const key = setKey(target);
+      setDrafts((prev) => {
+        const { [key]: _gone, ...rest } = prev;
+        return rest;
+      });
       const fallback = target.clients.length > 0 ? ` ${target.clients.join(", ")} now use ${DEFAULT_SET}.` : "";
       setNotice(`Deleted ${target.name}.${fallback}`);
       void load();
@@ -136,78 +214,88 @@ export function RuleSetsInbox() {
     );
   }
 
-  const editor = isNew ? (
-    <RuleSetEditor
-      key={NEW}
-      set={null}
-      rules={rules}
-      sets={sets}
-      known={known}
-      notice={notice}
-      onDirtyChange={setDirty}
-      onSaved={onSaved}
-      onRequestDelete={requestDelete}
-    />
-  ) : selected !== null ? (
-    <RuleSetEditor
-      key={setKey(selected)}
-      set={selected}
-      rules={rules}
-      sets={sets}
-      known={known}
-      notice={notice}
-      onDirtyChange={setDirty}
-      onSaved={onSaved}
-      onRequestDelete={requestDelete}
-    />
-  ) : (
-    <p className="text-sm text-muted-foreground">Select a rule set to see its rules and clients.</p>
+  const readOnlyDefault = sets.some((s) => isDefault(s) && s.id === null);
+  const emptySets = columns.filter(
+    (c) => !(c.base !== null && isDefault(c.base)) && c.draft.ruleIds.length === 0 && c.draft.name.trim() !== "",
   );
 
   return (
     <div className="grid min-w-0 gap-4">
-      <p className="max-w-3xl text-sm text-muted-foreground xl:max-w-none">
-        A rule set decides which rules clean a client&apos;s prompts. A client without an assignment uses{" "}
-        {DEFAULT_SET}, which holds every rule. Changes reach the proxy within about a second.
-      </p>
-
       {loadError !== null && (
         <p role="alert" className="text-sm text-destructive">
           Could not refresh rule sets: {loadError}
         </p>
       )}
-      {/* The notice sits under the editor's header row; it is shown here only when no editor is open. */}
-      {selected === null && !isNew && notice !== null && (
+      {notice !== null && (
         <p role="status" className="rounded-md border border-border bg-background px-3 py-2 text-sm">
           {notice}
         </p>
       )}
+      {saveError !== null && (
+        <p role="alert" className="text-sm text-destructive">
+          {saveError}
+        </p>
+      )}
+      {readOnlyDefault && (
+        <p role="status" className="rounded-md border border-border bg-background px-3 py-2 text-sm">
+          The database has no default row (the proxy has not run since rule sets were added), so the default column
+          cannot be changed here. Clients without an assignment use default.
+        </p>
+      )}
+      {emptySets.map((c) => (
+        <p key={c.key} role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+          No rules are ticked for {c.draft.name}: its clients are not cleaned at all.
+        </p>
+      ))}
 
-      {/*
-        One column (list, then editor) below lg; the list beside the editor from lg up. From xl the grid fills the
-        viewport below the page header (about 13 rem: header, page padding and the sentence above), and each column
-        scrolls on its own. The editor then splits into rules and clients (see RuleSetEditor).
-      */}
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:h-[calc(100dvh-13rem)] xl:items-stretch">
-        <RuleSetList
-          sets={sets}
-          selectedKey={selectedKey}
-          onSelect={requestSelect}
-          action={
-            <Button size="sm" onClick={() => requestSelect(NEW)}>
-              <Plus />
-              New set
-            </Button>
-          }
-        />
+      <RuleSetMatrix
+        columns={columns}
+        rules={rules}
+        known={known}
+        inputs={inputs}
+        clientNote={clientNote}
+        canWrite={canWrite}
+        onToggle={(key, ruleId) => setDrafts(toggleRule(columns, drafts, key, ruleId))}
+        onRename={(key, name) => setDrafts(renameSet(columns, drafts, key, name))}
+        onInput={(key, text) => {
+          setInputs((prev) => ({ ...prev, [key]: text }));
+          setClientNote(null);
+        }}
+        onAddClient={addClient}
+        onRemoveClient={(key, client) => setDrafts(unassignClient(columns, drafts, key, client))}
+        onRequestDelete={(set) => {
+          setDeleteError(null);
+          setDeleteTarget(set);
+        }}
+        onAddSet={addSet}
+      />
+      <p className="text-xs text-muted-foreground">
+        A client has one set: adding it to a set moves it from the set it was on. Client names ({CLIENT_HINT}). Changes
+        reach the proxy within about a second after Save.
+      </p>
 
-        <section
-          aria-label="Rule set editor"
-          className="min-w-0 rounded-lg border border-border bg-card p-5 xl:flex xl:min-h-0 xl:flex-col xl:overflow-hidden"
+      {dirty && (
+        <div
+          role="region"
+          aria-label="Unsaved changes"
+          className="glass-panel sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-popover px-4 py-3 shadow-lg"
         >
-          {editor}
-        </section>
-      </div>
+          <p role="status" className="mr-auto text-sm">
+            <span className="font-medium">{changesLabel(changes)}</span>
+            {problem !== null && <span className="ml-2 text-muted-foreground">{problem}</span>}
+          </p>
+          <Button variant="outline" onClick={discard} disabled={saving}>
+            Discard
+          </Button>
+          <Button
+            onClick={() => void save()}
+            disabled={!canSave}
+            title={canWrite ? (problem ?? undefined) : READ_ONLY_TIP}
+          >
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={deleteTarget !== null}
@@ -221,13 +309,13 @@ export function RuleSetsInbox() {
       />
 
       <ConfirmDialog
-        open={pending !== null}
+        open={guard.pendingHref !== null}
         title="Discard unsaved changes?"
-        description={`Your changes to "${selected?.name ?? "this set"}" will be lost.`}
+        description="Your changes to the rule sets will be lost."
         confirmLabel="Discard"
         cancelLabel="Keep editing"
-        onConfirm={confirmPending}
-        onCancel={() => setPending(null)}
+        onConfirm={guard.leave}
+        onCancel={guard.stay}
       />
     </div>
   );

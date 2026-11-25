@@ -1,15 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
   addClient,
+  assignClient,
   buildBody,
+  buildColumns,
+  changesLabel,
   clientError,
+  countChanges,
   deleteDescription,
   draftFromSet,
   isDirty,
   nameError,
+  newKey,
   orderSets,
+  planProblem,
+  renameSet,
+  savePlan,
   setKey,
   suggestions,
+  toggleRule,
+  unassignClient,
+  type Drafts,
 } from "./rule-set-model";
 import type { RuleSet } from "@/lib/api-rule-sets";
 
@@ -100,5 +111,63 @@ describe("clients and sets", () => {
   it("names the clients that fall back to default on delete", () => {
     expect(deleteDescription({ ...base, clients: [] })).toContain("No client is assigned");
     expect(deleteDescription(base)).toContain("web, agentdesk will fall back to default");
+  });
+});
+
+describe("matrix drafts", () => {
+  const def: RuleSet = { id: 1, name: "default", all_rules: true, rule_ids: [], clients: ["cli"], created_at: null };
+  const support: RuleSet = { id: 3, name: "Support", all_rules: false, rule_ids: [1], clients: ["web"], created_at: null };
+  const sets = [support, def, base];
+  const cols = (drafts: Drafts = {}, newKeys: string[] = []) => buildColumns(sets, drafts, newKeys);
+
+  it("lists default first, then the sets by name, then new columns", () => {
+    expect(cols({}, [newKey(1)]).map((c) => c.key)).toEqual(["1", "2", "3", "new-1"]);
+  });
+
+  it("toggling a cell edits only that set; the default column never changes", () => {
+    const drafts = toggleRule(cols(), {}, "3", 9);
+    expect(drafts).toEqual({ "3": { name: "Support", ruleIds: [1, 9], clients: ["web"] } });
+    expect(toggleRule(cols(drafts), drafts, "3", 1)["3"].ruleIds).toEqual([9]);
+    expect(toggleRule(cols(), {}, "1", 9)).toEqual({});
+  });
+
+  it("moves a client: adding it to a set takes it out of the others", () => {
+    const drafts = assignClient(cols(), {}, "3", "agentdesk");
+    expect(drafts["3"].clients).toEqual(["agentdesk", "web"]);
+    expect(drafts["2"].clients).toEqual(["web"]);
+    expect(assignClient(cols(), {}, "3", "bad name")).toEqual({});
+  });
+
+  it("counts single edits: rules, clients and a rename; a new column is one", () => {
+    expect(countChanges(cols())).toBe(0);
+    let drafts = toggleRule(cols(), {}, "3", 9);
+    drafts = unassignClient(cols(drafts), drafts, "3", "web");
+    drafts = renameSet(cols(drafts), drafts, "3", "Help");
+    expect(countChanges(cols(drafts))).toBe(3);
+    expect(countChanges(cols(drafts, [newKey(1)]))).toBe(4);
+    expect(changesLabel(1)).toBe("1 change");
+    expect(changesLabel(3)).toBe("3 changes");
+  });
+
+  it("plans one request per changed set: PUT bodies as the editor sent them, creates last", () => {
+    let drafts = toggleRule(cols(), {}, "3", 9);
+    drafts = assignClient(cols(drafts), drafts, "1", "agentdesk");
+    drafts = { ...drafts, "new-1": { name: "Dev", ruleIds: [1], clients: [] } };
+    expect(savePlan(cols(drafts, [newKey(1)]))).toEqual([
+      { key: "1", id: 1, name: "default", body: { clients: ["agentdesk", "cli"] } },
+      { key: "2", id: 2, name: "Ops", body: { name: "Ops", rule_ids: [1, 9], clients: ["web"] } },
+      { key: "3", id: 3, name: "Support", body: { name: "Support", rule_ids: [1, 9], clients: ["web"] } },
+      { key: "new-1", id: null, name: "Dev", body: { name: "Dev", rule_ids: [1], clients: [] } },
+    ]);
+    expect(savePlan(cols())).toEqual([]);
+  });
+
+  it("refuses a missing, reserved or repeated name", () => {
+    expect(planProblem(cols())).toBeNull();
+    expect(planProblem(cols({}, [newKey(1)]))).toBe("Give the new rule set a name.");
+    const named = (name: string) => cols({ "new-1": { name, ruleIds: [], clients: [] } }, [newKey(1)]);
+    expect(planProblem(named("default"))).toBe("The name default is reserved.");
+    expect(planProblem(named("support"))).toBe("There is already a rule set named support.");
+    expect(planProblem(named("Dev"))).toBeNull();
   });
 });

@@ -47,6 +47,16 @@ export interface DraftTestResponse {
 
 export const listBuiltinRules = () => api<BuiltinRule[]>("GET", "/rules/builtin");
 
+// Hits per rule name over the last `hours`, split into `buckets` slices (oldest first). Rules without hits are
+// missing from the answer (GET /api/rules/hits).
+export type RuleHits = Record<string, number[]>;
+
+export const HITS_HOURS = 24;
+export const HITS_BUCKETS = 12;
+
+export const getRuleHits = (hours = HITS_HOURS, buckets = HITS_BUCKETS, signal?: AbortSignal) =>
+  api<RuleHits>("GET", `/rules/hits?hours=${hours}&buckets=${buckets}`, undefined, signal);
+
 export const testDraftRules = (req: DraftTestRequest, signal?: AbortSignal) =>
   api<DraftTestResponse>("POST", "/test", req, signal);
 
