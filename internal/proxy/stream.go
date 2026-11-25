@@ -133,6 +133,10 @@ func relayEvents(w http.ResponseWriter, resp *http.Response, sess *session.Sessi
 		}
 	}
 	if err := sc.Err(); err != nil {
+		if client.Err() == nil && !iw.fired.Load() {
+			// The upstream broke off: the held text is still the reply's, so the client gets it before the failure.
+			_ = e.finish()
+		}
 		class, detail := streamFailure(err, client, iw)
 		return resp.StatusCode, class, detail
 	}
@@ -234,12 +238,12 @@ func (e *eventRelay) restoreEvent(payload string) (string, bool) {
 }
 
 // restoreChoice restores choices[i].delta.content, or the legacy choices[i].text, of one choice in place. It
-// reports whether it found text.
+// reports whether it found text. A null or missing value is not text and is left as it was.
 func (e *eventRelay) restoreChoice(idx int, choice map[string]json.RawMessage) bool {
 	var delta map[string]json.RawMessage
-	var content string
-	if json.Unmarshal(choice["delta"], &delta) == nil && delta != nil && json.Unmarshal(delta["content"], &content) == nil {
-		enc, err := encodeJSON(e.restorer(idx, false).Write(content))
+	var content *string
+	if json.Unmarshal(choice["delta"], &delta) == nil && delta != nil && json.Unmarshal(delta["content"], &content) == nil && content != nil {
+		enc, err := encodeJSON(e.restorer(idx, false).Write(*content))
 		if err != nil {
 			return false
 		}
@@ -249,9 +253,9 @@ func (e *eventRelay) restoreChoice(idx int, choice map[string]json.RawMessage) b
 		}
 		return true
 	}
-	var text string
-	if json.Unmarshal(choice["text"], &text) == nil {
-		enc, err := encodeJSON(e.restorer(idx, true).Write(text))
+	var text *string
+	if json.Unmarshal(choice["text"], &text) == nil && text != nil {
+		enc, err := encodeJSON(e.restorer(idx, true).Write(*text))
 		if err != nil {
 			return false
 		}

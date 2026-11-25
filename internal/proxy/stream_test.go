@@ -420,6 +420,58 @@ func TestLiveStreamLineTooLongFailsCleanly(t *testing.T) {
 	}
 }
 
+// TestLiveStreamNullTextPassesThroughUnchanged: a null content (tool-call deltas, role and finish chunks) and a
+// null legacy text are not text. The event goes through byte for byte, with its key order and the null.
+func TestLiveStreamNullTextPassesThroughUnchanged(t *testing.T) {
+	toolCall := `data: {"id":"x","choices":[{"index":0,"delta":{"role":"assistant","content":null,"tool_calls":[{"index":0}]}}]}`
+	legacy := `data: {"id":"x","choices":[{"index":0,"text":null}]}`
+	up := &sseUpstream{status: 200, contentType: "text/event-stream", chunks: []string{
+		toolCall + "\n\n",
+		legacy + "\n\n",
+		"data: [DONE]\n\n",
+	}}
+	live := startLive(t, startSSE(t, up), &fakeLog{})
+
+	lines := newSSELines(t, postChat(t, context.Background(), live, streamRequest).Body)
+	got := lines.rest()
+	want := []string{toolCall, "", legacy, "", "data: [DONE]", ""}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("reply lines = %q\nwant %q", got, want)
+	}
+}
+
+// TestLiveStreamUpstreamBreakFlushesHeldText: the upstream breaks off in the middle of a placeholder. The held
+// text reaches the client as a final event, and the event records the upstream failure.
+func TestLiveStreamUpstreamBreakFlushesHeldText(t *testing.T) {
+	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.WriteString(w, sseEvent(0, "Hi <EMA"))
+		w.(http.Flusher).Flush()
+		panic(http.ErrAbortHandler) // drops the connection without the end of the body or [DONE]
+	}))
+	t.Cleanup(broken.Close)
+	log := &fakeLog{}
+	live := startLive(t, broken.URL, log)
+
+	lines := newSSELines(t, postChat(t, context.Background(), live, streamRequest).Body)
+	got := lines.rest()
+	if len(got) < 4 {
+		t.Fatalf("reply lines = %q, want the first event and the held text as a final event", got)
+	}
+	if _, content := contentOf(t, got[0]); content != "Hi " {
+		t.Errorf("first content = %q, want %q", content, "Hi ")
+	}
+	if idx, content := contentOf(t, got[2]); idx != 0 || content != "<EMA" {
+		t.Errorf("final event = choice %d content %q, want choice 0 content %q", idx, content, "<EMA")
+	}
+	events := waitEvents(log, 1)
+	if len(events) != 1 || events[0].Error == "" {
+		t.Errorf("events = %+v, want one event with an upstream error class", events)
+	}
+}
+
 // TestDebugStreamAnswersDryRun: the debug listener answers a streamed request like any other, and never forwards.
 func TestDebugStreamAnswersDryRun(t *testing.T) {
 	up, url := startUpstream(t, 200, `{}`)
