@@ -43,4 +43,23 @@ export interface OverviewStats extends DashboardStats {
   proxy_ms_p50?: number | null;
 }
 
-export const getOverviewStats = (hours: number) => api<OverviewStats>("GET", `/stats?hours=${hours}`);
+// An older or partial answer may lack the Overview blocks: give each one a safe default so the page never crashes.
+export function withOverviewDefaults(raw: Partial<OverviewStats> & DashboardStats): OverviewStats {
+  return {
+    ...raw,
+    series: raw.series ?? [],
+    by_client: raw.by_client ?? [],
+    by_upstream: raw.by_upstream ?? [],
+    by_label: raw.by_label ?? [],
+    previous: {
+      events: raw.previous?.events ?? 0,
+      hits: raw.previous?.hits ?? 0,
+      errors: raw.previous?.errors ?? 0,
+      avg_duration_ms: raw.previous?.avg_duration_ms ?? null,
+    },
+    rule_errors: raw.rule_errors ?? 0,
+  };
+}
+
+export const getOverviewStats = (hours: number) =>
+  api<OverviewStats>("GET", `/stats?hours=${hours}`).then(withOverviewDefaults);
