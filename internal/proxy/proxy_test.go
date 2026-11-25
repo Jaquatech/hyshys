@@ -300,7 +300,6 @@ func TestLiveContentParts(t *testing.T) {
 	}
 }
 
-
 func TestLiveUpstreamErrorIsPassedThrough(t *testing.T) {
 	const upstreamBody = `{"error":"slow down"}`
 	_, url := startUpstream(t, http.StatusTooManyRequests, upstreamBody)

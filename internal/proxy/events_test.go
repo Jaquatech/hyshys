@@ -91,7 +91,6 @@ func TestLiveEventUpstreamHost(t *testing.T) {
 	}
 }
 
-
 // sameRejectedEvent compares the fields a rejected request sets; timing is ignored.
 func sameRejectedEvent(got, want store.Event) bool {
 	return got.Client == want.Client && got.Model == want.Model && got.Status == want.Status &&
