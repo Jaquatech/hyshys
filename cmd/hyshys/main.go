@@ -44,7 +44,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	cfg, err := config.Load(envfile.Getenv(file, nil))
+	getenv := envfile.Getenv(file, nil)
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	format, err := placeholderFormat(getenv)
 	if err != nil {
 		return err
 	}
@@ -62,7 +67,10 @@ func run() error {
 	}
 	logRules(set)
 
-	sessions := session.NewStore(sessionTTL, nil)
+	sessions, err := session.NewStoreWithFormat(sessionTTL, nil, format)
+	if err != nil {
+		return err
+	}
 	live, debug := buildHandlers(cfg, st, sessions, set)
 	liveSrv := newServer(cfg.LiveAddr, live)
 	debugSrv := newServer(cfg.DebugAddr, debug)
@@ -100,6 +108,19 @@ func run() error {
 	<-purgeDone
 	<-rulesDone
 	return serveErr
+}
+
+// placeholderFormat reads HYSHYS_PLACEHOLDER_FORMAT: unset or empty gives session.DefaultFormat. An invalid
+// value is an error that names the setting and the rule, never the value.
+func placeholderFormat(getenv func(string) string) (string, error) {
+	v := getenv("HYSHYS_PLACEHOLDER_FORMAT")
+	if v == "" {
+		return session.DefaultFormat, nil
+	}
+	if err := session.ValidFormat(v); err != nil {
+		return "", fmt.Errorf("HYSHYS_PLACEHOLDER_FORMAT: %w", err)
+	}
+	return v, nil
 }
 
 // logRules reports how many rules loaded and each build error. Error texts name the rule, never the pattern.

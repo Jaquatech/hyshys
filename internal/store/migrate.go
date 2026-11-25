@@ -6,11 +6,14 @@ import (
 )
 
 // eventColumns are the columns added to events after the first schema. CREATE TABLE IF NOT EXISTS
-// does not add them to an existing table, so they are added here when missing.
+// does not add them to an existing table, so they are added here when missing. Existing rows take the
+// default: mode llm, route_id NULL.
 var eventColumns = []struct{ name, typ string }{
 	{"upstream", "TEXT"},
 	{"error", "TEXT"},
 	{"error_detail", "TEXT"},
+	{"mode", "TEXT NOT NULL DEFAULT 'llm'"},
+	{"route_id", "TEXT"},
 }
 
 // migrateEvents adds the missing event columns with ALTER TABLE. Existing rows are kept.

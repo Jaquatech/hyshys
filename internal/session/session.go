@@ -4,7 +4,6 @@
 package session
 
 import (
-	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -17,12 +16,15 @@ type Store struct {
 	sessions map[string]*Session
 	ttl      time.Duration
 	now      func() time.Time
+	format   string // placeholder template for new sessions; fixed after NewStore
 }
 
 // Session maps (label, original) pairs to placeholders and back.
 type Session struct {
 	mu            sync.Mutex
 	expires       time.Time // guarded by the owning Store's mutex
+	format        string    // placeholder template, fixed at creation
+	prefix        string    // fixed text every placeholder starts with; "" when the format starts with a label
 	byValue       map[pair]string
 	byPlaceholder map[string]string
 	counters      map[string]int
@@ -34,7 +36,7 @@ type pair struct {
 	original string
 }
 
-// NewStore returns an empty store whose sessions live for ttl after each Get.
+// NewStore returns an empty store whose sessions live for ttl after each Get and use DefaultFormat.
 // A nil now means time.Now.
 func NewStore(ttl time.Duration, now func() time.Time) *Store {
 	if now == nil {
@@ -44,7 +46,23 @@ func NewStore(ttl time.Duration, now func() time.Time) *Store {
 		sessions: make(map[string]*Session),
 		ttl:      ttl,
 		now:      now,
+		format:   DefaultFormat,
 	}
+}
+
+// NewStoreWithFormat is NewStore with a placeholder template (see ValidFormat). It fails for an invalid format.
+func NewStoreWithFormat(ttl time.Duration, now func() time.Time, format string) (*Store, error) {
+	if err := ValidFormat(format); err != nil {
+		return nil, err
+	}
+	s := NewStore(ttl, now)
+	s.format = format
+	return s, nil
+}
+
+// Format returns the placeholder template of the store's sessions.
+func (s *Store) Format() string {
+	return s.format
 }
 
 // Get returns the session with the given id, creating an empty one if it does
@@ -56,11 +74,17 @@ func (s *Store) Get(id string) *Session {
 	now := s.now()
 	x, ok := s.sessions[id]
 	if !ok || !now.Before(x.expires) {
-		x = newSession()
+		x = newFormatSession(s.format)
 		s.sessions[id] = x
 	}
 	x.expires = now.Add(s.ttl)
 	return x
+}
+
+// Detached returns an empty session that the store does not keep, with the store's format. Dry runs use it,
+// so their placeholders start at 1 and never touch a live session.
+func (s *Store) Detached() *Session {
+	return newFormatSession(s.format)
 }
 
 // Purge removes every expired session and returns how many were removed.
@@ -86,8 +110,15 @@ func (s *Store) Len() int {
 	return len(s.sessions)
 }
 
+// newSession returns an empty session with DefaultFormat.
 func newSession() *Session {
+	return newFormatSession(DefaultFormat)
+}
+
+func newFormatSession(format string) *Session {
 	return &Session{
+		format:        format,
+		prefix:        fixedPrefix(format),
 		byValue:       make(map[pair]string),
 		byPlaceholder: make(map[string]string),
 		counters:      make(map[string]int),
@@ -106,7 +137,7 @@ func (x *Session) Placeholder(label, original string) string {
 		return ph
 	}
 	x.counters[label]++
-	ph := fmt.Sprintf("<%s_%d>", label, x.counters[label])
+	ph := Render(x.format, label, x.counters[label])
 	x.byValue[k] = ph
 	x.byPlaceholder[ph] = original
 	x.replacer = nil
@@ -117,7 +148,8 @@ func (x *Session) Placeholder(label, original string) string {
 // The replacement is a single pass, so restored text is never scanned again.
 // Unknown placeholders are left as they are.
 func (x *Session) Restore(text string) string {
-	if !strings.Contains(text, "<") {
+	// Every placeholder starts with the format's fixed prefix, so a text without it has nothing to restore.
+	if x.prefix != "" && !strings.Contains(text, x.prefix) {
 		return text
 	}
 
