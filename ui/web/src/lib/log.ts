@@ -8,10 +8,10 @@ export type StatusClass = "ok" | "4xx" | "5xx" | "rejected" | "unreachable";
 
 // The status chips, in display order.
 export const STATUS_OPTIONS: { value: StatusClass; label: string }[] = [
-  { value: "ok", label: "OK" },
+  { value: "ok", label: "Answered" },
   { value: "4xx", label: "4xx" },
   { value: "5xx", label: "5xx" },
-  { value: "rejected", label: "Rejected" },
+  { value: "rejected", label: "Refused by HysHys" },
   { value: "unreachable", label: "Unreachable" },
 ];
 
@@ -162,12 +162,23 @@ export function statusTone(e: { error: string | null; status: number | null }): 
   return "neutral";
 }
 
+// "Refused by HysHys" is a muted violet (#8E88B5), a colour the design spec sets outside the tokens. Tailwind needs
+// whole class names, so the hex is written out in the classes below and in RESULT_SERIES.
 export const TONE_CLASS: Record<StatusTone, string> = {
-  ok: "text-primary",
+  ok: "text-safe",
   warn: "text-warning",
-  down: "text-destructive",
-  rejected: "text-destructive/60",
-  neutral: "text-muted-foreground",
+  down: "text-raw",
+  rejected: "text-[#8E88B5]",
+  neutral: "text-text-3",
+};
+
+// The dot in front of a result: the same colours as the text and the histogram.
+export const TONE_DOT_CLASS: Record<StatusTone, string> = {
+  ok: "bg-safe",
+  warn: "bg-warning",
+  down: "bg-raw",
+  rejected: "bg-[#8E88B5]",
+  neutral: "bg-text-3",
 };
 
 // The class a failed request belongs to in the status filter, or "" when it has none (no HTTP status).
@@ -204,13 +215,32 @@ export type StatusGroup = "5xx" | "unreachable" | "4xx" | "rejected" | "ok" | "o
 export const GROUP_ORDER: StatusGroup[] = ["5xx", "unreachable", "4xx", "rejected", "ok", "other"];
 
 export const GROUP_LABEL: Record<StatusGroup, string> = {
-  "5xx": "Server error (5xx)",
-  unreachable: "Unreachable",
-  "4xx": "Client error (4xx)",
-  rejected: "Rejected",
-  ok: "OK (2xx)",
+  "5xx": "Provider failed (5xx)",
+  unreachable: "Upstream unreachable",
+  "4xx": "Provider refused (4xx)",
+  rejected: "Refused by HysHys",
+  ok: "Answered",
   other: "Other",
 };
+
+// The short result word of a row, shown next to its HTTP status: "429 Provider refused".
+const RESULT_WORD: Record<StatusGroup, string> = {
+  "5xx": "Provider failed",
+  unreachable: "Upstream unreachable",
+  "4xx": "Provider refused",
+  rejected: "Refused by HysHys",
+  ok: "Answered",
+  other: "No result",
+};
+
+export function resultWord(e: { error: string | null; status: number | null }): string {
+  return RESULT_WORD[statusGroup(e)];
+}
+
+// The Result column: the HTTP status when there is one, then the word.
+export function resultText(e: { error: string | null; status: number | null }): string {
+  return e.status === null ? resultWord(e) : `${e.status} ${resultWord(e)}`;
+}
 
 export function statusGroup(e: { error: string | null; status: number | null }): StatusGroup {
   if (e.error === "rejected" || e.error === "not_implemented") return "rejected";
@@ -223,7 +253,7 @@ export function statusGroup(e: { error: string | null; status: number | null }):
 }
 
 // The rows in group order, each group keeping the newest-first order of its rows. Empty groups are left out.
-export function groupRows(rows: LogEvent[]): { group: StatusGroup; rows: LogEvent[] }[] {
+export function groupRows<T extends LogEvent>(rows: T[]): { group: StatusGroup; rows: T[] }[] {
   return GROUP_ORDER.map((group) => ({ group, rows: rows.filter((r) => statusGroup(r) === group) })).filter(
     (section) => section.rows.length > 0,
   );
@@ -252,4 +282,66 @@ export function mergeNewest(existing: LogEvent[], page: Page<LogEvent>): LogEven
 export function appendOlder(existing: LogEvent[], items: LogEvent[]): LogEvent[] {
   const seen = new Set(existing.map((e) => e.id));
   return [...existing, ...items.filter((e) => !seen.has(e.id))];
+}
+
+// Fields the events API may add later (mode of the request, rule set of the client). Until it does they are absent
+// and the page shows what it can: every logged request is an AI (llm) request today.
+export type TrafficEvent = LogEvent & {
+  mode?: string | null;
+  rule_set?: string | null;
+};
+
+// "AI" for llm, "Relay" for relay. A row without a mode is an llm row (the proxy writes llm for all chat events).
+export function modeBadge(e: { mode?: string | null }): "AI" | "Relay" {
+  return e.mode === "relay" ? "Relay" : "AI";
+}
+
+// What the badge means, in words (side panel).
+export function modeText(e: { mode?: string | null }): string {
+  return modeBadge(e) === "Relay" ? "Relay (pass-through)" : "AI model (anonymize and restore)";
+}
+
+// The hushed values of one request as placeholders, numbered per label: two EMAIL hits and one IBAN hit give
+// <EMAIL_1>, <EMAIL_2>, <IBAN_1>. Only labels and counts are known here, never the values.
+export function hushedTokens(rules: { label: string; hits: number }[]): string[] {
+  const counts = new Map<string, number>();
+  for (const rule of rules) counts.set(rule.label, (counts.get(rule.label) ?? 0) + rule.hits);
+  const tokens: string[] = [];
+  for (const [label, hits] of counts) {
+    for (let n = 1; n <= hits; n++) tokens.push(`<${label}_${n}>`);
+  }
+  return tokens;
+}
+
+export type SeriesKey = "ok" | "client_error" | "server_error" | "rejected" | "unreachable";
+
+// The histogram series, bottom to top and in legend order: safe, warn, raw, #8E88B5 and a deeper raw. Whole class
+// names, because Tailwind cannot read built ones.
+export const RESULT_SERIES: { key: SeriesKey; label: string; fill: string; swatch: string }[] = [
+  { key: "ok", label: "Answered", fill: "fill-safe", swatch: "bg-safe" },
+  { key: "client_error", label: "Provider refused (4xx)", fill: "fill-warning", swatch: "bg-warning" },
+  { key: "server_error", label: "Provider failed (5xx)", fill: "fill-raw", swatch: "bg-raw" },
+  { key: "rejected", label: "Refused by HysHys", fill: "fill-[#8E88B5]", swatch: "bg-[#8E88B5]" },
+  {
+    key: "unreachable",
+    label: "Upstream unreachable",
+    fill: "fill-[color-mix(in_srgb,var(--raw)_60%,black)]",
+    swatch: "bg-[color-mix(in_srgb,var(--raw)_60%,black)]",
+  },
+];
+
+// How long dry runs are kept, for the Inspector banner. The `system` block of /api/version (ui06) is expected to
+// carry `debug_retention_hours`; until it does, or when it is not a positive number, the answer is 24.
+export const DEFAULT_RETENTION_HOURS = 24;
+
+export function debugRetentionHours(version: unknown): number {
+  const system = (version as { system?: { debug_retention_hours?: unknown } } | null)?.system;
+  const hours = system?.debug_retention_hours;
+  return typeof hours === "number" && Number.isFinite(hours) && hours > 0 ? hours : DEFAULT_RETENTION_HOURS;
+}
+
+// "24 hours", "1 hour", "3 days" (whole days from 48 hours).
+export function retentionText(hours: number): string {
+  if (hours >= 48 && hours % 24 === 0) return `${hours / 24} days`;
+  return `${hours} ${hours === 1 ? "hour" : "hours"}`;
 }

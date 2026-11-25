@@ -1,22 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
-import { DebugDialog } from "@/components/debug/debug-dialog";
 import { EmptyState } from "@/components/debug/empty-state";
 import { FilterBar } from "@/components/debug/filter-bar";
 import { type DebugFilters, debugFiltersToParams, filtersActive, parseDebugFilters } from "@/components/debug/filters";
-import { RunsTable } from "@/components/debug/runs-table";
+import { RetentionBanner } from "@/components/debug/retention-banner";
+import { RunDetail } from "@/components/debug/run-detail";
+import { RunsList } from "@/components/debug/runs-list";
 import { useDebugFeed } from "@/components/debug/use-debug-feed";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Panel } from "@/components/ui/panel";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { clearDebugRuns, getDebugFilters, type DebugFilterOptions } from "@/lib/api-debug";
 import { messageOf } from "@/lib/use-poll";
 
-// Debug runs: a filter bar, a table of runs and a dialog with one run's input and cleaned payload.
+// Keys are ignored while the focus is in a field, so typing or choosing never moves to another run.
+function isEditable(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']") !== null;
+}
+
+// The Inspector (dry runs): a retention banner, a filter bar, the selected run as a side-by-side diff and the list of
+// runs on the right. The newest run is shown until another one is picked; up and down step through the list.
 export function DebugPage() {
   const canWrite = useCanWrite();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,8 +35,10 @@ export function DebugPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [options, setOptions] = useState<DebugFilterOptions | null>(null);
 
-  const feed = useDebugFeed(filters, paused || openId !== null || confirmOpen);
-  const openRun = feed.runs.find((run) => run.id === openId) ?? null;
+  const feed = useDebugFeed(filters, paused || confirmOpen);
+  // The picked run, or the newest one while none is picked (or the picked one is gone).
+  const openRun = feed.runs.find((run) => run.id === openId) ?? feed.runs[0] ?? null;
+  const openIndex = openRun === null ? -1 : feed.runs.findIndex((run) => run.id === openRun.id);
   const active = filtersActive(filters);
   const empty = feed.loaded && feed.runs.length === 0 && !feed.error;
 
@@ -53,13 +62,23 @@ export function DebugPage() {
     setSearchParams((prev) => debugFiltersToParams({ ...parseDebugFilters(prev), ...patch }), { replace: true });
   const reset = () => setSearchParams(new URLSearchParams(), { replace: true });
 
-  // Moves the dialog to the previous (-1) or next (+1) loaded run.
+  // Moves to the previous (-1, newer) or next (+1, older) loaded run.
   const step = (delta: -1 | 1) => {
-    if (openRun === null) return;
-    const index = feed.runs.findIndex((run) => run.id === openRun.id);
-    const next = feed.runs[index + delta];
-    if (next) setOpenId(next.id);
+    const next = feed.runs[openIndex + delta];
+    if (openIndex !== -1 && next) setOpenId(next.id);
   };
+
+  // Up and down step through the runs, as long as no field or dialog has the keys.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      if (isEditable(event.target) || confirmOpen) return;
+      event.preventDefault();
+      step(event.key === "ArrowUp" ? -1 : 1);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   const clearAll = async () => {
     setClearing(true);
@@ -100,46 +119,48 @@ export function DebugPage() {
         }
       />
 
+      <RetentionBanner />
+
       <FilterBar filters={filters} options={options} onChange={change} onReset={reset} />
 
       {notice && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-sm text-text-2">
           {notice}
         </p>
       )}
 
       {empty && !active && <EmptyState />}
       {empty && active && (
-        <Card>
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm">
-            <p className="text-muted-foreground">No runs match these filters.</p>
-            <Button variant="ghost" size="sm" onClick={reset}>
-              Reset filters
-            </Button>
-          </CardContent>
-        </Card>
+        <Panel className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-text-2">No runs match these filters.</p>
+          <Button variant="ghost" size="sm" onClick={reset}>
+            Reset filters
+          </Button>
+        </Panel>
       )}
       {!empty && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Runs</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <RunsTable
-              runs={feed.runs}
-              selectedId={openRun?.id ?? null}
-              onOpen={setOpenId}
-              loaded={feed.loaded}
-              error={feed.error}
-              hasMore={feed.hasMore}
-              loadingMore={feed.loadingMore}
-              onLoadMore={() => void feed.loadMore()}
+        <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_340px]">
+          {openRun !== null && (
+            <RunDetail
+              key={openRun.id}
+              run={openRun}
+              hasPrevious={openIndex > 0}
+              hasNext={openIndex < feed.runs.length - 1}
+              onStep={step}
             />
-          </CardContent>
-        </Card>
+          )}
+          <RunsList
+            runs={feed.runs}
+            selectedId={openRun?.id ?? null}
+            onOpen={setOpenId}
+            loaded={feed.loaded}
+            error={feed.error}
+            hasMore={feed.hasMore}
+            loadingMore={feed.loadingMore}
+            onLoadMore={() => void feed.loadMore()}
+          />
+        </div>
       )}
-
-      <DebugDialog run={openRun} onClose={() => setOpenId(null)} onStep={step} />
 
       <Dialog open={confirmOpen} onOpenChange={(open) => !clearing && setConfirmOpen(open)}>
         <DialogContent>

@@ -1,14 +1,15 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Histogram } from "@/lib/api-log";
-import {
-  axisLabel,
-  barLabel,
-  barRange,
-  histogramCaption,
-  maxBucket,
-  SERIES,
-} from "@/lib/log-histogram";
+import type { HistogramBucket } from "@/lib/api-log";
+import { RESULT_SERIES } from "@/lib/log";
+import { axisLabel, barRange, bucketTime, histogramCaption, maxBucket } from "@/lib/log-histogram";
 import { cn } from "@/lib/utils";
+
+// The text of one bar, for its tooltip and accessible name: the time, then the non-zero counts by result.
+function resultBarLabel(b: HistogramBucket): string {
+  const parts = RESULT_SERIES.filter((s) => b[s.key] > 0).map((s) => `${b[s.key]} ${s.label}`);
+  return `${bucketTime(new Date(b.start))}: ${parts.length > 0 ? parts.join(", ") : "no requests"}`;
+}
 
 // The plot is a fixed number of pixels high; the axis row sits under it. Nothing scales with the window width:
 // the SVG is drawn at its real pixel width, so the labels keep their size on a wide screen.
@@ -75,7 +76,7 @@ function HistogramChart({ data, onPick }: { data: Histogram; onPick: LogHistogra
         >
           {buckets.map((b, i) => {
             const x = i * slot + (slot - barWidth) / 2;
-            const label = barLabel(b);
+            const label = resultBarLabel(b);
             const pick = () => onPick(barRange(b, bucket));
             const onKeyDown = (event: KeyboardEvent<SVGGElement>) => {
               if (event.key === "Enter" || event.key === " ") {
@@ -85,7 +86,7 @@ function HistogramChart({ data, onPick }: { data: Histogram; onPick: LogHistogra
             };
             // Segments are stacked from the bottom in legend order.
             let top = PLOT_H;
-            const segments = SERIES.map((s) => {
+            const segments = RESULT_SERIES.map((s) => {
               const height = (b[s.key] / max) * PLOT_H;
               top -= height;
               return height > 0 ? <rect key={s.key} x={x} y={top} width={barWidth} height={height} className={s.fill} /> : null;
@@ -119,7 +120,7 @@ function HistogramChart({ data, onPick }: { data: Histogram; onPick: LogHistogra
         </svg>
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Legend">
-        {SERIES.map((s) => (
+        {RESULT_SERIES.map((s) => (
           <li key={s.key} className="flex items-center gap-1.5">
             <span className={cn("inline-block size-2.5 rounded-sm", s.swatch)} aria-hidden="true" />
             {s.label}

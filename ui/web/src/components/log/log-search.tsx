@@ -39,7 +39,7 @@ export function LogSearch({ value, onCommit }: LogSearchProps) {
           onCommit("");
         }
       }}
-      className="h-9 w-64 rounded-md border border-input bg-background px-3 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="h-8 w-64 rounded-[9px] border border-line bg-ink/40 px-3 text-sm placeholder:text-text-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-hush"
     />
   );
 }
