@@ -109,7 +109,8 @@ func (h *handler) rulesFor(client string) []rules.Rule {
 
 type handler struct {
 	o        Options
-	upstream string // host of o.Upstream, parsed once; empty when it does not parse
+	upstream string    // host of o.Upstream, parsed once; empty when it does not parse
+	extract  Extractor // the body format of the chat endpoints
 
 	touchMu sync.Mutex
 	touched map[int64]time.Time // database key id -> when last_used_at was last written
@@ -117,7 +118,17 @@ type handler struct {
 
 func newHandler(o Options) *handler {
 	o = withDefaults(o)
-	return &handler{o: o, upstream: upstreamHost(o.Upstream), touched: make(map[int64]time.Time)}
+	return &handler{o: o, upstream: upstreamHost(o.Upstream), extract: openAIChat{}, touched: make(map[int64]time.Time)}
+}
+
+// placeholderHint is the hint for a placeholder format: PlaceholderHint for the default format, else the same
+// text with the format's example in place of <EMAIL_1>.
+func placeholderHint(format string) string {
+	if format == session.DefaultFormat {
+		return PlaceholderHint
+	}
+	example := session.Render(format, "EMAIL", 1)
+	return "Placeholders such as " + example + " stand for redacted values. Reuse them exactly as written, including all of their characters."
 }
 
 // upstreamHost returns the host (and port, if any) of an upstream base URL, without scheme, path or user info.
@@ -184,15 +195,18 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 
 	sess := h.o.Sessions.Get(id)
 	sc := newScrubber(h.rulesFor(who.Client), sess)
-	if err := sc.anonymize(req.messages); err != nil {
+	doc, err := h.extract.Open(req.messages)
+	if err == nil {
+		err = sc.scrub(doc)
+	}
+	if err != nil {
 		h.reject(w, start, who, model, rejectProcessing)
 		return
 	}
-	msgs := req.messages
 	if hintEnabled(r, h.o.Hint) && sc.hits > 0 {
-		msgs = withHint(msgs)
+		doc.Hint(placeholderHint(h.o.Sessions.Format()))
 	}
-	messages, err := encodeJSON(msgs)
+	messages, err := doc.Encode()
 	if err != nil {
 		h.reject(w, start, who, model, rejectProcessing)
 		return
@@ -315,8 +329,16 @@ func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
 	}
 	who := h.resolve(r)
 	// A throw-away session: placeholders always start at 1 and live sessions are untouched.
-	sc := newScrubber(h.rulesFor(who.Client), session.NewStore(time.Minute, h.o.Now).Get("debug"))
-	cleaned, err := sc.messages(req.messages)
+	sc := newScrubber(h.rulesFor(who.Client), h.o.Sessions.Detached())
+	doc, err := h.extract.Open(req.messages)
+	if err == nil {
+		err = sc.scrub(doc)
+	}
+	if err != nil {
+		writeInvalid(w)
+		return
+	}
+	cleaned, err := doc.Encode()
 	if err != nil {
 		writeInvalid(w)
 		return

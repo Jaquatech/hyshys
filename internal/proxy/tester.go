@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"hyshys/internal/rules"
-	"hyshys/internal/session"
 )
 
 const (
@@ -178,7 +177,7 @@ func (h *handler) rulesTest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A throw-away session: placeholders always start at 1 and live sessions are untouched.
-	sess := session.NewStore(time.Minute, h.o.Now).Get("test")
+	sess := h.o.Sessions.Detached()
 	cleaned := applyMatches(text, matches, sess)
 
 	resp := testResponse{

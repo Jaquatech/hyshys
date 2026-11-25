@@ -149,31 +149,23 @@ func (s *scrubber) ruleHits() []store.RuleHit {
 	return out
 }
 
-// messages anonymizes the message contents in place and returns the encoded messages array.
-func (s *scrubber) messages(msgs []map[string]json.RawMessage) (json.RawMessage, error) {
-	if err := s.anonymize(msgs); err != nil {
-		return nil, err
-	}
-	return encodeJSON(msgs)
-}
-
-// anonymize replaces the values in every message content in place.
-func (s *scrubber) anonymize(msgs []map[string]json.RawMessage) error {
-	for i, msg := range msgs {
-		if err := s.message(i, msg); err != nil {
+// scrub anonymizes every segment of doc in order and records the matches.
+func (s *scrubber) scrub(doc Doc) error {
+	for i, seg := range doc.Segments() {
+		if err := doc.Replace(i, s.text(seg.Text, seg.Message, seg.Part)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// withHint adds PlaceholderHint to the messages. A first system message with string content gets it
-// appended after a blank line; otherwise a new system message is put first.
-func withHint(msgs []map[string]json.RawMessage) []map[string]json.RawMessage {
+// withHint adds the hint text as a system message to the messages. A first system message with string content
+// gets it appended after a blank line; otherwise a new system message is put first.
+func withHint(msgs []map[string]json.RawMessage, hint string) []map[string]json.RawMessage {
 	if len(msgs) > 0 && isStringRole(msgs[0], "system") {
 		var text string
 		if json.Unmarshal(msgs[0]["content"], &text) == nil {
-			if enc, err := encodeJSON(text + "\n\n" + PlaceholderHint); err == nil {
+			if enc, err := encodeJSON(text + "\n\n" + hint); err == nil {
 				msgs[0]["content"] = enc
 				return msgs
 			}
@@ -181,7 +173,7 @@ func withHint(msgs []map[string]json.RawMessage) []map[string]json.RawMessage {
 	}
 	system := map[string]json.RawMessage{
 		"role":    json.RawMessage(`"system"`),
-		"content": mustEncodeString(PlaceholderHint),
+		"content": mustEncodeString(hint),
 	}
 	return append([]map[string]json.RawMessage{system}, msgs...)
 }
@@ -196,67 +188,6 @@ func isStringRole(msg map[string]json.RawMessage, role string) bool {
 func mustEncodeString(s string) json.RawMessage {
 	enc, _ := encodeJSON(s)
 	return enc
-}
-
-// message anonymizes a string content, or the text parts of an array content.
-// Other parts and other content kinds are kept as they are.
-func (s *scrubber) message(i int, msg map[string]json.RawMessage) error {
-	content := bytes.TrimSpace(msg["content"])
-	if len(content) == 0 {
-		return nil
-	}
-	switch content[0] {
-	case '"':
-		var text string
-		if err := json.Unmarshal(content, &text); err != nil {
-			return err
-		}
-		enc, err := encodeJSON(s.text(text, i, -1))
-		if err != nil {
-			return err
-		}
-		msg["content"] = enc
-	case '[':
-		var parts []json.RawMessage
-		if err := json.Unmarshal(content, &parts); err != nil {
-			return err
-		}
-		for j, raw := range parts {
-			enc, err := s.part(i, j, raw)
-			if err != nil {
-				return err
-			}
-			parts[j] = enc
-		}
-		enc, err := encodeJSON(parts)
-		if err != nil {
-			return err
-		}
-		msg["content"] = enc
-	}
-	return nil
-}
-
-// part anonymizes the "text" of a part with "type":"text". Any other part is returned as it was.
-func (s *scrubber) part(i, j int, raw json.RawMessage) (json.RawMessage, error) {
-	var part map[string]json.RawMessage
-	if json.Unmarshal(raw, &part) != nil || part == nil {
-		return raw, nil
-	}
-	var typ string
-	if json.Unmarshal(part["type"], &typ) != nil || typ != "text" {
-		return raw, nil
-	}
-	var text string
-	if json.Unmarshal(part["text"], &text) != nil {
-		return raw, nil
-	}
-	enc, err := encodeJSON(s.text(text, i, j))
-	if err != nil {
-		return nil, err
-	}
-	part["text"] = enc
-	return encodeJSON(part)
 }
 
 // text anonymizes one text and records its matches. part is the part index, or -1 for plain content.

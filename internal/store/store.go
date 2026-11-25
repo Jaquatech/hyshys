@@ -131,8 +131,9 @@ func (s *Store) LogEvent(e Event) error {
 		sessionID = sql.NullString{String: e.SessionID, Valid: true}
 	}
 
+	// Every event written here is an LLM-mode event: mode 'llm' and no route.
 	res, err := tx.Exec(
-		`INSERT INTO events(session_id, client, model, hits, status, duration_ms, upstream, error, error_detail) VALUES (?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO events(session_id, client, model, hits, status, duration_ms, upstream, error, error_detail, mode, route_id) VALUES (?,?,?,?,?,?,?,?,?,'llm',NULL)`,
 		sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS, nullIfEmpty(e.Upstream), nullIfEmpty(e.Error),
 		nullIfEmpty(TruncateDetail(e.ErrorDetail)),
 	)
