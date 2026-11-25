@@ -38,16 +38,19 @@ Status: early development (Phase 1, core proxy).
    Live (port 8787) forwards upstream. If the model repeats the address, the reply shows the real email, not a placeholder such as `<EMAIL_1>`:
 
    ```powershell
-   curl.exe http://127.0.0.1:8787/v1/chat/completions -H "Content-Type: application/json" -d '{\"model\":\"llama3.2\",\"messages\":[{\"role\":\"user\",\"content\":\"Mail jan@example.fi\"}]}'
+   $body = @{ model = 'llama3.2'; messages = @(@{ role = 'user'; content = 'Mail jan@example.fi' }) } | ConvertTo-Json -Depth 5
+   Invoke-RestMethod -Uri http://127.0.0.1:8787/v1/chat/completions -Method Post -ContentType 'application/json' -Body $body
    ```
 
-   Debug (port 8790) only records the anonymized payload; it replies `{"status":"ok"}`:
+   Debug (port 8790) only records the anonymized payload; it replies `{"status":"ok"}`. Send a proxy key from the Clients
+   page (or `HYSHYS_CLIENT_KEYS`) as the Bearer token to name the client:
 
    ```powershell
-   curl.exe http://127.0.0.1:8790/v1/chat/completions -H "Content-Type: application/json" -d '{\"model\":\"llama3.2\",\"messages\":[{\"role\":\"user\",\"content\":\"Mail jan@example.fi\"}]}'
+   $body = @{ model = 'llama3.2'; messages = @(@{ role = 'user'; content = 'Mail jan@example.fi' }) } | ConvertTo-Json -Depth 5
+   Invoke-RestMethod -Uri http://127.0.0.1:8790/v1/chat/completions -Method Post -ContentType 'application/json' -Body $body -Headers @{ Authorization = 'Bearer <proxy key>' }
    ```
 
-   Add an `Authorization` header to both if your upstream needs one. The debug payload is the cleaned messages
+   Add an `Authorization` header to the live example too if your upstream needs one. The debug payload is the cleaned messages
    without the placeholder hint; the hint is added only on the live path.
 
 4. Build a binary:
