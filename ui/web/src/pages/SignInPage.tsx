@@ -29,11 +29,14 @@ export function SignInPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">
+      <img src="/hyshys-logo-stacked-transparent.png" alt="HysHys" className="h-auto w-44" />
       <Card className="w-full max-w-sm">
         <CardHeader className="grid gap-1">
-          <div className="text-lg font-semibold text-primary">HysHys</div>
-          <h1 className="text-xl font-semibold">Sign in</h1>
+          <h1 className="text-lg font-semibold">Sign in</h1>
+          <p className="text-[12.5px] text-text-2">
+            Dry runs contain real prompt text, so only signed-in users can see them.
+          </p>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit} className="grid gap-4" noValidate>

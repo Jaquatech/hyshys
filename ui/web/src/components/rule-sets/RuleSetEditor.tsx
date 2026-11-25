@@ -182,7 +182,7 @@ export function RuleSetEditor({
       className="grid min-w-0 gap-5 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,320px)] xl:grid-rows-[minmax(0,1fr)] xl:gap-x-6"
     >
       <div className="grid min-w-0 content-start gap-4 xl:min-h-0 xl:overflow-y-auto xl:pr-1">
-        <header className="sticky top-0 z-10 grid min-w-0 gap-2 border-b border-border bg-card pb-3">
+        <header className="sticky top-0 z-10 grid min-w-0 gap-2 border-b border-border bg-popover pb-3">
           <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
             <div className="grid min-w-[12rem] flex-1 gap-1">
               <Label htmlFor="rule-set-name">Name</Label>

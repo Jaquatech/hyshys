@@ -9,6 +9,7 @@ import { RunsTable } from "@/components/debug/runs-table";
 import { useDebugFeed } from "@/components/debug/use-debug-feed";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -77,27 +78,27 @@ export function DebugPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold">Debug</h1>
-          <p className="text-sm text-muted-foreground">Payloads stored by the debug listener, before and after cleaning.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <Switch id="debug-pause" checked={paused} onCheckedChange={setPaused} />
-            <Label htmlFor="debug-pause">Pause auto refresh</Label>
-          </div>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => setConfirmOpen(true)}
-            disabled={feed.runs.length === 0 || !canWrite}
-            title={canWrite ? undefined : READ_ONLY_TIP}
-          >
-            Clear all debug data
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Inspector"
+        purpose="Requests sent to the debug listener (:8790) are cleaned and kept here instead of being forwarded. Use it to check a tool before you point it at a real provider."
+        actions={
+          <>
+            <div className="flex items-center gap-2">
+              <Switch id="debug-pause" checked={paused} onCheckedChange={setPaused} />
+              <Label htmlFor="debug-pause">Pause auto refresh</Label>
+            </div>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setConfirmOpen(true)}
+              disabled={feed.runs.length === 0 || !canWrite}
+              title={canWrite ? undefined : READ_ONLY_TIP}
+            >
+              Clear all debug data
+            </Button>
+          </>
+        }
+      />
 
       <FilterBar filters={filters} options={options} onChange={change} onReset={reset} />
 

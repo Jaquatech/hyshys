@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { Markdown } from "@/components/platform/markdown";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
 import { getDoc, listDocs } from "@/lib/api-docs";
 import { useLoad } from "@/lib/use-load";
@@ -17,7 +18,12 @@ export function DocsPage() {
   const docNames = (docs.data ?? []).map((d) => d.name);
 
   return (
-    <div className="grid min-w-0 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+    <div className="flex min-w-0 flex-col gap-6">
+      <PageHeader
+        title="Docs"
+        purpose="README, API keys, rule sets, performance and model test results, rendered from the repository."
+      />
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
       <nav aria-label="Documents" className="min-w-0">
         {docs.loading && <p className="text-sm text-muted-foreground">Loading documents…</p>}
         {docs.error !== null && (
@@ -60,6 +66,7 @@ export function DocsPage() {
           {doc.data !== undefined && <Markdown docNames={docNames}>{doc.data.markdown}</Markdown>}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

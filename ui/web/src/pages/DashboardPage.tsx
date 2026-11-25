@@ -4,6 +4,7 @@ import { TopRulesCard, UpstreamsCard } from "@/components/dashboard/breakdown";
 import { KpiStrip, SessionsHero } from "@/components/dashboard/hero";
 import { ProblemsCard } from "@/components/dashboard/problems-card";
 import { useRefreshing } from "@/components/dashboard/use-refresh";
+import { PageHeader } from "@/components/ui/page-header";
 import { DEFAULT_HOURS, WindowSelect, windowTitle } from "@/components/dashboard/window-select";
 import { getDashboardStats, getRuleStatus, listActiveSessions, listFailedRequests } from "@/lib/api-dashboard";
 
@@ -18,10 +19,11 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Dashboard</h1>
-        <WindowSelect value={hours} onChange={setHours} />
-      </div>
+      <PageHeader
+        title="Overview"
+        purpose="What your tools sent to AI providers in the last 24 hours, and what HysHys kept on this machine."
+        actions={<WindowSelect value={hours} onChange={setHours} />}
+      />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <SessionsHero stats={stats} className="lg:col-span-2" />

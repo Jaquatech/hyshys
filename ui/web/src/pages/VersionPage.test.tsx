@@ -166,13 +166,13 @@ describe("System information tab", () => {
     renderAt("/version?tab=system");
 
     const ui = await screen.findByRole("heading", { name: "Admin UI" });
-    const uiCard = ui.closest("div.rounded-lg") as HTMLElement;
+    const uiCard = ui.closest("div.rounded-xl") as HTMLElement;
     expect(within(uiCard).getByText("0.4.0")).toBeInTheDocument();
     expect(within(uiCard).getByText("abc1234")).toBeInTheDocument();
     expect(within(uiCard).getByText("Commit date")).toBeInTheDocument();
 
     const proxy = screen.getByRole("heading", { name: "Proxy" });
-    const proxyCard = proxy.closest("div.rounded-lg") as HTMLElement;
+    const proxyCard = proxy.closest("div.rounded-xl") as HTMLElement;
     expect(within(proxyCard).getByText(/Started with go run\?/)).toHaveTextContent("go run -buildvcs=true ./cmd/hyshys");
 
     expect(screen.getByText("Copyright (c) 2026 HysHys contributors")).toBeInTheDocument();

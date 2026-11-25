@@ -9,6 +9,7 @@ import { RequireKeyCard } from "@/components/clients/RequireKeyCard";
 import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   listClientKeys,
   revokeClientKey,
@@ -78,25 +79,22 @@ export function ClientsPage() {
 
   return (
     <div className="grid gap-4">
-      <RequireKeyCard activeKeys={activeKeys} />
+      <PageHeader
+        title="Clients"
+        purpose="The tools that send requests through HysHys. A client with a proxy key is identified reliably; a client named only by a header can be impersonated."
+        actions={
+          <Button
+            onClick={() => setNewKeyFor({})}
+            disabled={!canWrite}
+            title={canWrite ? undefined : READ_ONLY_TIP}
+          >
+            <Plus className="size-4" aria-hidden />
+            New client
+          </Button>
+        }
+      />
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-1">
-          <h1 className="text-xl font-semibold">Clients</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            The clients that send requests to the proxy, with their API keys. A key is shown once when it is created and
-            stored only as a hash.
-          </p>
-        </div>
-        <Button
-          onClick={() => setNewKeyFor({})}
-          disabled={!canWrite}
-          title={canWrite ? undefined : READ_ONLY_TIP}
-        >
-          <Plus className="size-4" aria-hidden />
-          New client
-        </Button>
-      </div>
+      <RequireKeyCard activeKeys={activeKeys} />
 
       {loadError !== null && (
         <p role="alert" className="text-sm text-destructive">

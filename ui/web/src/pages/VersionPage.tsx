@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Markdown } from "@/components/platform/markdown";
 import { ThirdPartySection } from "@/components/platform/third-party";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type BuildInfo, type VersionInfo, getChangelog } from "@/lib/api-docs";
 import { type ChangelogRelease, parseChangelog } from "@/lib/changelog";
@@ -174,6 +175,7 @@ export function VersionPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
+      <PageHeader title="Version" purpose="Versions of the admin UI and the proxy, and the release history." />
       {version.loading && <p className="text-muted-foreground">Loading versions…</p>}
       {version.error !== null && (
         <p role="alert" className="text-destructive">

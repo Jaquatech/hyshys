@@ -1,8 +1,27 @@
 @import "tailwindcss";
 
-/* Aurora dark theme. Dark only: there is no light palette. All colour tokens live here. */
+/* Geist, bundled locally from the `geist` npm package (OFL). Variable fonts, no CDN. */
+@font-face {
+  font-family: "Geist";
+  src: url("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Frosted-glass dark theme. Dark only: there is no light palette. All colour tokens live here.
+   Design spec: docs/design/ui-redesign/README.md section 2. */
 
 @theme inline {
+  /* Names the components already use, mapped to the frosted-glass values. */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -28,41 +47,77 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  /* New palette names. */
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-glass: var(--glass);
+  --color-glass-2: var(--glass-2);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-hush: var(--hush);
+  --color-hush-deep: var(--hush-deep);
+  --color-safe: var(--safe);
+  --color-raw: var(--raw);
+  --color-sky: var(--sky);
 
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --radius-sm: calc(var(--radius) - 3px);
+  --radius-md: calc(var(--radius) - 1px);
+  --radius-lg: var(--radius);
+  --radius-xl: 16px;
+  --radius-2xl: 22px;
+
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 :root {
   color-scheme: dark;
-  --background: #070b14;
-  --foreground: #e6edf7;
-  --card: #0d1424;
-  --card-foreground: #e6edf7;
-  --popover: #0d1424;
-  --popover-foreground: #e6edf7;
-  --primary: #3ddc97; /* aurora green */
-  --primary-foreground: #04110b;
-  --secondary: #2ec4d6; /* teal */
-  --secondary-foreground: #04161a;
-  --violet: #8b7cf6;
-  --accent: #16213a; /* hover surface */
-  --accent-foreground: #e6edf7;
-  --muted: #121b2e;
-  --muted-foreground: #8ea0bd;
-  --warning: #f5b942; /* amber */
-  --warning-foreground: #1a1204;
-  --destructive: #f2545b;
-  --rejected: #8a6f78; /* grey-red: refused before upstream (Log chart) */
-  --unreachable: #7d1d2b; /* dark red: upstream unreachable or timed out (Log chart) */
-  --destructive-foreground: #1a0405;
-  --border: #16203a;
-  --input: #1c2740;
-  --ring: #3ddc97;
-  --radius: 0.625rem;
+
+  /* Palette. */
+  --ink: #0e1024; /* app background */
+  --ink-2: #14173a; /* raised solid surfaces: dialogs, menus */
+  --glass: rgb(255 255 255 / 0.045);
+  --glass-2: rgb(255 255 255 / 0.075);
+  --line: rgb(185 168 255 / 0.14);
+  --line-2: rgb(185 168 255 / 0.26);
+  --text: #ecebfa;
+  --text-2: #a9a8c9;
+  --text-3: #76769a; /* meta of 12.5 px and up only, never alone carrying meaning */
+  --hush: #b9a8ff; /* brand, placeholders, primary button */
+  --hush-deep: #7c66f0; /* switch on, glows */
+  --safe: #7fe3c4; /* ok, answered, restored */
+  --raw: #ff7a88; /* real values, errors, 5xx */
+  --warn: #ffc46b; /* 4xx, attention */
+  --sky: #7cc8ff; /* secondary chart series */
+
+  /* Names used by the components. */
+  --background: var(--ink);
+  --foreground: var(--text);
+  --card: var(--glass);
+  --card-foreground: var(--text);
+  --popover: var(--ink-2);
+  --popover-foreground: var(--text);
+  --primary: var(--hush);
+  --primary-foreground: var(--ink);
+  --secondary: var(--sky);
+  --secondary-foreground: var(--ink);
+  --violet: var(--hush-deep);
+  --accent: var(--glass-2); /* hover surface */
+  --accent-foreground: var(--text);
+  --muted: var(--glass);
+  --muted-foreground: var(--text-2);
+  --warning: var(--warn);
+  --warning-foreground: var(--ink);
+  --destructive: var(--raw);
+  --destructive-foreground: var(--ink);
+  --rejected: #a58a9c; /* refused before upstream (Log chart) */
+  --unreachable: #b3394d; /* upstream unreachable or timed out (Log chart) */
+  --border: var(--line);
+  --input: var(--line-2);
+  --ring: var(--hush);
+  --radius: 0.6875rem;
 }
 
 @layer base {
@@ -81,12 +136,26 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    /* Subtle fixed glow at the top: aurora green on the left, violet on the right. */
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: "tnum" 1;
+    -webkit-font-smoothing: antialiased;
+    /* Two soft fixed glows on the ink: violet top right, mint bottom left, a faint sky one in the middle. */
     background-image:
-      radial-gradient(ellipse 60% 40% at 15% -10%, rgb(61 220 151 / 0.12), transparent 70%),
-      radial-gradient(ellipse 50% 35% at 90% -15%, rgb(139 124 246 / 0.10), transparent 70%);
+      radial-gradient(900px 520px at 78% -8%, rgb(124 102 240 / 0.28), transparent 60%),
+      radial-gradient(700px 480px at 8% 108%, rgb(127 227 196 / 0.1), transparent 60%),
+      radial-gradient(600px 400px at 40% 40%, rgb(124 200 255 / 0.05), transparent 70%);
     background-attachment: fixed;
     background-repeat: no-repeat;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--hush);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(185 168 255 / 0.35);
   }
 
   code,
@@ -95,45 +164,53 @@
   input[type="text"].mono,
   .font-mono {
     font-family: var(--font-mono);
+    font-feature-settings: normal;
   }
+}
+
+/* Frosted panel surface: a vertical white gradient with a blur and a 1 px line. No drop shadow. */
+.glass-panel {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.02));
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px);
 }
 
 /* Legacy per-label highlight classes, used only by components/rules/RuleBuilder.tsx. The tester and highlight
    components take their colours inline from src/lib/highlight-colors.ts (the single source). Remove these rules
    once RuleBuilder.tsx uses highlightStyle too. */
 .hl-0 {
-  background-color: #1e5a4c;
+  background-color: #4a4571;
   color: #ffffff;
-  text-decoration: underline 2px #3ddc97;
+  text-decoration: underline 2px #b9a8ff;
   text-underline-offset: 3px;
 }
 .hl-1 {
-  background-color: #195262;
+  background-color: #355071;
   color: #ffffff;
-  text-decoration: underline 2px #2ec4d6;
+  text-decoration: underline 2px #7cc8ff;
   text-underline-offset: 3px;
 }
 .hl-2 {
-  background-color: #39386e;
+  background-color: #365a5c;
   color: #ffffff;
-  text-decoration: underline 2px #8b7cf6;
+  text-decoration: underline 2px #7fe3c4;
   text-underline-offset: 3px;
 }
 .hl-3 {
-  background-color: #5e4e2f;
+  background-color: #624f3d;
   color: #ffffff;
-  text-decoration: underline 2px #f5b942;
+  text-decoration: underline 2px #ffc46b;
   text-underline-offset: 3px;
 }
 .hl-4 {
-  background-color: #5d2a37;
+  background-color: #624260;
   color: #ffffff;
-  text-decoration: underline 2px #f2545b;
+  text-decoration: underline 2px #ff9fd0;
   text-underline-offset: 3px;
 }
 .hl-5 {
-  background-color: #2a476f;
+  background-color: #623547;
   color: #ffffff;
-  text-decoration: underline 2px #60a5fa;
+  text-decoration: underline 2px #ff7a88;
   text-underline-offset: 3px;
 }
