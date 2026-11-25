@@ -5,17 +5,18 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildApp } from "./app.js";
-import { MAX_LICENSE_ENTRIES, parseGoMod } from "./routes/licenses.js";
+import { MAX_LICENSE_ENTRIES, copyrightLine, parseGoMod } from "./routes/licenses.js";
 
 const SCHEMA = readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8");
 
 // A repository root with the two lockfiles and go.mod, all written from the given fixtures.
-function makeRoot(files: { uiLock?: unknown; webLock?: unknown; goMod?: string }): string {
+function makeRoot(files: { uiLock?: unknown; webLock?: unknown; goMod?: string; license?: string }): string {
   const root = mkdtempSync(join(tmpdir(), "hyshys-licenses-test-"));
   mkdirSync(join(root, "ui", "web"), { recursive: true });
   if (files.uiLock !== undefined) writeFileSync(join(root, "ui", "package-lock.json"), JSON.stringify(files.uiLock));
   if (files.webLock !== undefined) writeFileSync(join(root, "ui", "web", "package-lock.json"), JSON.stringify(files.webLock));
   if (files.goMod !== undefined) writeFileSync(join(root, "go.mod"), files.goMod);
+  if (files.license !== undefined) writeFileSync(join(root, "LICENSE"), files.license);
   return root;
 }
 
@@ -125,7 +126,7 @@ test("GET /api/licenses answers empty lists when the sources are missing", async
   try {
     const { status, body } = await getLicenses(root);
     assert.equal(status, 200);
-    assert.deepEqual(body, { npm: [], go: [], summary: [] });
+    assert.deepEqual(body, { copyright: null, npm: [], go: [], summary: [] });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -158,4 +159,28 @@ test("parseGoMod reads block and one-line requires and ignores other directives"
   assert.deepEqual(parseGoMod("require a.example/x v1.0.0 // indirect\n"), [
     { name: "a.example/x", version: "v1.0.0", indirect: true },
   ]);
+});
+
+test("GET /api/licenses gives the first copyright line of LICENSE", async () => {
+  const root = makeRoot({ license: "MIT License\n\nCopyright (c) 2026 HysHys contributors\n\nCopyright (c) 2020 Other\n" });
+  try {
+    const { status, body } = await getLicenses(root);
+    assert.equal(status, 200);
+    assert.equal(body.copyright, "Copyright (c) 2026 HysHys contributors");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/licenses gives a null copyright when LICENSE is missing or has no copyright line", async () => {
+  const missing = makeRoot({});
+  const noLine = makeRoot({ license: "MIT License\n\nPermission is hereby granted.\n" });
+  try {
+    assert.equal((await getLicenses(missing)).body.copyright, null);
+    assert.equal((await getLicenses(noLine)).body.copyright, null);
+    assert.equal(copyrightLine(noLine), null);
+  } finally {
+    rmSync(missing, { recursive: true, force: true });
+    rmSync(noLine, { recursive: true, force: true });
+  }
 });

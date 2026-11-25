@@ -20,10 +20,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Copyright holder in `LICENSE` is now Jan Romppanen.
 
 - The admin UI's build date falls back to the commit date of HEAD when `HYSHYS_BUILT` is not set (`GET /api/version` reports `builtSource`).
-
-### Changed
-- Copyright holder in `LICENSE` is now Jan Romppanen.
 - Updated `@fastify/static` to 10.x and `react-router-dom` to 7.x to fix reported security advisories.
+- Version page is split into Version history and System information tabs; the history is shown in a release-notes layout.
 
 ## [0.0.1] - 2026-11-24
 

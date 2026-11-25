@@ -33,6 +33,8 @@ export interface LicenseSummary {
 }
 
 export interface Licenses {
+  // The first "Copyright (c) ..." line of LICENSE, null when the file is missing or has no such line.
+  copyright: string | null;
   npm: NpmPackage[];
   go: GoModule[];
   summary: LicenseSummary[];
@@ -128,6 +130,16 @@ function goModules(root: string): GoModule[] {
   return existsSync(file) ? parseGoMod(readFileSync(file, "utf8")) : [];
 }
 
+const COPYRIGHT = /^\s*Copyright \(c\)/i;
+
+// The copyright line of the repository LICENSE, trimmed. Null when the file is missing or has no such line.
+export function copyrightLine(root: string): string | null {
+  const file = join(root, "LICENSE");
+  if (!existsSync(file)) return null;
+  const line = readFileSync(file, "utf8").split(/\r?\n/).find((text) => COPYRIGHT.test(text));
+  return line === undefined ? null : line.trim();
+}
+
 // Count of npm packages per license, most common first (ties by license name).
 function summarize(packages: NpmPackage[]): LicenseSummary[] {
   const counts = new Map<string, number>();
@@ -141,7 +153,7 @@ function summarize(packages: NpmPackage[]): LicenseSummary[] {
 export function readLicenses(root: string): Licenses {
   const npm = npmPackages(root).slice(0, MAX_LICENSE_ENTRIES);
   const go = goModules(root).slice(0, MAX_LICENSE_ENTRIES - npm.length);
-  return { npm, go, summary: summarize(npm) };
+  return { copyright: copyrightLine(root), npm, go, summary: summarize(npm) };
 }
 
 // GET /api/licenses: third-party packages with their licences (npm) and the Go modules.
