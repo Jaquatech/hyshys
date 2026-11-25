@@ -64,7 +64,6 @@ var (
 	rejectNoMessages = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "messages missing or empty"}
 	rejectBadEntry   = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "messages contain an invalid entry"}
 	rejectProcessing = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "could not process the request"}
-	rejectStreaming  = rejection{http.StatusNotImplemented, "not_implemented", "streaming is not supported yet", "not_implemented", "streaming is not supported yet"}
 )
 
 // readChat is parseChat for the debug listener: a refused request is answered and nothing else happens.

@@ -91,24 +91,6 @@ func TestLiveEventUpstreamHost(t *testing.T) {
 	}
 }
 
-func TestLiveStreamingLogsNotImplemented(t *testing.T) {
-	up, url := startUpstream(t, 200, `{}`)
-	log := &fakeLog{}
-	h := proxy.NewLive(options(url, log))
-
-	body := `{"model":"m","stream":true,"messages":[{"role":"user","content":"hi"}]}`
-	if rec := do(t, h, http.MethodPost, "/v1/chat/completions", body, nil); rec.Code != http.StatusNotImplemented {
-		t.Fatalf("status = %d, want 501", rec.Code)
-	}
-	if n := len(up.requests()); n != 0 {
-		t.Errorf("upstream calls = %d, want 0", n)
-	}
-	events, _ := log.snapshot()
-	want := store.Event{Model: "m", Status: http.StatusNotImplemented, Error: "not_implemented", ErrorDetail: "streaming is not supported yet"}
-	if len(events) != 1 || !sameRejectedEvent(events[0], want) {
-		t.Errorf("events = %+v, want one 501 not_implemented event with no upstream", events)
-	}
-}
 
 // sameRejectedEvent compares the fields a rejected request sets; timing is ignored.
 func sameRejectedEvent(got, want store.Event) bool {
@@ -215,8 +197,6 @@ func TestLiveRejectedRequestsAreLogged(t *testing.T) {
 			store.Event{Status: 400, Error: "rejected", ErrorDetail: "messages contain an invalid entry"}},
 		{"body too large", tooLarge, 413,
 			store.Event{Status: 413, Error: "rejected", ErrorDetail: "body too large"}},
-		{"streaming", `{"model":"m","stream":true,"messages":[{"role":"user","content":"` + email + `"}]}`, 501,
-			store.Event{Model: "m", Status: 501, Error: "not_implemented", ErrorDetail: "streaming is not supported yet"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -258,7 +238,6 @@ func TestLiveRejectedRequestsStoreNoRequestText(t *testing.T) {
 	for _, body := range []string{
 		`not json ` + email,
 		`{"model":"m","messages":[]}`,
-		`{"model":"m","stream":true,"messages":[{"role":"user","content":"` + email + `"}]}`,
 	} {
 		do(t, h, http.MethodPost, "/v1/chat/completions", body, nil)
 	}
@@ -267,7 +246,7 @@ func TestLiveRejectedRequestsStoreNoRequestText(t *testing.T) {
 	if strings.Contains(dump, email) {
 		t.Errorf("stored rows contain request text:\n%s", dump)
 	}
-	if !strings.Contains(dump, "streaming is not supported yet") || !strings.Contains(dump, "body is not valid JSON") {
+	if !strings.Contains(dump, "body is not valid JSON") || !strings.Contains(dump, "messages missing or empty") {
 		t.Errorf("dump lacks the fixed details:\n%s", dump)
 	}
 }

@@ -21,6 +21,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Admin API: `GET /api/client-keys`, `POST /api/clients/:client/keys` (returns the full key once), `DELETE /api/client-keys/:id` (revokes; the row stays).
 - Placeholder format setting `HYSHYS_PLACEHOLDER_FORMAT` (default `<{LABEL}_{N}>`, unchanged); a custom template such as `[[{LABEL}_{N}]]` applies to the live and debug listeners, the tester and the hint, and is validated at startup.
 - Extractor groundwork (internal, no behaviour change) and `mode`/`route_id` columns on events (`llm` and NULL for every event so far, existing rows migrated).
+- Streaming on the live listener (`"stream": true`, OpenAI-compatible SSE): the reply is relayed event by event with placeholders restored, including placeholders split across events (only a tail that could still become a placeholder is held back). Replaces the 501 answer. A stream has an idle timeout of 5 minutes instead of a total timeout.
 
 ### Changed
 - Copyright holder in `LICENSE` is now Jan Romppanen.
