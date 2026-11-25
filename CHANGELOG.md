@@ -19,9 +19,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ### Changed
 
 - The admin UI's build date falls back to the commit date of HEAD when `HYSHYS_BUILT` is not set (`GET /api/version` reports `builtSource`).
-
-### Changed
 - Updated `@fastify/static` to 10.x and `react-router-dom` to 7.x to fix reported security advisories.
+- Version page is split into Version history and System information tabs; the history is shown in a release-notes layout.
 
 ## [0.0.1] - 2026-11-24
 
