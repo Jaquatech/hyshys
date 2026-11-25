@@ -1,5 +1,5 @@
 // Shared HTTP helpers: error type, id and paging parsing, query filters, page shape.
-import type { SQLInputValue } from "node:sqlite";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 
 export class ApiError extends Error {
   readonly statusCode: number;
@@ -98,6 +98,19 @@ export function readTime(query: unknown, name: string): string | undefined {
 export function readInstant(query: unknown, name: string): number | undefined {
   const raw = readTime(query, name);
   return raw === undefined ? undefined : Date.parse(`${raw.replace(" ", "T")}Z`);
+}
+
+// Runs fn in one write transaction; an ApiError thrown inside rolls everything back.
+export function inTransaction<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
 }
 
 // Builds a WHERE clause from optional filters. Only the clause text is built here; every

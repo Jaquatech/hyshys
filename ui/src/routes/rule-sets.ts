@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { DatabaseSync } from "node:sqlite";
-import { badRequest, notFound, objectBody, parseId } from "../http.js";
+import { badRequest, inTransaction, notFound, objectBody, parseId } from "../http.js";
 
 // Rule sets decide which rules a client's prompts are cleaned with (see db/schema.sql). The set named
 // `default` holds every rule and is the fallback for clients without an assignment. Assigning a client to
@@ -50,19 +50,6 @@ export function validateRuleIds(v: unknown): number[] {
     throw badRequest("rule_ids must be a list of whole numbers");
   }
   return [...new Set(v as number[])];
-}
-
-// Runs fn in one write transaction; an ApiError thrown inside rolls everything back.
-function inTransaction<T>(db: DatabaseSync, fn: () => T): T {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const result = fn();
-    db.exec("COMMIT");
-    return result;
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
 }
 
 export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {

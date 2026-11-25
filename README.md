@@ -104,6 +104,12 @@ A client can send a proxy key as its Bearer token instead of `X-HysHys-Client`. 
 The full key is never stored. The proxy hashes the Bearer token and looks the hash up; a revoked key (`revoked_at` set)
 never matches. A key added or revoked in the database takes effect within about a second, without a restart.
 
+Keys are normally managed on the Clients page of the admin UI (`/clients`). Creating a key shows the full key once, with
+a Copy button; copy it then, because HysHys keeps only its hash and cannot show it again. Revoking asks for confirmation,
+sets `revoked_at` and keeps the row in the list; a revoked key cannot be restored. A client that has only
+`HYSHYS_CLIENT_KEYS` or a rule set assignment appears on that page too, without a key. The environment variable is the
+fallback and keeps working alongside the database keys.
+
 To add a key by hand, compute the SHA-256 hex of the key text and insert only that hash; the key itself stays with the
 client. SQLite has no hash function, so the hash is a literal:
 

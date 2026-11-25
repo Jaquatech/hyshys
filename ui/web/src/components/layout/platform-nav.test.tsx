@@ -95,18 +95,6 @@ describe("platform settings menu", () => {
 });
 
 describe("placeholder pages", () => {
-  it("renders the Clients page with its description and a Coming soon badge", () => {
-    renderAt("/clients");
-
-    expect(screen.getByRole("heading", { name: "Clients" })).toBeInTheDocument();
-    expect(screen.getByText("Coming soon")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Create clients and API keys, assign rule sets, see usage. Today clients come from HYSHYS_CLIENT_KEYS and are listed under Rule sets.",
-      ),
-    ).toBeInTheDocument();
-  });
-
   it("renders the Users page with its description and a Coming soon badge", () => {
     renderAt("/users");
 

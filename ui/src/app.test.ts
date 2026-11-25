@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
@@ -1174,4 +1175,151 @@ test("GET /api/clients returns at most 200 names", () =>
     const list = (await app.inject({ method: "GET", url: "/api/clients" })).json();
     assert.equal(list.length, 200);
     assert.equal(list[0].name, "c001");
+  }));
+
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+async function createKey(app: FastifyInstance, client: string, label?: string) {
+  const res = await app.inject({
+    method: "POST",
+    url: `/api/clients/${client}/keys`,
+    payload: label === undefined ? {} : { label },
+  });
+  assert.equal(res.statusCode, 201);
+  return res.json() as { id: number; client: string; label: string; prefix: string; created_at: string; key: string };
+}
+
+test("POST /api/clients/:client/keys returns the key once, stores only its hash and prefix", () =>
+  withEnv(async ({ app, db }) => {
+    const created = await createKey(app, "agentdesk", "laptop");
+    assert.match(created.key, /^hh_[A-Za-z0-9_-]{43}$/);
+    assert.equal(created.client, "agentdesk");
+    assert.equal(created.label, "laptop");
+    assert.equal(created.prefix, created.key.slice(0, 8));
+    assert.ok(created.created_at);
+
+    const row = db.prepare("SELECT key_hash, key_prefix FROM client_keys WHERE id = ?").get(created.id) as {
+      key_hash: string;
+      key_prefix: string;
+    };
+    assert.equal(row.key_hash, sha256(created.key));
+    assert.equal(row.key_prefix, created.prefix);
+    assert.notEqual(row.key_hash, created.key);
+
+    const list = await app.inject({ method: "GET", url: "/api/client-keys" });
+    assert.equal(list.statusCode, 200);
+    assert.ok(!list.body.includes("key_hash"));
+    assert.ok(!list.body.includes(sha256(created.key)));
+    assert.ok(!list.body.includes(created.key));
+  }));
+
+test("POST /api/clients/:client/keys makes a new key on each call and accepts an empty body", () =>
+  withEnv(async ({ app }) => {
+    const first = await createKey(app, "web");
+    const second = await createKey(app, "web");
+    assert.notEqual(first.key, second.key);
+    assert.equal(first.label, "");
+    const res = await app.inject({ method: "POST", url: "/api/clients/web/keys" });
+    assert.equal(res.statusCode, 201);
+  }));
+
+test("POST /api/clients/:client/keys rejects bad names and labels, and stores nothing", () =>
+  withEnv(async ({ app, db }) => {
+    for (const client of ["bad name", "x".repeat(65), "a%20b", "semi;colon"]) {
+      const res = await app.inject({ method: "POST", url: `/api/clients/${encodeURIComponent(client)}/keys`, payload: {} });
+      assert.equal(res.statusCode, 400, client);
+      assert.match(res.json().error, /client must be 1 to 64 characters/);
+    }
+    const longLabel = await app.inject({ method: "POST", url: "/api/clients/web/keys", payload: { label: "x".repeat(65) } });
+    assert.equal(longLabel.statusCode, 400);
+    const notText = await app.inject({ method: "POST", url: "/api/clients/web/keys", payload: { label: 7 } });
+    assert.equal(notText.statusCode, 400);
+    const notObject = await app.inject({ method: "POST", url: "/api/clients/web/keys", payload: ["x"] });
+    assert.equal(notObject.statusCode, 400);
+    assert.ok(!notObject.body.includes("hh_"));
+    const count = db.prepare("SELECT COUNT(*) AS n FROM client_keys").get() as { n: number };
+    assert.equal(count.n, 0);
+  }));
+
+test("DELETE /api/client-keys/:id revokes the key; a second revoke keeps the first time", () =>
+  withEnv(async ({ app, db }) => {
+    const created = await createKey(app, "agentdesk");
+    const first = await app.inject({ method: "DELETE", url: `/api/client-keys/${created.id}` });
+    assert.equal(first.statusCode, 200);
+    assert.ok(first.json().revoked_at);
+    assert.ok(!first.body.includes("key_hash"));
+
+    db.exec(`UPDATE client_keys SET revoked_at = '2026-01-01 00:00:00' WHERE id = ${created.id}`);
+    const second = await app.inject({ method: "DELETE", url: `/api/client-keys/${created.id}` });
+    assert.equal(second.statusCode, 200);
+    assert.equal(second.json().revoked_at, "2026-01-01 00:00:00");
+    const row = db.prepare("SELECT revoked_at FROM client_keys WHERE id = ?").get(created.id) as { revoked_at: string };
+    assert.equal(row.revoked_at, "2026-01-01 00:00:00");
+  }));
+
+test("DELETE /api/client-keys/:id returns 404 for an unknown id and 400 for a bad one, and deletes nothing", () =>
+  withEnv(async ({ app, db }) => {
+    const missing = await app.inject({ method: "DELETE", url: "/api/client-keys/999" });
+    assert.equal(missing.statusCode, 404);
+    const bad = await app.inject({ method: "DELETE", url: "/api/client-keys/abc" });
+    assert.equal(bad.statusCode, 400);
+    const created = await createKey(app, "web");
+    await app.inject({ method: "DELETE", url: `/api/client-keys/${created.id}` });
+    const count = db.prepare("SELECT COUNT(*) AS n FROM client_keys").get() as { n: number };
+    assert.equal(count.n, 1);
+  }));
+
+test("GET /api/client-keys lists clients from keys, assignments and recent events, newest key first", () =>
+  withEnv(async ({ app, db }) => {
+    await createSet(app, { name: "Support", clients: ["assigned"] });
+    db.exec(`INSERT INTO events (client, ts) VALUES
+      ('logged', datetime('now', '-1 hours')), ('logged', datetime('now', '-2 days')),
+      ('logged', datetime('now', '-3 days')), ('old', datetime('now', '-60 days'))`);
+    const first = await createKey(app, "logged", "one");
+    const second = await createKey(app, "logged", "two");
+    await app.inject({ method: "DELETE", url: `/api/client-keys/${first.id}` });
+    db.exec(`UPDATE client_keys SET last_used_at = datetime('now', '-5 minutes') WHERE id = ${second.id}`);
+
+    const res = await app.inject({ method: "GET", url: "/api/client-keys" });
+    assert.equal(res.statusCode, 200);
+    const list = res.json() as {
+      name: string;
+      rule_set: string;
+      requests_24h: number;
+      last_used_at: string | null;
+      keys: { id: number; prefix: string; revoked_at: string | null; last_used_at: string | null }[];
+    }[];
+    assert.deepEqual(
+      list.map((c) => c.name),
+      ["assigned", "logged"],
+    );
+
+    const assigned = list[0];
+    assert.equal(assigned.rule_set, "Support");
+    assert.equal(assigned.requests_24h, 0);
+    assert.equal(assigned.last_used_at, null);
+    assert.deepEqual(assigned.keys, []);
+
+    const logged = list[1];
+    assert.equal(logged.rule_set, "default");
+    assert.equal(logged.requests_24h, 1);
+    assert.equal(logged.keys.length, 2);
+    assert.equal(logged.keys[0].id, second.id);
+    assert.equal(logged.keys[1].id, first.id);
+    assert.equal(logged.keys[0].revoked_at, null);
+    assert.ok(logged.keys[1].revoked_at);
+    assert.equal(logged.keys[0].prefix, second.prefix);
+    assert.equal(logged.last_used_at, logged.keys[0].last_used_at);
+    assert.ok(!res.body.includes("key_hash"));
+    assert.ok(!res.body.includes(second.key));
+  }));
+
+test("GET /api/client-keys lists a client that only has recent events", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (client, ts) VALUES ('fresh', datetime('now', '-1 days')), ('stale', datetime('now', '-45 days'))`);
+    const list = (await app.inject({ method: "GET", url: "/api/client-keys" })).json() as { name: string }[];
+    assert.deepEqual(
+      list.map((c) => c.name),
+      ["fresh"],
+    );
   }));

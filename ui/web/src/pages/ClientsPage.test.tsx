@@ -1,0 +1,223 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ClientsPage } from "./ClientsPage";
+import { stubApi, type Call, type Reply } from "@/components/rules/test-helpers";
+import type { ClientOverview, CreatedKey } from "@/lib/api-client-keys";
+
+const TIMEOUT = 5000;
+
+const OVERVIEW: ClientOverview[] = [
+  {
+    name: "agentdesk",
+    rule_set: "Ops",
+    requests_24h: 12,
+    last_used_at: "2026-11-25 09:00:00",
+    keys: [
+      {
+        id: 2,
+        label: "laptop",
+        prefix: "hh_abcde",
+        created_at: "2026-11-20 10:00:00",
+        last_used_at: "2026-11-25 09:00:00",
+        revoked_at: null,
+      },
+      {
+        id: 1,
+        label: "old",
+        prefix: "hh_zzzzz",
+        created_at: "2026-11-01 10:00:00",
+        last_used_at: null,
+        revoked_at: "2026-11-10 10:00:00",
+      },
+    ],
+  },
+  { name: "cli", rule_set: "default", requests_24h: 0, last_used_at: null, keys: [] },
+];
+
+const CREATED: CreatedKey = {
+  id: 3,
+  client: "agentdesk",
+  label: "phone",
+  prefix: "hh_Qx7Zr",
+  created_at: "2026-11-25 10:00:00",
+  key: "hh_Qx7Zr2bM9kLw4TnP8vYc1dFgHjKsUoEaIxWzNqR5tLbV",
+};
+
+type Routes = Record<string, (body: unknown) => Reply>;
+
+function routes(extra: Routes = {}, overview: ClientOverview[] = OVERVIEW): Routes {
+  return {
+    "GET /api/client-keys": () => ({ status: 200, body: overview }),
+    ...extra,
+  };
+}
+
+function renderPage() {
+  return render(
+    <MemoryRouter initialEntries={["/clients"]}>
+      <ClientsPage />
+    </MemoryRouter>,
+  );
+}
+
+// The table row of one client, found through its name button.
+function rowOf(name: string): HTMLElement {
+  const row = screen.getByRole("button", { name }).closest("tr");
+  if (row === null) throw new Error(`no row for ${name}`);
+  return row;
+}
+
+// Waits for the table, then opens the row of one client.
+async function openClient(name: string) {
+  const toggle = await screen.findByRole("button", { name }, { timeout: TIMEOUT });
+  fireEvent.click(toggle);
+  return screen.findByRole("button", { name: "New key" }, { timeout: TIMEOUT });
+}
+
+describe("ClientsPage", () => {
+  let calls: Call[];
+
+  beforeEach(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn(async () => undefined) },
+      configurable: true,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders the clients with rule set, active keys, last use and requests from the API", async () => {
+    calls = stubApi(routes());
+    renderPage();
+
+    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+    const agent = rowOf("agentdesk");
+    expect(within(agent).getByRole("link", { name: "Ops" })).toHaveAttribute("href", "/rule-sets");
+    expect(within(agent).getByText("1")).toBeInTheDocument();
+    expect(within(agent).getByText("12")).toBeInTheDocument();
+
+    const cli = rowOf("cli");
+    expect(within(cli).getByText("never")).toBeInTheDocument();
+    expect(within(cli).getByRole("link", { name: "default" })).toBeInTheDocument();
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /api/client-keys"]);
+  });
+
+  it("shows the keys of a client when its row is opened, revoked ones included, never a hash", async () => {
+    calls = stubApi(routes());
+    renderPage();
+    await openClient("agentdesk");
+
+    const list = screen.getByRole("list", { name: "Keys for agentdesk" });
+    expect(within(list).getByText("laptop")).toBeInTheDocument();
+    expect(within(list).getByText("hh_abcde…")).toBeInTheDocument();
+    expect(within(list).getByText("revoked")).toBeInTheDocument();
+    expect(within(list).getByText("active")).toBeInTheDocument();
+    expect(within(list).getAllByRole("button", { name: /^Revoke key/ })).toHaveLength(1);
+    expect(document.body.textContent).not.toContain("key_hash");
+  });
+
+  it("New key shows the full key once with Copy and an example; closing the dialog removes the key", async () => {
+    calls = stubApi(
+      routes({
+        "POST /api/clients/agentdesk/keys": () => ({ status: 201, body: CREATED }),
+      }),
+    );
+    renderPage();
+    const newKey = await openClient("agentdesk");
+    fireEvent.click(newKey);
+
+    expect(await screen.findByRole("heading", { name: "New key for agentdesk" }, { timeout: TIMEOUT })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Key label (optional)"), { target: { value: "phone" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create key" }));
+
+    const shown = await screen.findByLabelText("New API key", undefined, { timeout: TIMEOUT });
+    expect(shown.textContent).toBe(CREATED.key);
+    expect(screen.getByText(/only time the full key is shown/)).toBeInTheDocument();
+    expect(screen.getByText(`Authorization: Bearer ${CREATED.key}`)).toBeInTheDocument();
+
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.path).toBe("/api/clients/agentdesk/keys");
+    expect(post?.body).toEqual({ label: "phone" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy key" }));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(CREATED.key), { timeout: TIMEOUT });
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByLabelText("New API key")).not.toBeInTheDocument(), { timeout: TIMEOUT });
+    expect(document.body.textContent).not.toContain(CREATED.key);
+    expect(screen.queryByText(/hh_Qx7Zr/)).not.toBeInTheDocument();
+  });
+
+  it("New client asks for a name and rejects an invalid one before calling the API", async () => {
+    calls = stubApi(routes());
+    renderPage();
+    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+
+    fireEvent.click(screen.getByRole("button", { name: "New client" }));
+    fireEvent.change(await screen.findByLabelText("Client name", undefined, { timeout: TIMEOUT }), {
+      target: { value: "bad name" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create client" }));
+
+    expect(await screen.findByRole("alert", undefined, { timeout: TIMEOUT })).toHaveTextContent(
+      "Use 1 to 64 letters, digits, . _ or -.",
+    );
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("Revoke asks for confirmation before calling the API, then reloads the list", async () => {
+    calls = stubApi(
+      routes({
+        "DELETE /api/client-keys/2": () => ({
+          status: 200,
+          body: { ...OVERVIEW[0].keys[0], revoked_at: "2026-11-25 11:00:00", client: "agentdesk" },
+        }),
+      }),
+    );
+    renderPage();
+    await openClient("agentdesk");
+
+    fireEvent.click(screen.getByRole("button", { name: "Revoke key hh_abcde…" }));
+    expect(await screen.findByRole("heading", { name: "Revoke this key?" }, { timeout: TIMEOUT })).toBeInTheDocument();
+    expect(screen.getByText(/cannot be restored/)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Revoke key" }));
+    await waitFor(
+      () => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/client-keys/2")).toBe(true),
+      { timeout: TIMEOUT },
+    );
+  });
+
+  it("Revoke can be cancelled, and no call is made", async () => {
+    calls = stubApi(routes());
+    renderPage();
+    await openClient("agentdesk");
+
+    fireEvent.click(screen.getByRole("button", { name: "Revoke key hh_abcde…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }, { timeout: TIMEOUT }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Revoke this key?" })).not.toBeInTheDocument(), {
+      timeout: TIMEOUT,
+    });
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  });
+
+  it("explains the empty state and mentions HYSHYS_CLIENT_KEYS", async () => {
+    calls = stubApi(routes({}, []));
+    renderPage();
+    expect(await screen.findByText("No clients yet.", undefined, { timeout: TIMEOUT })).toBeInTheDocument();
+    expect(screen.getByText(/HYSHYS_CLIENT_KEYS/)).toBeInTheDocument();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("shows the server's message when the list cannot be loaded", async () => {
+    calls = stubApi({ "GET /api/client-keys": () => ({ status: 500, body: { error: "database is locked" } }) });
+    renderPage();
+    expect(await screen.findByRole("alert", undefined, { timeout: TIMEOUT })).toHaveTextContent(
+      "Could not load clients: database is locked",
+    );
+  });
+});

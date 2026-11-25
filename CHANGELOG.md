@@ -7,7 +7,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Added
 
-- "Platform settings" menu group at the bottom of the sidebar (Clients, Users, Documentation, Version). Clients and Users are placeholder pages without API calls.
+- "Platform settings" menu group at the bottom of the sidebar (Clients, Users, Documentation, Version). Users is a placeholder page without API calls; Clients is a real page (see below).
 - Proxy `/version` reports the commit and build time.
 - Admin API: `GET /api/docs`, `GET /api/docs/:name` (allowlisted README and docs), `GET /api/version` (admin UI and proxy builds), `GET /api/changelog`.
 - Documentation page (`/docs`, `/docs/:name`): README and the docs rendered as Markdown (no raw HTML, external links in a new tab, relative doc links stay in the page). Version page (`/version`): admin UI and proxy builds side by side, and the version history from the changelog.
@@ -16,6 +16,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Third-party packages on the Version page: licence summary, a searchable table of npm packages and the Go modules (`GET /api/licenses`).
 - `scripts/run-proxy.ps1` runs the proxy from source with VCS info (commit and build time on `/version`).
 - Proxy API keys in the database (`client_keys`, stored as SHA-256 hashes, picked up within about a second); `HYSHYS_CLIENT_KEYS` stays as the fallback.
+- Clients page (`/clients`): clients with their rule set, active keys, last use and requests of 24 h; create a client or a key (shown once, with Copy), expand a client to see its keys, revoke a key after confirmation.
+- Admin API: `GET /api/client-keys`, `POST /api/clients/:client/keys` (returns the full key once), `DELETE /api/client-keys/:id` (revokes; the row stays).
 
 ### Changed
 - Copyright holder in `LICENSE` is now Jan Romppanen.
