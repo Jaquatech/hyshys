@@ -1,39 +1,14 @@
 import { CommandMenu } from "@/components/ui/command-menu";
 import { StatusPill, type PillTone } from "@/components/ui/status-pill";
 import { getDashboardStats, getRuleStatus } from "@/lib/api-dashboard";
-import { useWindow, WINDOWS } from "@/lib/use-window";
 import { usePoll } from "@/lib/use-poll";
 import { useVersion } from "@/lib/use-version";
-import { cn } from "@/lib/utils";
 
 const POLL_MS = 10_000;
 const LIVE_PORT = ":8787";
 const DEBUG_PORT = ":8790";
 
-// The 1 h / 24 h / 7 d / 30 d switch. It writes ?w= (see useWindow).
-function WindowSwitch() {
-  const [current, setWindow] = useWindow();
-  return (
-    <div role="group" aria-label="Time window" className="inline-flex rounded-[10px] border border-line bg-black/20 p-[3px]">
-      {WINDOWS.map((w) => (
-        <button
-          key={w.value}
-          type="button"
-          aria-pressed={current === w.value}
-          onClick={() => setWindow(w.value)}
-          className={cn(
-            "rounded-[7px] px-2.5 py-1 text-[13px] text-text-2 hover:text-foreground",
-            current === w.value && "bg-hush/20 text-foreground",
-          )}
-        >
-          {w.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// Sticky glass bar: listener and upstream status, the command menu and the global time window.
+// Sticky glass bar: listener and upstream status and the command menu, centred.
 // The proxy is up when the admin API reaches its /version and /rules/status.
 export function TopBar() {
   const version = useVersion();
@@ -60,9 +35,8 @@ export function TopBar() {
       <StatusPill tone={upstreamTone} title="Where cleaned requests go">
         Upstream {top?.upstream ?? "unknown"}
       </StatusPill>
-      <div className="ml-auto flex flex-wrap items-center gap-2.5">
+      <div className="mx-auto min-w-[200px] flex-1 basis-64 md:max-w-xl">
         <CommandMenu />
-        <WindowSwitch />
       </div>
     </header>
   );

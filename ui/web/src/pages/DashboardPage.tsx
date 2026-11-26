@@ -6,6 +6,7 @@ import { ConnectGuide } from "@/components/overview/connect-guide";
 import { FlowPanel } from "@/components/overview/flow-panel";
 import { HushedPanel } from "@/components/overview/hushed-panel";
 import { RequestsChart } from "@/components/overview/requests-chart";
+import { WindowSwitch } from "@/components/layout/window-switch";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -44,14 +45,17 @@ export function DashboardPage() {
         title="Overview"
         purpose={`What your tools sent to AI providers in the ${windowPhrase(hours)}, and what HysHys kept on this machine.`}
         actions={
-          <>
-            <Link to="/playground" className={cn(buttonVariants({ variant: "outline" }))}>
-              Try a prompt
-            </Link>
-            <Link to="/connect" className={cn(buttonVariants({ variant: "default" }))}>
-              Connect a client
-            </Link>
-          </>
+          <div className="flex flex-col items-end gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Link to="/playground" className={cn(buttonVariants({ variant: "outline" }))}>
+                Try a prompt
+              </Link>
+              <Link to="/connect" className={cn(buttonVariants({ variant: "default" }))}>
+                Connect a client
+              </Link>
+            </div>
+            <WindowSwitch />
+          </div>
         }
       />
 
