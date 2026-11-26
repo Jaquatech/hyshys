@@ -123,6 +123,8 @@ type matchRecord struct {
 	End         int    `json:"end"`
 	Value       string `json:"value"`
 	Part        *int   `json:"part,omitempty"`
+	Field       string `json:"field,omitempty"`
+	Call        *int   `json:"call,omitempty"`
 }
 
 // scrubber anonymizes the texts of one request and collects what it found.
@@ -151,10 +153,29 @@ func (s *scrubber) ruleHits() []store.RuleHit {
 // scrub anonymizes every segment of doc in order and records the matches.
 func (s *scrubber) scrub(doc Doc) error {
 	for i, seg := range doc.Segments() {
-		if err := doc.Replace(i, s.text(seg.Text, seg.Message, seg.Part)); err != nil {
+		if err := doc.Replace(i, s.field(seg.Text, seg)); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+// scrubUser anonymizes the top-level "user" field when it is a JSON string and writes it back; any other
+// value is left as it was. Its matches are recorded with message -1.
+func (s *scrubber) scrubUser(fields map[string]json.RawMessage) error {
+	text, ok := rawString(fields["user"])
+	if !ok {
+		return nil
+	}
+	out := s.field(text, Segment{Message: -1, Part: -1, Field: "user", Call: -1})
+	if out == text {
+		return nil
+	}
+	enc, err := encodeJSON(out)
+	if err != nil {
+		return err
+	}
+	fields["user"] = enc
 	return nil
 }
 
@@ -191,7 +212,45 @@ func mustEncodeString(s string) json.RawMessage {
 
 // text anonymizes one text and records its matches. part is the part index, or -1 for plain content.
 func (s *scrubber) text(text string, msg, part int) string {
-	out, matches := Anonymize(text, s.rules, s.sess)
+	return s.field(text, Segment{Message: msg, Part: part, Field: FieldContent, Call: -1})
+}
+
+// nameSafe removes the characters the OpenAI API does not allow in a message name.
+func nameSafe(placeholder string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_', r == '-':
+			return r
+		}
+		return -1
+	}, placeholder)
+}
+
+// field anonymizes one text of the place described by seg (its Text is ignored) and records its matches.
+// In a name field a value becomes its placeholder without the characters a name may not hold; that form is
+// registered as an alias, so it restores to the same original.
+func (s *scrubber) field(text string, seg Segment) string {
+	msg, part := seg.Message, seg.Part
+	matches := rules.Find(text, s.rules)
+	out := text
+	if len(matches) > 0 {
+		if seg.Field == FieldName {
+			var b strings.Builder
+			last := 0
+			for _, m := range matches {
+				ph := s.sess.Placeholder(m.Label, m.Value)
+				alias := nameSafe(ph)
+				s.sess.Alias(ph, alias)
+				b.WriteString(text[last:m.Start])
+				b.WriteString(alias)
+				last = m.End
+			}
+			b.WriteString(text[last:])
+			out = b.String()
+		} else {
+			out = applyMatches(text, matches, s.sess)
+		}
+	}
 	s.hits += len(matches)
 	for _, m := range matches {
 		h := s.perRule[m.Rule]
@@ -207,10 +266,15 @@ func (s *scrubber) text(text string, msg, part int) string {
 			Start:       m.Start,
 			End:         m.End,
 			Value:       m.Value,
+			Field:       seg.Field,
 		}
 		if part >= 0 {
 			p := part
 			rec.Part = &p
+		}
+		if seg.Call >= 0 {
+			c := seg.Call
+			rec.Call = &c
 		}
 		s.records = append(s.records, rec)
 	}

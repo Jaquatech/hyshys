@@ -7,6 +7,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Security
 
+- The proxy now also cleans the top-level `user`, `messages[].name`, `tool_calls[].function.arguments` and legacy `function_call.arguments` (they went upstream unchanged). A `name` gets the placeholder without its non-`[A-Za-z0-9_-]` characters (`EMAIL_1`), which still restores in replies. Debug match records carry `field` (and `call`); `user` matches use `message: -1`.
 - The live, debug and admin listeners refuse requests whose `Host` is not a local name (`421`), which stops DNS rebinding. Extra names go in the new `HYSHYS_ALLOWED_HOSTS`.
 - The admin API refuses state-changing requests from another origin (`Origin` not an allowed host, or `Sec-Fetch-Site: cross-site`) with `403`.
 

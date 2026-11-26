@@ -7,6 +7,21 @@ import (
 	"time"
 )
 
+func TestAliasRestoresLikeThePlaceholder(t *testing.T) {
+	s := NewStore(time.Minute, nil).Get("a")
+	ph := s.Placeholder("EMAIL", "alice@example.fi")
+	s.Alias(ph, "EMAIL_1")
+	s.Alias("<NOPE_1>", "NOPE_1") // unknown placeholder: ignored
+	if got := s.Restore("hi EMAIL_1 and " + ph + " and NOPE_1"); got != "hi alice@example.fi and alice@example.fi and NOPE_1" {
+		t.Errorf("Restore = %q", got)
+	}
+	r := s.NewStreamRestorer()
+	out := r.Write("to EMA") + r.Write("IL_1 ok") + r.Flush()
+	if out != "to alice@example.fi ok" {
+		t.Errorf("stream = %q", out)
+	}
+}
+
 // clock is a test clock the test moves by hand.
 type clock struct{ t time.Time }
 

@@ -31,22 +31,38 @@ func TestOpenAIChatSegments(t *testing.T) {
 		{
 			name:     "string content",
 			messages: `[{"role":"user","content":"mail jan@example.fi"}]`,
-			want:     []Segment{{Message: 0, Part: -1, Text: "mail jan@example.fi"}},
+			want:     []Segment{{Message: 0, Part: -1, Field: "content", Call: -1, Text: "mail jan@example.fi"}},
 		},
 		{
 			name:     "array with text and non-text parts",
 			messages: `[{"role":"user","content":[{"type":"text","text":"a"},{"type":"image_url","image_url":{"url":"data:x"}},{"type":"text","text":"b"}]}]`,
-			want:     []Segment{{Message: 0, Part: 0, Text: "a"}, {Message: 0, Part: 2, Text: "b"}},
+			want:     []Segment{{Message: 0, Part: 0, Field: "content", Call: -1, Text: "a"}, {Message: 0, Part: 2, Field: "content", Call: -1, Text: "b"}},
 		},
 		{
 			name:     "system and user",
 			messages: `[{"role":"system","content":"s"},{"role":"user","content":"u"}]`,
-			want:     []Segment{{Message: 0, Part: -1, Text: "s"}, {Message: 1, Part: -1, Text: "u"}},
+			want:     []Segment{{Message: 0, Part: -1, Field: "content", Call: -1, Text: "s"}, {Message: 1, Part: -1, Field: "content", Call: -1, Text: "u"}},
+		},
+		{
+			name:     "name and arguments follow the content in document order",
+			messages: `[{"role":"assistant","name":"n","content":"c","tool_calls":[{"id":"1","function":{"name":"f","arguments":"a0"}},{"id":"2","function":{"name":"f","arguments":"a1"}}],"function_call":{"name":"f","arguments":"fa"}}]`,
+			want: []Segment{
+				{Message: 0, Part: -1, Field: "content", Call: -1, Text: "c"},
+				{Message: 0, Part: -1, Field: "name", Call: -1, Text: "n"},
+				{Message: 0, Part: -1, Field: "tool_arguments", Call: 0, Text: "a0"},
+				{Message: 0, Part: -1, Field: "tool_arguments", Call: 1, Text: "a1"},
+				{Message: 0, Part: -1, Field: "function_arguments", Call: -1, Text: "fa"},
+			},
+		},
+		{
+			name:     "non-string name and arguments have no segments",
+			messages: `[{"role":"assistant","name":5,"tool_calls":[{"function":{"arguments":{"a":1}}},"x",null],"function_call":null}]`,
+			want:     nil,
 		},
 		{
 			name:     "empty string content is a segment",
 			messages: `[{"role":"user","content":""}]`,
-			want:     []Segment{{Message: 0, Part: -1, Text: ""}},
+			want:     []Segment{{Message: 0, Part: -1, Field: "content", Call: -1, Text: ""}},
 		},
 		{
 			name:     "missing, null, number and object content have no segments",
