@@ -144,6 +144,24 @@ func (x *Session) Placeholder(label, original string) string {
 	return ph
 }
 
+// Alias makes alias restore to the same original as placeholder (for fields that cannot hold the placeholder's
+// characters, such as a message name). It does nothing when placeholder is unknown or alias is empty or the same.
+// An alias need not start with the format's prefix, so the prefix shortcut of Restore is switched off.
+func (x *Session) Alias(placeholder, alias string) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	original, ok := x.byPlaceholder[placeholder]
+	if !ok || alias == "" || alias == placeholder {
+		return
+	}
+	if _, exists := x.byPlaceholder[alias]; exists {
+		return
+	}
+	x.byPlaceholder[alias] = original
+	x.prefix = ""
+	x.index = nil
+}
+
 // Restore replaces every known placeholder in text with its original value.
 // The replacement is a single pass, so restored text is never scanned again.
 // Unknown placeholders are left as they are.

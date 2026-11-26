@@ -224,6 +224,9 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = sc.scrub(doc)
 	}
+	if err == nil {
+		err = sc.scrubUser(req.fields)
+	}
 	if err != nil {
 		h.reject(w, start, who, model, rejectProcessing)
 		return
@@ -370,6 +373,9 @@ func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
 	doc, err := h.extract.Open(req.messages)
 	if err == nil {
 		err = sc.scrub(doc)
+	}
+	if err == nil {
+		err = sc.scrubUser(req.fields)
 	}
 	if err != nil {
 		writeInvalid(w)

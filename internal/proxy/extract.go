@@ -3,6 +3,7 @@ package proxy
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 )
 
 // An Extractor is one request body format. HysHys finds the text it anonymizes with Open, replaces the
@@ -12,11 +13,22 @@ import (
 // The interface works on the messages array, not the whole body: the caller keeps the other top-level
 // fields. A future body format (the relay mode) can add its own Extractor without changing the scrubber.
 
+// Field kinds of a Segment.
+const (
+	FieldContent           = "content"
+	FieldName              = "name"
+	FieldToolArguments     = "tool_arguments"
+	FieldFunctionArguments = "function_arguments"
+)
+
 // Segment is one text the proxy anonymizes. Message is the index of its message. Part is the index of its
-// text part in an array content, or -1 when the content is a string.
+// text part in an array content, or -1 when the content is a string. Field says where the text lives (see the
+// Field constants); Call is the index into tool_calls for FieldToolArguments, -1 otherwise.
 type Segment struct {
 	Message int
 	Part    int
+	Field   string
+	Call    int
 	Text    string
 }
 
@@ -62,8 +74,54 @@ func (openAIChat) Open(msgs []map[string]json.RawMessage) (Doc, error) {
 	return d, nil
 }
 
-// open reads the content of message i.
+// open reads the texts of message i: content, then name, then tool call arguments, then function_call arguments.
 func (d *chatDoc) open(i int, msg map[string]json.RawMessage) error {
+	if err := d.openContent(i, msg); err != nil {
+		return err
+	}
+	if text, ok := rawString(msg["name"]); ok {
+		d.add(Segment{Message: i, Part: -1, Field: FieldName, Call: -1, Text: text}, nil)
+	}
+	var calls []json.RawMessage
+	if json.Unmarshal(msg["tool_calls"], &calls) == nil {
+		for j, raw := range calls {
+			var tc struct {
+				Function json.RawMessage `json:"function"`
+			}
+			if json.Unmarshal(raw, &tc) != nil {
+				continue
+			}
+			if text, ok := argumentsOf(tc.Function); ok {
+				d.add(Segment{Message: i, Part: -1, Field: FieldToolArguments, Call: j, Text: text}, nil)
+			}
+		}
+	}
+	if text, ok := argumentsOf(msg["function_call"]); ok {
+		d.add(Segment{Message: i, Part: -1, Field: FieldFunctionArguments, Call: -1, Text: text}, nil)
+	}
+	return nil
+}
+
+// rawString reads a JSON string value; ok is false for anything else (missing, null, number, ...).
+func rawString(raw json.RawMessage) (string, bool) {
+	var s string
+	if len(raw) == 0 || json.Unmarshal(raw, &s) != nil {
+		return "", false
+	}
+	return s, true
+}
+
+// argumentsOf reads the string "arguments" of a function object (a tool call's "function" or "function_call").
+func argumentsOf(raw json.RawMessage) (string, bool) {
+	var obj map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &obj) != nil || obj == nil {
+		return "", false
+	}
+	return rawString(obj["arguments"])
+}
+
+// openContent reads the content of message i.
+func (d *chatDoc) openContent(i int, msg map[string]json.RawMessage) error {
 	content := bytes.TrimSpace(msg["content"])
 	if len(content) == 0 {
 		return nil
@@ -74,7 +132,7 @@ func (d *chatDoc) open(i int, msg map[string]json.RawMessage) error {
 		if err := json.Unmarshal(content, &text); err != nil {
 			return err
 		}
-		d.add(Segment{Message: i, Part: -1, Text: text}, nil)
+		d.add(Segment{Message: i, Part: -1, Field: FieldContent, Call: -1, Text: text}, nil)
 	case '[':
 		var parts []json.RawMessage
 		if err := json.Unmarshal(content, &parts); err != nil {
@@ -83,7 +141,7 @@ func (d *chatDoc) open(i int, msg map[string]json.RawMessage) error {
 		d.parts[i] = parts
 		for j, raw := range parts {
 			if obj, text, ok := textPart(raw); ok {
-				d.add(Segment{Message: i, Part: j, Text: text}, obj)
+				d.add(Segment{Message: i, Part: j, Field: FieldContent, Call: -1, Text: text}, obj)
 			}
 		}
 	}
@@ -126,8 +184,23 @@ func (d *chatDoc) Replace(i int, text string) error {
 	if err != nil {
 		return err
 	}
+	msg := d.msgs[seg.Message]
+	switch seg.Field {
+	case FieldName:
+		msg["name"] = enc
+		return nil
+	case FieldToolArguments:
+		return setToolArguments(msg, seg.Call, enc)
+	case FieldFunctionArguments:
+		fc, err := withArguments(msg["function_call"], enc)
+		if err != nil {
+			return err
+		}
+		msg["function_call"] = fc
+		return nil
+	}
 	if seg.Part < 0 {
-		d.msgs[seg.Message]["content"] = enc
+		msg["content"] = enc
 		return nil
 	}
 	obj := d.objs[i]
@@ -137,6 +210,35 @@ func (d *chatDoc) Replace(i int, text string) error {
 		return err
 	}
 	d.parts[seg.Message][seg.Part] = part
+	return nil
+}
+
+// withArguments returns the function object obj with "arguments" set to enc; its other keys are kept.
+func withArguments(obj json.RawMessage, enc json.RawMessage) (json.RawMessage, error) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(obj, &m); err != nil || m == nil {
+		return nil, errors.New("function object expected")
+	}
+	m["arguments"] = enc
+	return encodeJSON(m)
+}
+
+// setToolArguments writes enc as the arguments of tool_calls[call].function in msg.
+func setToolArguments(msg map[string]json.RawMessage, call int, enc json.RawMessage) error {
+	var calls []map[string]json.RawMessage
+	if err := json.Unmarshal(msg["tool_calls"], &calls); err != nil || call >= len(calls) || calls[call] == nil {
+		return errors.New("tool call expected")
+	}
+	fn, err := withArguments(calls[call]["function"], enc)
+	if err != nil {
+		return err
+	}
+	calls[call]["function"] = fn
+	out, err := encodeJSON(calls)
+	if err != nil {
+		return err
+	}
+	msg["tool_calls"] = out
 	return nil
 }
 
