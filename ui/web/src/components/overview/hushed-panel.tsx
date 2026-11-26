@@ -12,7 +12,7 @@ export function HushedPanel({ byLabel }: { byLabel: LabelStat[] }) {
     <Panel
       title="What was hushed"
       subtitle="Values replaced, by kind. Values themselves are never stored."
-      className="lg:col-span-5"
+      className="h-full min-w-0 lg:col-span-6"
     >
       {groups.length === 0 ? (
         <p className="text-sm text-text-2">Nothing was hushed in this window.</p>

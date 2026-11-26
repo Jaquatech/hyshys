@@ -19,7 +19,7 @@ export function ClientsPanel({ clients }: { clients: ClientStat[] }) {
           All clients
         </Link>
       }
-      className="lg:col-span-6"
+      className="h-full min-w-0 lg:col-span-6"
     >
       {clients.length === 0 ? (
         <p className="text-sm text-text-2">No client sent a request in this window.</p>

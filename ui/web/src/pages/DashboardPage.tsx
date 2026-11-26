@@ -68,7 +68,7 @@ export function DashboardPage() {
           ) : (
             <FlowPanel stats={data} hours={hours} ruleCount={rules.data?.loaded} />
           )}
-          <div className="grid gap-4 lg:grid-cols-12">
+          <div className="grid items-stretch gap-4 lg:grid-cols-12">
             <HushedPanel byLabel={data.by_label} />
             <RequestsChart series={data.series} />
             <AttentionPanel items={attention} />

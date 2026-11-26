@@ -45,7 +45,7 @@ export function RequestsChart({ series }: { series: SeriesPoint[] }) {
           Open traffic
         </Link>
       }
-      className="lg:col-span-7"
+      className="h-full min-w-0 lg:col-span-6"
     >
       <svg
         viewBox={`0 0 ${W} 205`}
