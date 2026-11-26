@@ -235,6 +235,22 @@ describe("System information tab", () => {
     expect(values["Debug payloads kept"]).toBe("48 hours (2 days)");
   });
 
+  it("shows plain settings only: no secret fields, even when the API sends one by mistake", async () => {
+    const LEAK = "not-a-real-secret-value";
+    stubApi({
+      ui: UI,
+      proxy: null,
+      proxyError: "proxy not reachable",
+      system: { ...SYSTEM, upstream_key: LEAK, client_keys: [LEAK], password: LEAK },
+    });
+    renderAt("/docs?tab=system");
+
+    await screen.findByRole("heading", { name: "Listeners and storage" });
+    expect(screen.queryByText(LEAK)).toBeNull();
+    expect(screen.queryByText(/key|password|secret|token/i, { selector: "dt" })).toBeNull();
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+  });
+
   it("leaves out the listeners block when the API sends no system block", async () => {
     stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
     renderAt("/docs?tab=system");

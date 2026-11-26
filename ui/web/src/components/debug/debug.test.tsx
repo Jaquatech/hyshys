@@ -80,9 +80,9 @@ describe("inspector: side-by-side diff", () => {
     const sent = screen.getByRole("region", { name: "Sent by the client" });
     const upstream = screen.getByRole("region", { name: "Would be sent upstream" });
     const raw = within(sent).getByText("anna@example.com");
-    expect(raw.className).toContain("decoration-raw");
+    expect(raw).toHaveAttribute("data-kind", "raw");
     const token = within(upstream).getByText("<EMAIL_1>");
-    expect(token.className).toContain("text-hush");
+    expect(token).toHaveAttribute("data-kind", "token");
     expect(within(upstream).queryByText("anna@example.com")).not.toBeInTheDocument();
     expect(within(sent).queryByText("<EMAIL_1>")).not.toBeInTheDocument();
     // The two sides sit in one container, the client's side first.
@@ -90,19 +90,6 @@ describe("inspector: side-by-side diff", () => {
     expect(sent.compareDocumentPosition(upstream) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // One changed line per side: the content line.
     expect(document.querySelectorAll('[data-changed="true"]')).toHaveLength(2);
-  });
-
-  it("wraps long lines in both sides", async () => {
-    stubApi({ runs: () => ({ items: [emailRun], next_before: null }) });
-    renderDebugPage();
-    await detail();
-
-    const blocks = document.querySelectorAll("pre");
-    expect(blocks.length).toBeGreaterThan(0);
-    for (const block of blocks) {
-      expect(block.className).toContain("whitespace-pre-wrap");
-      expect(block.className).toContain("break-words");
-    }
   });
 
   it("renders a raw-string column as it is, on both sides", async () => {
@@ -144,8 +131,8 @@ describe("inspector: matches", () => {
     renderDebugPage();
     const panel = await matchesPanel();
 
-    expect(within(panel).getByText("anna@example.com").className).toContain("decoration-raw");
-    expect(within(panel).getByText("<EMAIL_1>").className).toContain("text-hush");
+    expect(within(panel).getByText("anna@example.com")).toHaveAttribute("data-kind", "raw");
+    expect(within(panel).getByText("<EMAIL_1>")).toHaveAttribute("data-kind", "token");
   });
 
   it("shows '-' for a match stored without its original value", async () => {

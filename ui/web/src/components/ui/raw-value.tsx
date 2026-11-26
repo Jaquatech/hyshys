@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 export function RawValue({ className, ...props }: HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
+      data-kind="raw"
       className={cn("underline decoration-raw decoration-2 underline-offset-[3px]", className)}
       {...props}
     />
