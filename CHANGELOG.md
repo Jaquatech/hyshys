@@ -5,11 +5,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
-### Fixed
-
-- Replies: a placeholder in tool call arguments is also restored when `<`, `>`, `&` or non-ASCII characters of it are written as `\uXXXX` (what Go's `json.Marshal` produces for `<` and `>`), streamed too, also when split inside an escape; `\\u003c` stays literal text.
-- Requests: values in tool call arguments written with escapes (`\uXXXX`, `\/`, `\"`, `\\`) are now found by the rules as if written literally, and restore exactly; arguments without a match are forwarded byte for byte.
-- Replies now get their placeholders restored in tool call arguments (`tool_calls[].function.arguments`, legacy `function_call.arguments`), `refusal` and the text parts of array `content`, so an agent runs its tool with the real value. Values are escaped for the inner JSON, so arguments that parsed before still parse. Streamed replies restore the same fields in `delta`, also when a placeholder is split across events; held argument text is written before the event with `finish_reason`.
+## [0.5.1] - 2026-11-26
 
 ### Security
 
@@ -19,6 +15,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Fixed
 
+- Replies: a placeholder in tool call arguments is also restored when `<`, `>`, `&` or non-ASCII characters of it are written as `\uXXXX` (what Go's `json.Marshal` produces for `<` and `>`), streamed too, also when split inside an escape; `\\u003c` stays literal text.
+- Requests: values in tool call arguments written with escapes (`\uXXXX`, `\/`, `\"`, `\\`) are now found by the rules as if written literally, and restore exactly; arguments without a match are forwarded byte for byte.
+- Replies now get their placeholders restored in tool call arguments (`tool_calls[].function.arguments`, legacy `function_call.arguments`), `refusal` and the text parts of array `content`, so an agent runs its tool with the real value. Values are escaped for the inner JSON, so arguments that parsed before still parse. Streamed replies restore the same fields in `delta`, also when a placeholder is split across events; held argument text is written before the event with `finish_reason`.
 - Placeholder sessions are kept per client identity; a client can no longer have another client's values restored.
 
 ## [0.5.0] - 2026-11-26
