@@ -142,16 +142,28 @@ test("GET /api/version reports the UI build and the proxy build", async () => {
       const res = await app.inject({ method: "GET", url: "/api/version" });
       assert.equal(res.statusCode, 200);
       assert.equal(asked, "http://127.0.0.1:8790/version");
-      assert.deepEqual(res.json(), {
-        ui: {
-          name: "hyshys-ui",
-          version: UI_VERSION,
-          commit: "ui5678",
-          built: "2026-11-25T08:00:00Z",
-          builtSource: "env",
-        },
-        proxy: { name: "hyshys", version: "0.0.1", commit: "abc1234", built: "2026-11-24T10:00:00Z" },
+      const body = res.json();
+      assert.deepEqual(Object.keys(body).sort(), ["proxy", "system", "ui"]);
+      assert.deepEqual(body.ui, {
+        name: "hyshys-ui",
+        version: UI_VERSION,
+        commit: "ui5678",
+        built: "2026-11-25T08:00:00Z",
+        builtSource: "env",
       });
+      assert.deepEqual(body.proxy, { name: "hyshys", version: "0.0.1", commit: "abc1234", built: "2026-11-24T10:00:00Z" });
+      // Plain settings only: no key, token, password or URL field can appear here.
+      assert.deepEqual(Object.keys(body.system).sort(), [
+        "db_bytes",
+        "debug_addr",
+        "live_addr",
+        "retention_days",
+        "retention_hours",
+        "ui_addr",
+        "upstream_host",
+      ]);
+      assert.equal(typeof body.system.db_bytes, "number");
+      assert.equal(typeof body.system.upstream_host, "string");
     },
     {
       fetch: fake,

@@ -4,7 +4,7 @@ import { useVersion, versionsDiffer } from "@/lib/use-version";
 const UNKNOWN = "unknown";
 const MISMATCH = "Admin UI and proxy report different versions";
 
-// A line under the health indicator: "v<version> · <commit>", linking to the Version page. It shows nothing while
+// A line under the health indicator: "v<version> · <commit>", linking to the version history. It shows nothing while
 // the version is loading or when it cannot be loaded, and it is hidden below 768 px. An amber dot warns when the
 // proxy answers with another version than the admin UI.
 export function VersionFooter() {
@@ -17,7 +17,7 @@ export function VersionFooter() {
 
   return (
     <div className="hidden items-center gap-2 text-xs text-muted-foreground md:flex">
-      <Link to="/version" className="min-w-0 truncate hover:text-foreground">
+      <Link to="/docs?tab=history"className="min-w-0 truncate hover:text-foreground">
         {label}
       </Link>
       {versionsDiffer(ui, proxy) && (

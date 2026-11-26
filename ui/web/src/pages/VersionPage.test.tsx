@@ -3,7 +3,18 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
 
+// Version history and System information are tabs of the Docs page (ui06); this file covers those two tabs.
+
 const UI = { name: "hyshys-ui", version: "0.4.0", commit: "abc1234", built: "2026-11-24T10:00:00Z", builtSource: "env" };
+const SYSTEM = {
+  live_addr: "127.0.0.1:8787",
+  debug_addr: "127.0.0.1:8790",
+  ui_addr: "127.0.0.1:8788",
+  upstream_host: "api.openai.com",
+  db_bytes: 4_404_019,
+  retention_hours: 48,
+  retention_days: 2,
+};
 const CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- The version page.\n";
 const RELEASES =
   "# Changelog\n\nIntro text.\n\n## [Unreleased]\n\n### Added\n\n- Next.\n\n## [0.4.0] - 2026-11-25\n\n### Fixed\n\n- Running with `code`.\n\n## [0.3.0] - 2026-11-20\n\n- Older.\n";
@@ -25,13 +36,17 @@ const LICENSES = {
   ],
 };
 
-// Stubs the version, changelog and licences answers; the proxy part is passed in per test.
+const DOCS = [{ name: "readme", title: "HysHys" }];
+
+// Stubs the docs, version, changelog and licences answers; the version body is passed in per test.
 function stubApi(version: unknown, status = 200, changelog = CHANGELOG, licenses: unknown = LICENSES) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string) => {
       const path = new URL(input, "http://local").pathname;
       if (path === "/api/health") return Response.json({ status: "ok", name: "hyshys-ui" });
+      if (path === "/api/docs") return Response.json(DOCS);
+      if (path === "/api/docs/readme") return Response.json({ name: "readme", title: "HysHys", markdown: "# HysHys\n" });
       if (path === "/api/version") return Response.json(version, { status });
       if (path === "/api/changelog") return Response.json({ markdown: changelog });
       if (path === "/api/licenses") {
@@ -41,6 +56,8 @@ function stubApi(version: unknown, status = 200, changelog = CHANGELOG, licenses
     }),
   );
 }
+
+const DOWN = { ui: UI, proxy: null, proxyError: "proxy not reachable", system: SYSTEM };
 
 // Shows the query string of the current location, so a test can check the tab in the URL.
 function LocationProbe() {
@@ -65,32 +82,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Version page tabs", () => {
-  it("opens Version history by default and marks it selected", async () => {
-    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
-    renderAt("/version");
+describe("Docs page tabs", () => {
+  it("has Documentation, Version history and System information, and opens Documentation by default", async () => {
+    stubApi(DOWN);
+    renderAt("/docs");
 
-    expect(await screen.findByRole("heading", { name: "Unreleased", level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Version history" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: "System information" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Documentation",
+      "Version history",
+      "System information",
+    ]);
+    expect(screen.getByRole("tab", { name: "Documentation" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("heading", { name: "HysHys", level: 1 })).toBeInTheDocument();
   });
 
-  it("opens System information for ?tab=system and falls back to history for an unknown value", async () => {
-    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
-    const { unmount } = renderAt("/version?tab=system");
+  it("opens the tab named by ?tab= and falls back to Documentation for an unknown value", async () => {
+    stubApi(DOWN);
+    const first = renderAt("/docs?tab=system");
     expect(await screen.findByRole("heading", { name: "Admin UI" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "System information" })).toHaveAttribute("aria-selected", "true");
-    unmount();
+    first.unmount();
 
-    renderAt("/version?tab=nonsense");
+    const second = renderAt("/docs?tab=history");
     expect(await screen.findByRole("heading", { name: "Unreleased", level: 2 })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Admin UI" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Version history" })).toHaveAttribute("aria-selected", "true");
+    second.unmount();
+
+    renderAt("/docs?tab=nonsense");
+    expect(await screen.findByRole("heading", { name: "HysHys", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Documentation" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("updates the URL when the tab changes", async () => {
-    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
-    renderAt("/version");
-    await screen.findByRole("heading", { name: "Unreleased", level: 2 });
+  it("keeps the tab in the URL as the tab changes, and drops it for Documentation", async () => {
+    stubApi(DOWN);
+    renderAt("/docs");
+    await screen.findByRole("heading", { name: "HysHys", level: 1 });
 
     selectTab("System information");
     expect(await screen.findByRole("heading", { name: "Admin UI" })).toBeInTheDocument();
@@ -99,13 +125,27 @@ describe("Version page tabs", () => {
     selectTab("Version history");
     expect(await screen.findByRole("heading", { name: "Unreleased", level: 2 })).toBeInTheDocument();
     expect(screen.getByTestId("search")).toHaveTextContent("?tab=history");
+
+    selectTab("Documentation");
+    expect(await screen.findByRole("heading", { name: "HysHys", level: 1 })).toBeInTheDocument();
+    expect(screen.getByTestId("search").textContent).toBe("");
+  });
+
+  it("does not ask for the changelog or the packages while Documentation is open", async () => {
+    stubApi(DOWN);
+    renderAt("/docs");
+    await screen.findByRole("heading", { name: "HysHys", level: 1 });
+
+    const asked = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(asked).not.toContain("/api/changelog");
+    expect(asked).not.toContain("/api/licenses");
   });
 });
 
 describe("Version history tab", () => {
   it("shows each release with its version, date and sections, and the running badge on the matching release only", async () => {
-    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" }, 200, RELEASES);
-    renderAt("/version");
+    stubApi(DOWN, 200, RELEASES);
+    renderAt("/docs?tab=history");
 
     const running = await screen.findByRole("heading", { name: /^0\.4\.0/, level: 2 });
     const article = running.closest("article") as HTMLElement;
@@ -121,12 +161,11 @@ describe("Version history tab", () => {
     const unreleased = screen.getByRole("heading", { name: "Unreleased", level: 2 });
     expect(within(unreleased.closest("article") as HTMLElement).queryByText(/\d{4}-\d{2}-\d{2}/)).toBeNull();
     expect(screen.getAllByText("running")).toHaveLength(1);
-    expect(screen.queryByText(/To update/)).toBeNull();
   });
 
-  it("does not show the page's own title or the changelog intro", async () => {
-    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" }, 200, RELEASES);
-    renderAt("/version");
+  it("does not show the changelog title or its intro", async () => {
+    stubApi(DOWN, 200, RELEASES);
+    renderAt("/docs?tab=history");
 
     await screen.findByRole("heading", { name: /^0\.4\.0/, level: 2 });
     expect(screen.queryByRole("heading", { name: "Changelog" })).toBeNull();
@@ -134,8 +173,8 @@ describe("Version history tab", () => {
   });
 
   it("falls back to the whole changelog when it has no release headings", async () => {
-    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" }, 200, "Just a note about the project.\n");
-    renderAt("/version");
+    stubApi(DOWN, 200, "Just a note about the project.\n");
+    renderAt("/docs?tab=history");
 
     expect(await screen.findByText("Just a note about the project.")).toBeInTheDocument();
   });
@@ -146,46 +185,67 @@ describe("Version history tab", () => {
       vi.fn(async (input: string) => {
         const path = new URL(input, "http://local").pathname;
         if (path === "/api/health") return Response.json({ status: "ok", name: "hyshys-ui" });
-        if (path === "/api/version") return Response.json({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
+        if (path === "/api/version") return Response.json(DOWN);
         if (path === "/api/changelog") return Response.json({ error: "boom" }, { status: 500 });
         return Response.json({ error: "not found" }, { status: 404 });
       }),
     );
-    renderAt("/version");
+    renderAt("/docs?tab=history");
 
     expect(await screen.findByText(/Could not load the changelog/)).toHaveAttribute("role", "alert");
   });
 });
 
 describe("System information tab", () => {
-  it("shows both cards, the go run hint, the copyright line and the licence chips", async () => {
+  it("shows both builds, the go run hint, the copyright line and the licence chips", async () => {
     stubApi({
       ui: { ...UI, builtSource: "commit", built: "2026-11-20T10:00:00Z" },
       proxy: { name: "hyshys", version: "0.4.0", commit: "unknown", built: "unknown" },
+      system: SYSTEM,
     });
-    renderAt("/version?tab=system");
+    renderAt("/docs?tab=system");
 
-    const ui = await screen.findByRole("heading", { name: "Admin UI" });
-    const uiCard = ui.closest("div.rounded-xl") as HTMLElement;
+    const uiCard = await screen.findByRole("group", { name: "Admin UI build" });
     expect(within(uiCard).getByText("0.4.0")).toBeInTheDocument();
     expect(within(uiCard).getByText("abc1234")).toBeInTheDocument();
     expect(within(uiCard).getByText("Commit date")).toBeInTheDocument();
 
-    const proxy = screen.getByRole("heading", { name: "Proxy" });
-    const proxyCard = proxy.closest("div.rounded-xl") as HTMLElement;
+    const proxyCard = screen.getByRole("group", { name: "Proxy build" });
     expect(within(proxyCard).getByText(/Started with go run\?/)).toHaveTextContent("go run -buildvcs=true ./cmd/hyshys");
 
     expect(screen.getByText("Copyright (c) 2026 HysHys contributors")).toBeInTheDocument();
     const summary = screen.getByRole("list", { name: "Licence summary" });
     expect(within(summary).getByText("MIT").closest("li")).toHaveTextContent("MIT · 310");
     expect(within(summary).getByText("ISC").closest("li")).toHaveTextContent("ISC · 1");
+  });
 
-    expect(screen.queryByText(/To update/)).toBeNull();
+  it("shows listeners, upstream, database size and retention from the system block", async () => {
+    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable", system: SYSTEM });
+    renderAt("/docs?tab=system");
+
+    await screen.findByRole("heading", { name: "Listeners and storage" });
+    const values = Object.fromEntries(
+      screen.getAllByRole("term").map((term) => [term.textContent, term.nextElementSibling?.textContent]),
+    );
+    expect(values["Live listener"]).toBe("127.0.0.1:8787");
+    expect(values["Debug listener"]).toBe("127.0.0.1:8790");
+    expect(values["Admin UI"]).toBe("127.0.0.1:8788");
+    expect(values["Upstream"]).toBe("api.openai.com");
+    expect(values["Database size"]).toBe("4.2 MB");
+    expect(values["Debug payloads kept"]).toBe("48 hours (2 days)");
+  });
+
+  it("leaves out the listeners block when the API sends no system block", async () => {
+    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
+    renderAt("/docs?tab=system");
+
+    await screen.findByRole("heading", { name: "Admin UI" });
+    expect(screen.queryByRole("heading", { name: "Listeners and storage" })).toBeNull();
   });
 
   it("shows the proxy-down state when the proxy does not answer", async () => {
-    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
-    renderAt("/version?tab=system");
+    stubApi(DOWN);
+    renderAt("/docs?tab=system");
 
     expect(await screen.findByText("Not reachable.")).toBeInTheDocument();
     expect(screen.getByTestId("proxy-status")).toHaveTextContent("The proxy did not answer (proxy not reachable)");
@@ -195,15 +255,16 @@ describe("System information tab", () => {
     stubApi({
       ui: UI,
       proxy: { name: "hyshys", version: "0.3.0", commit: "def5678", built: "2026-11-23T09:00:00Z" },
+      system: SYSTEM,
     });
-    renderAt("/version?tab=system");
+    renderAt("/docs?tab=system");
 
     expect(await screen.findByRole("note")).toHaveTextContent("report different versions");
   });
 
   it("keeps the packages collapsed until Show all is pressed", async () => {
-    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
-    renderAt("/version?tab=system");
+    stubApi(DOWN);
+    renderAt("/docs?tab=system");
 
     const heading = await screen.findByRole("heading", { name: "Third-party packages" });
     const section = heading.closest("section") as HTMLElement;
@@ -233,15 +294,15 @@ describe("System information tab", () => {
   });
 
   it("shows an error for the packages when they cannot be loaded", async () => {
-    stubApi({ ui: UI, proxy: null, proxyError: "proxy not reachable" }, 200, CHANGELOG, null);
-    renderAt("/version?tab=system");
+    stubApi(DOWN, 200, CHANGELOG, null);
+    renderAt("/docs?tab=system");
 
     expect(await screen.findByText(/Could not load the packages/)).toBeInTheDocument();
   });
 
   it("shows an error when the version cannot be loaded", async () => {
     stubApi({ error: "boom" }, 500);
-    renderAt("/version?tab=system");
+    renderAt("/docs?tab=system");
 
     expect(await screen.findByText("Could not load the versions: boom")).toHaveAttribute("role", "alert");
   });

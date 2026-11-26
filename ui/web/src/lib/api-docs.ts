@@ -26,8 +26,21 @@ export interface UiBuildInfo extends BuildInfo {
   builtSource: BuiltSource;
 }
 
+// Listeners, upstream, storage and retention (ui/src/routes/version.ts). Plain settings only, never a key.
+export interface SystemInfo {
+  live_addr: string;
+  debug_addr: string;
+  ui_addr: string;
+  upstream_host: string;
+  db_bytes: number;
+  retention_hours: number;
+  retention_days: number;
+}
+
 export interface VersionInfo {
   ui: UiBuildInfo;
+  // Absent when the admin API is older than this field.
+  system?: SystemInfo;
   // null when the proxy's /version does not answer; proxyError then says why.
   proxy: BuildInfo | null;
   proxyError?: string;

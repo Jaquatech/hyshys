@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
-import { ClientTable } from "@/components/clients/ClientTable";
+import { ClientCards } from "@/components/clients/ClientCards";
 import { KeyShownDialog } from "@/components/clients/KeyShownDialog";
-import { keyName } from "@/components/clients/clients-model";
+import { headerOnlyCount, keyName } from "@/components/clients/clients-model";
 import { NewKeyDialog } from "@/components/clients/NewKeyDialog";
 import { RequireKeyCard } from "@/components/clients/RequireKeyCard";
 import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
@@ -94,7 +94,7 @@ export function ClientsPage() {
         }
       />
 
-      <RequireKeyCard activeKeys={activeKeys} />
+      <RequireKeyCard activeKeys={activeKeys} headerOnly={clients === null ? null : headerOnlyCount(clients)} />
 
       {loadError !== null && (
         <p role="alert" className="text-sm text-destructive">
@@ -117,7 +117,7 @@ export function ClientsPage() {
       )}
 
       {clients !== null && clients.length > 0 && (
-        <ClientTable
+        <ClientCards
           clients={clients}
           expanded={expanded}
           onToggle={(name) => setExpanded((open) => (open === name ? null : name))}

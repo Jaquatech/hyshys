@@ -12,13 +12,12 @@ import { RuleSetsPage } from "@/pages/RuleSetsPage";
 import { RulesPage } from "@/pages/RulesPage";
 import { TesterPage } from "@/pages/TesterPage";
 import { UsersPage } from "@/pages/UsersPage";
-import { VersionPage } from "@/pages/VersionPage";
-import { REDIRECTS } from "@/lib/nav";
+import { REDIRECTS, redirectSearch } from "@/lib/nav";
 
 // An old path moves to its new name and keeps the query string, so bookmarked filters still work.
 function Redirect({ to }: { to: string }) {
-  const { search, hash } = useLocation();
-  return <Navigate to={{ pathname: to, search, hash }} replace />;
+  const { search, hash } = useLocation(); // the old URL's query
+  return <Navigate to={{ ...redirectSearch(to, search), hash }} replace />;
 }
 
 // Routes only; the router (BrowserRouter in main.tsx, MemoryRouter in tests) is supplied by the caller.
@@ -38,7 +37,6 @@ export default function App() {
         <Route path="users" element={<UsersPage />} />
         <Route path="docs" element={<DocsPage />} />
         <Route path="docs/:name" element={<DocsPage />} />
-        <Route path="version" element={<VersionPage />} />
         {Object.entries(REDIRECTS).map(([from, to]) => (
           <Route key={from} path={from.slice(1)} element={<Redirect to={to} />} />
         ))}

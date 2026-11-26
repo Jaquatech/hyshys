@@ -211,7 +211,7 @@ export function buildAttention({ stats, requireKey, version }: AttentionInput): 
       tone: "warn",
       title: "The proxy and the admin UI have different versions",
       detail: `Proxy ${proxy.version}, admin UI ${version.ui.version}.`,
-      to: "/version",
+      to: "/docs?tab=system",
       action: "Open",
     });
   }

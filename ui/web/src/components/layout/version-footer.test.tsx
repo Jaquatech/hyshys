@@ -32,12 +32,12 @@ afterEach(() => {
 });
 
 describe("VersionFooter", () => {
-  it("shows the UI version and commit as a link to the version page", async () => {
+  it("shows the UI version and commit as a link to the version history", async () => {
     const fetchMock = stubVersion({ ui: UI, proxy: { name: "hyshys", version: "0.0.1", commit: "def5678", built: "x" } });
     await renderFooter();
 
     const link = screen.getByRole("link", { name: "v0.0.1 · 4162544" });
-    expect(link).toHaveAttribute("href", "/version");
+    expect(link).toHaveAttribute("href", "/docs?tab=history");
     expect(screen.queryByTitle(MISMATCH)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect((fetchMock.mock.calls[0] as unknown[])[0]).toBe("/api/version");

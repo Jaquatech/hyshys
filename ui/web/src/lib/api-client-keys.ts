@@ -17,6 +17,7 @@ export interface ClientOverview {
   name: string;
   rule_set: string; // "default" when unassigned
   requests_24h: number;
+  hourly: number[]; // 24 request counts, oldest first; the last one is the current hour
   last_used_at: string | null;
   keys: ClientKey[];
 }

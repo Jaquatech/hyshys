@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { notFound } from "../http.js";
 import { readCapped } from "./docs.js";
@@ -80,7 +80,52 @@ async function proxyBuildInfo(deps: VersionDeps, doFetch: typeof fetch): Promise
   }
 }
 
-// GET /api/version: both builds side by side. The proxy part is null with proxyError when it does not answer.
+// Listeners, upstream, storage and retention. Only plain settings: no key, no .env value, no URL with credentials.
+export interface SystemInfo {
+  live_addr: string;
+  debug_addr: string;
+  ui_addr: string;
+  upstream_host: string;
+  db_bytes: number;
+  retention_hours: number;
+  retention_days: number;
+}
+
+function fileSize(path: string): number {
+  try {
+    return statSync(path).size;
+  } catch {
+    return 0;
+  }
+}
+
+// The upstream's host (and port) only; a value that is not a URL reads as unknown.
+function upstreamHost(value: string | undefined): string {
+  try {
+    return new URL(value?.trim() || "https://api.openai.com").host || UNKNOWN;
+  } catch {
+    return UNKNOWN;
+  }
+}
+
+function systemInfo(env: Record<string, string | undefined>): SystemInfo {
+  const hoursRaw = Number(env.HYSHYS_DEBUG_RETENTION_HOURS);
+  const hours = Number.isInteger(hoursRaw) && hoursRaw > 0 ? hoursRaw : 24;
+  const dbPath = env.HYSHYS_DB || "../hyshys.db";
+  return {
+    live_addr: env.HYSHYS_ADDR || "127.0.0.1:8787",
+    debug_addr: env.HYSHYS_DEBUG_ADDR || "127.0.0.1:8790",
+    ui_addr: `127.0.0.1:${env.HYSHYS_UI_PORT || 8788}`,
+    upstream_host: upstreamHost(env.HYSHYS_UPSTREAM),
+    db_bytes: fileSize(dbPath) + fileSize(`${dbPath}-wal`),
+    retention_hours: hours,
+    retention_days: Math.round((hours / 24) * 10) / 10,
+  };
+}
+
+// GET /api/version: both builds side by side, plus a `system` block. The proxy part is null with proxyError when
+// it does not answer. The settings are read from the same HYSHYS_* variables the processes use (a .env file read
+// only by the proxy is not seen here).
 // GET /api/changelog: CHANGELOG.md as markdown, 404 when the file is missing.
 export function registerVersion(app: FastifyInstance, deps: VersionDeps): void {
   const doFetch = deps.fetch ?? globalThis.fetch;
@@ -88,8 +133,9 @@ export function registerVersion(app: FastifyInstance, deps: VersionDeps): void {
 
   app.get("/api/version", async () => {
     const proxy = await proxyBuildInfo(deps, doFetch);
-    if (proxy === null) return { ui, proxy: null, proxyError: "proxy not reachable" };
-    return { ui, proxy };
+    const system = systemInfo(deps.env);
+    if (proxy === null) return { ui, proxy: null, proxyError: "proxy not reachable", system };
+    return { ui, proxy, system };
   });
 
   app.get("/api/changelog", async () => {

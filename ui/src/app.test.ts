@@ -22,7 +22,13 @@ interface Env {
 // Fresh temp database per test, schema applied, built-in rules inserted.
 async function withEnv(
   fn: (env: Env) => Promise<void>,
-  opts: { debugUrl?: string; fetch?: typeof fetch; webDir?: string; beforeApp?: (db: DatabaseSync) => void } = {},
+  opts: {
+    debugUrl?: string;
+    fetch?: typeof fetch;
+    webDir?: string;
+    env?: Record<string, string | undefined>;
+    beforeApp?: (db: DatabaseSync) => void;
+  } = {},
 ): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "hyshys-ui-test-"));
   const db = new DatabaseSync(join(dir, "test.db"));
@@ -34,7 +40,7 @@ async function withEnv(
   opts.beforeApp?.(db);
   const app = buildApp(
     { db, debugUrl: opts.debugUrl ?? "http://127.0.0.1:1", fetch: opts.fetch },
-    { webDir: opts.webDir },
+    { webDir: opts.webDir, env: opts.env },
   );
   try {
     await fn({ app, db });
@@ -1437,6 +1443,59 @@ test("GET /api/client-keys lists clients from keys, assignments and recent event
     assert.ok(!res.body.includes("key_hash"));
     assert.ok(!res.body.includes(second.key));
   }));
+
+test("GET /api/client-keys gives hourly: 24 counts, oldest first, current hour last", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (client, ts) VALUES
+      ('busy', datetime('now', '-10 minutes')), ('busy', datetime('now', '-20 minutes')),
+      ('busy', datetime('now', '-3 hours', '-5 minutes')), ('busy', datetime('now', '-30 hours')),
+      ('quiet', datetime('now', '-23 hours', '-30 minutes'))`);
+    const res = await app.inject({ method: "GET", url: "/api/client-keys" });
+    const list = res.json() as { name: string; requests_24h: number; hourly: number[] }[];
+    const busy = list.find((c) => c.name === "busy")!;
+    assert.equal(busy.hourly.length, 24);
+    assert.equal(busy.hourly.reduce((a, b) => a + b, 0), busy.requests_24h);
+    assert.equal(busy.hourly[23] + busy.hourly[22], 2);
+    assert.equal(busy.hourly[19] + busy.hourly[20], 1);
+    const quiet = list.find((c) => c.name === "quiet")!;
+    assert.equal(quiet.hourly.length, 24);
+    assert.ok(quiet.hourly[0] >= 0);
+    assert.equal(quiet.hourly.reduce((a, b) => a + b, 0), 1);
+  }));
+
+test("GET /api/version has a system block with plain settings only", () =>
+  withEnv(
+    async ({ app }) => {
+      const res = await app.inject({ method: "GET", url: "/api/version" });
+      const system = res.json().system as Record<string, unknown>;
+      assert.deepEqual(Object.keys(system).sort(), [
+        "db_bytes",
+        "debug_addr",
+        "live_addr",
+        "retention_days",
+        "retention_hours",
+        "ui_addr",
+        "upstream_host",
+      ]);
+      assert.equal(system.live_addr, "127.0.0.1:9001");
+      assert.equal(system.debug_addr, "127.0.0.1:8790");
+      assert.equal(system.upstream_host, "llm.example.com:8443");
+      assert.equal(system.retention_hours, 48);
+      assert.equal(system.retention_days, 2);
+      assert.equal(typeof system.db_bytes, "number");
+      assert.ok(!res.body.includes("sk-secret"));
+      assert.ok(!res.body.includes("user:pw"));
+    },
+    {
+      env: {
+        HYSHYS_ADDR: "127.0.0.1:9001",
+        HYSHYS_UPSTREAM: "https://user:pw@llm.example.com:8443/v1",
+        HYSHYS_UPSTREAM_KEY: "sk-secret",
+        HYSHYS_CLIENT_KEYS: "sk-secret=bot",
+        HYSHYS_DEBUG_RETENTION_HOURS: "48",
+      },
+    },
+  ));
 
 test("GET /api/client-keys lists a client that only has recent events", () =>
   withEnv(async ({ app, db }) => {

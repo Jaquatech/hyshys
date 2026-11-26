@@ -35,6 +35,7 @@ export interface ClientOverview {
   name: string;
   rule_set: string; // name of the assigned rule set; "default" when unassigned
   requests_24h: number;
+  hourly: number[]; // requests per hour, 24 entries, oldest first (the last one is the current hour)
   last_used_at: string | null; // latest last_used_at of its keys
   keys: ClientKeyView[]; // newest first, revoked keys included
 }
@@ -101,6 +102,12 @@ export function registerClientKeys(app: FastifyInstance, db: DatabaseSync): void
     LEFT JOIN requests r ON r.client = n.client
     LEFT JOIN used u ON u.client = n.client
     ORDER BY n.client`);
+  // Requests per client and whole hours back from now (0 = the current hour), for the 24 h sparkline.
+  const hourlyRows = db.prepare(`
+    SELECT client, CAST((strftime('%s','now') - strftime('%s', ts)) / 3600 AS INTEGER) AS ago, COUNT(*) AS n
+    FROM events
+    WHERE ts >= datetime('now', '-24 hours') AND client IS NOT NULL
+    GROUP BY client, ago`);
   const keyRows = db.prepare(
     "SELECT id, client, label, key_prefix, created_at, last_used_at, revoked_at FROM client_keys ORDER BY id DESC",
   );
@@ -116,6 +123,14 @@ export function registerClientKeys(app: FastifyInstance, db: DatabaseSync): void
     for (const row of keyRows.all() as unknown as KeyRow[]) {
       byClient.set(row.client, [...(byClient.get(row.client) ?? []), viewOf(row)]);
     }
+    const hourly = new Map<string, number[]>();
+    for (const row of hourlyRows.all() as { client: string; ago: number; n: number }[]) {
+      const ago = Number(row.ago);
+      if (ago < 0 || ago > 23) continue;
+      const series = hourly.get(row.client) ?? new Array<number>(24).fill(0);
+      series[23 - ago] += Number(row.n);
+      hourly.set(row.client, series);
+    }
     return (
       overview.all() as {
         name: string;
@@ -128,6 +143,7 @@ export function registerClientKeys(app: FastifyInstance, db: DatabaseSync): void
         name: row.name,
         rule_set: row.rule_set,
         requests_24h: Number(row.requests_24h),
+        hourly: hourly.get(row.name) ?? new Array<number>(24).fill(0),
         last_used_at: row.last_used_at ?? null,
         keys: byClient.get(row.name) ?? [],
       }),
