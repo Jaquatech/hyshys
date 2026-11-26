@@ -168,6 +168,17 @@ func TestLoad(t *testing.T) {
 			wantErr:    true,
 			wantErrHas: "HYSHYS_CLIENT_KEYS is invalid",
 		},
+		{
+			name: "allowed hosts are trimmed and lower-cased",
+			env:  map[string]string{"HYSHYS_ALLOWED_HOSTS": " Hyshys.LAN , box-1.local"},
+			want: func() Config { c := defaults; c.AllowedHosts = []string{"hyshys.lan", "box-1.local"}; return c }(),
+		},
+		{
+			name:       "allowed host with a wildcard is an error without the value",
+			env:        map[string]string{"HYSHYS_ALLOWED_HOSTS": "*.secret-example.lan"},
+			wantErr:    true,
+			wantErrHas: "HYSHYS_ALLOWED_HOSTS is invalid",
+		},
 	}
 
 	for _, tt := range tests {

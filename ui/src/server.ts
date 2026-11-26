@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { buildApp } from "./app.js";
+import { parseAllowedHosts } from "./host-guard.js";
 
 const dbPath = process.env.HYSHYS_DB ?? "../hyshys.db";
 const db = new DatabaseSync(dbPath);
@@ -10,7 +11,7 @@ db.exec(readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8"));
 
 const app = buildApp(
   { db, debugUrl: process.env.HYSHYS_DEBUG_URL ?? "http://127.0.0.1:8790" },
-  { logger: true },
+  { logger: true, allowedHosts: parseAllowedHosts(process.env.HYSHYS_ALLOWED_HOSTS) },
 );
 
 await app.listen({ host: "127.0.0.1", port: Number(process.env.HYSHYS_UI_PORT ?? 8788) });

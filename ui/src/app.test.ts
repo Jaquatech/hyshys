@@ -348,6 +348,62 @@ test("GET /api/stats on an empty database returns zeros", () =>
     assert.deepEqual(stats.top_models, []);
   }));
 
+test("a foreign Host header is refused with 421 before any route runs", () =>
+  withEnv(async ({ app }) => {
+    const res = await app.inject({ method: "GET", url: "/api/debug", headers: { host: "evil.example" } });
+    assert.equal(res.statusCode, 421);
+    assert.deepEqual(res.json(), { error: "host not allowed" });
+    for (const host of ["127.0.0.1.evil.example", "LOCALHOST:8788", "[::1]:8788", "127.0.0.1:8788"]) {
+      const r = await app.inject({ method: "GET", url: "/api/health", headers: { host } });
+      assert.equal(r.statusCode, host.includes("evil") ? 421 : 200, host);
+    }
+  }));
+
+test("HYSHYS_ALLOWED_HOSTS names are accepted through allowedHosts", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(SCHEMA);
+  const app = buildApp({ db, debugUrl: "http://127.0.0.1:1" }, { allowedHosts: ["hyshys.lan"] });
+  try {
+    const ok = await app.inject({ method: "GET", url: "/api/health", headers: { host: "hyshys.lan:8788" } });
+    assert.equal(ok.statusCode, 200);
+    const bad = await app.inject({ method: "GET", url: "/api/health", headers: { host: "other.lan" } });
+    assert.equal(bad.statusCode, 421);
+  } finally {
+    await app.close();
+    db.close();
+  }
+});
+
+test("state-changing requests from another origin are refused and change nothing", () =>
+  withEnv(async ({ app, db }) => {
+    const count = () => (db.prepare("SELECT COUNT(*) AS n FROM client_keys").get() as { n: number }).n;
+    const post = (headers: Record<string, string>) =>
+      app.inject({ method: "POST", url: "/api/clients/x/keys", headers, payload: {} });
+
+    const refused: Record<string, string>[] = [
+      { origin: "http://evil.example" },
+      { origin: "null" },
+      { origin: "http://127.0.0.1.evil.example:8788" },
+      { "sec-fetch-site": "cross-site" },
+    ];
+    for (const headers of refused) {
+      const res = await post(headers);
+      assert.equal(res.statusCode, 403, JSON.stringify(headers));
+      assert.deepEqual(res.json(), { error: "cross-origin request refused" });
+    }
+    assert.equal(count(), 0);
+
+    const allowed: Record<string, string>[] = [{ origin: "http://127.0.0.1:8788" }, { origin: "http://localhost:5173" }, {}];
+    for (const headers of allowed) {
+      assert.equal((await post(headers)).statusCode, 201, JSON.stringify(headers));
+    }
+    assert.equal(count(), 3);
+
+    const get = await app.inject({ method: "GET", url: "/api/client-keys", headers: { origin: "http://evil.example" } });
+    assert.equal(get.statusCode, 200);
+    assert.equal(get.headers["access-control-allow-origin"], undefined);
+  }));
+
 test("unknown routes keep Fastify's default 404", () =>
   withEnv(async ({ app }) => {
     const res = await app.inject({ method: "GET", url: "/api/nope" });

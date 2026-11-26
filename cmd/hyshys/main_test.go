@@ -119,6 +119,9 @@ func postChat(t *testing.T, base string, headers map[string]string) (int, []byte
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
+	if host := headers["Host"]; host != "" {
+		req.Host = host // net/http ignores a Host header; the field sets it
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("POST %s: %v", chatPath, err)
@@ -196,6 +199,19 @@ func getJSON(t *testing.T, url string) (int, map[string]string) {
 		t.Fatalf("decode %s: %v", url, err)
 	}
 	return resp.StatusCode, out
+}
+
+func TestBadHostNeverReachesUpstream(t *testing.T) {
+	h := newHarness(t)
+	for name, base := range map[string]string{"live": h.live.URL, "debug": h.debug.URL} {
+		status, _ := postChat(t, base, map[string]string{"Host": "evil.example"})
+		if status != http.StatusMisdirectedRequest {
+			t.Errorf("%s: status %d, want 421", name, status)
+		}
+	}
+	if n, _, _ := h.up.snapshot(); n != 0 {
+		t.Fatalf("upstream got %d requests, want 0", n)
+	}
 }
 
 func TestHealthAndVersion(t *testing.T) {

@@ -85,6 +85,11 @@ replaced something in the request; a client can switch it off per request with t
 `HYSHYS_CLIENT_KEYS` maps proxy keys to client names (`key=client`, comma-separated); a request whose Bearer token matches
 a key is named by it, which lets tools that cannot send `X-HysHys-Client` be identified. `HYSHYS_UPSTREAM_KEY` is the key
 sent upstream in place of such a proxy key; without it no Authorization is sent.
+`HYSHYS_ALLOWED_HOSTS` (comma-separated host names, no wildcards) lists extra `Host` names the listeners and the admin API
+accept besides `localhost`, `127.0.0.1` and `::1` (and a specific IP in `HYSHYS_ADDR`); other hosts get `421`. This stops DNS
+rebinding, where a web page on another domain that resolves to 127.0.0.1 would otherwise reach HysHys. The admin API also
+refuses state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`) whose `Origin` is not one of these hosts, or that
+the browser marks `Sec-Fetch-Site: cross-site`, with `403`.
 
 Detection rules are stored in the database and edited there (through the admin API). The proxy reloads them
 about every second, so a change applies without a restart. Rules that fail to build are logged by name and skipped.

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"hyshys/internal/config"
 	"hyshys/internal/envfile"
+	"hyshys/internal/hostguard"
 	"hyshys/internal/proxy"
 	"hyshys/internal/rules"
 	"hyshys/internal/ruleset"
@@ -150,8 +151,9 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 		UpstreamKey:      cfg.UpstreamKey,
 		RequireKey:       set.RequireKey,
 	}
-	live = withRoutes("hyshys-live", proxy.NewLive(opts), false)
-	debug = withRoutes("hyshys-debug", proxy.NewDebug(opts), true)
+	guard := hostguard.New(cfg.AllowedHosts, cfg.LiveAddr, cfg.DebugAddr)
+	live = guard.Wrap(withRoutes("hyshys-live", proxy.NewLive(opts), false))
+	debug = guard.Wrap(withRoutes("hyshys-debug", proxy.NewDebug(opts), true))
 	return live, debug
 }
 

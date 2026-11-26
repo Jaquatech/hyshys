@@ -5,6 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerAuthGuard } from "./auth/guard.js";
+import { registerHostGuard } from "./host-guard.js";
 import { ApiError } from "./http.js";
 import { registerAuth } from "./routes/auth.js";
 import { registerDebug } from "./routes/debug.js";
@@ -37,6 +38,8 @@ export interface AppOptions {
   docsRoot?: string;
   // Environment for HYSHYS_COMMIT and HYSHYS_BUILT (the version page). Defaults to process.env.
   env?: Record<string, string | undefined>;
+  // Extra Host names to accept besides localhost, 127.0.0.1 and ::1 (HYSHYS_ALLOWED_HOSTS).
+  allowedHosts?: string[];
 }
 
 const DEFAULT_WEB_DIR = fileURLToPath(new URL("../web/dist", import.meta.url));
@@ -58,6 +61,8 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
     return reply.code(status).send({ error: badJson ? "body is not valid JSON" : err.message });
   });
 
+  // Host and origin checks run first, before sign-in: they stop DNS rebinding and cross-site writes.
+  registerHostGuard(app, options.allowedHosts);
   // The sign-in guard is registered before any route, so it covers all of them (no-op while no users exist).
   registerAuthGuard(app, deps.db);
   app.get("/api/health", async () => ({ status: "ok", name: "hyshys-ui" }));
