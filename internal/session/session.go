@@ -221,7 +221,7 @@ func jsonEscape(s string) string {
 
 // restoreIndex is what Restore and the stream restorer need for one set of placeholders.
 type restoreIndex struct {
-	replacer     *strings.Replacer // nil when the session has no placeholders
+	replacer *strings.Replacer // nil when the session has no placeholders
 	// jsonEntries lists the placeholders longest first with their originals escaped for a JSON string; first holds
 	// the bytes a placeholder can start with in JSON text (see scanJSON).
 	jsonEntries []jsonEntry
