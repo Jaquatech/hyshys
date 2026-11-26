@@ -155,10 +155,67 @@ type eventRelay struct {
 	done    bool                       // the held text has been written
 }
 
-// choiceStream is the restorer of one choice. legacy is set when its text came as choices[i].text.
+// choiceStream is the restorer of one choice. legacy is set when its text came as choices[i].text. extra holds
+// the restorers of the delta's other text: the refusal, the legacy function call and each tool call's arguments.
+// The arguments restorers escape the restored values for a JSON string.
 type choiceStream struct {
 	text   *session.StreamRestorer
 	legacy bool
+	extra  map[extraKey]*session.StreamRestorer
+}
+
+// extraKey names one restorer of a choice: kind is "refusal", "function_call" or "tool_call"; n is the tool call index.
+type extraKey struct {
+	kind string
+	n    int
+}
+
+// restorer returns the restorer for key, created on first use.
+func (cs *choiceStream) restorer(sess *session.Session, key extraKey) *session.StreamRestorer {
+	r, ok := cs.extra[key]
+	if !ok {
+		if key.kind == "refusal" {
+			r = sess.NewStreamRestorer()
+		} else {
+			r = sess.NewJSONStreamRestorer()
+		}
+		if cs.extra == nil {
+			cs.extra = make(map[extraKey]*session.StreamRestorer)
+		}
+		cs.extra[key] = r
+	}
+	return r
+}
+
+// flushExtra returns the delta objects that carry the held text of the extra restorers, in a fixed order, and
+// empties them.
+func (cs *choiceStream) flushExtra() []map[string]any {
+	keys := make([]extraKey, 0, len(cs.extra))
+	for k := range cs.extra {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(a, b int) bool {
+		if keys[a].kind != keys[b].kind {
+			return keys[a].kind < keys[b].kind
+		}
+		return keys[a].n < keys[b].n
+	})
+	var out []map[string]any
+	for _, k := range keys {
+		held := cs.extra[k].Flush()
+		if held == "" {
+			continue
+		}
+		switch k.kind {
+		case "refusal":
+			out = append(out, map[string]any{"refusal": held})
+		case "function_call":
+			out = append(out, map[string]any{"function_call": map[string]string{"arguments": held}})
+		default:
+			out = append(out, map[string]any{"tool_calls": []any{map[string]any{"index": k.n, "function": map[string]string{"arguments": held}}}})
+		}
+	}
+	return out
 }
 
 // line writes one line of the reply and flushes, so the client gets it at once.
@@ -189,18 +246,34 @@ func (e *eventRelay) handle(line string) error {
 		}
 		return e.line(line)
 	}
-	if out, changed := e.restoreEvent(payload); changed {
+	out, changed, before := e.restoreEvent(payload)
+	for _, b := range before {
+		if err := e.event(b); err != nil {
+			return err
+		}
+	}
+	if changed {
 		line = "data: " + out
 	}
 	return e.line(line)
 }
 
-// restoreEvent restores the text of every choice in one event. It returns the event as JSON and whether it changed.
-// A payload that is not a JSON object, or an event without choice text, is left as it was.
-func (e *eventRelay) restoreEvent(payload string) (string, bool) {
+// event writes one data event followed by the blank line that ends it.
+func (e *eventRelay) event(payload string) error {
+	if err := e.line("data: " + payload); err != nil {
+		return err
+	}
+	return e.line("")
+}
+
+// restoreEvent restores the text of every choice in one event. It returns the event as JSON, whether it changed,
+// and the events to write before it: the held tool call, function call and refusal text of a choice whose
+// finish_reason this event carries. A payload that is not a JSON object, or an event without choice text, is left
+// as it was.
+func (e *eventRelay) restoreEvent(payload string) (string, bool, []string) {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal([]byte(payload), &obj) != nil || obj == nil {
-		return "", false
+		return "", false, nil
 	}
 	for _, k := range []string{"id", "object", "created", "model"} {
 		if v, ok := obj[k]; ok {
@@ -209,9 +282,10 @@ func (e *eventRelay) restoreEvent(payload string) (string, bool) {
 	}
 	var choices []map[string]json.RawMessage
 	if json.Unmarshal(obj["choices"], &choices) != nil || choices == nil {
-		return "", false
+		return "", false, nil
 	}
 	changed := false
+	var before []string
 	for pos, choice := range choices {
 		idx := pos
 		var n int
@@ -221,41 +295,63 @@ func (e *eventRelay) restoreEvent(payload string) (string, bool) {
 		if e.restoreChoice(idx, choice) {
 			changed = true
 		}
+		var fin *string
+		if cs := e.choices[idx]; cs != nil && json.Unmarshal(choice["finish_reason"], &fin) == nil && fin != nil {
+			before = append(before, e.extraEvents(idx, cs)...)
+		}
 	}
 	if !changed {
-		return "", false
+		return "", false, before
 	}
 	enc, err := encodeJSON(choices)
 	if err != nil {
-		return "", false
+		return "", false, before
 	}
 	obj["choices"] = enc
 	out, err := encodeJSON(obj)
 	if err != nil {
-		return "", false
+		return "", false, before
 	}
-	return string(out), true
+	return string(out), true, before
 }
 
-// restoreChoice restores choices[i].delta.content, or the legacy choices[i].text, of one choice in place. It
-// reports whether it found text. A null or missing value is not text and is left as it was.
+// stream returns the state of a choice, created on first use.
+func (e *eventRelay) stream(idx int, legacy bool) *choiceStream {
+	cs, ok := e.choices[idx]
+	if !ok {
+		cs = &choiceStream{text: e.sess.NewStreamRestorer(), legacy: legacy}
+		e.choices[idx] = cs
+	}
+	return cs
+}
+
+// restoreChoice restores choices[i].delta.content, the delta's refusal, function call and tool call arguments, or
+// the legacy choices[i].text, of one choice in place. It reports whether it found text. A null or missing value is
+// not text and is left as it was.
 func (e *eventRelay) restoreChoice(idx int, choice map[string]json.RawMessage) bool {
 	var delta map[string]json.RawMessage
-	var content *string
-	if json.Unmarshal(choice["delta"], &delta) == nil && delta != nil && json.Unmarshal(delta["content"], &content) == nil && content != nil {
-		enc, err := encodeJSON(e.restorer(idx, false).Write(*content))
-		if err != nil {
-			return false
+	found := false
+	if json.Unmarshal(choice["delta"], &delta) == nil && delta != nil {
+		var content *string
+		if json.Unmarshal(delta["content"], &content) == nil && content != nil {
+			if enc, err := encodeJSON(e.stream(idx, false).text.Write(*content)); err == nil {
+				delta["content"] = enc
+				found = true
+			}
 		}
-		delta["content"] = enc
-		if enc, err := encodeJSON(delta); err == nil {
-			choice["delta"] = enc
+		if e.restoreExtra(idx, delta) {
+			found = true
 		}
-		return true
+		if found {
+			if enc, err := encodeJSON(delta); err == nil {
+				choice["delta"] = enc
+			}
+			return true
+		}
 	}
 	var text *string
 	if json.Unmarshal(choice["text"], &text) == nil && text != nil {
-		enc, err := encodeJSON(e.restorer(idx, true).Write(*text))
+		enc, err := encodeJSON(e.stream(idx, true).text.Write(*text))
 		if err != nil {
 			return false
 		}
@@ -265,14 +361,96 @@ func (e *eventRelay) restoreChoice(idx int, choice map[string]json.RawMessage) b
 	return false
 }
 
-// restorer returns the restorer of a choice, created on first use.
-func (e *eventRelay) restorer(idx int, legacy bool) *session.StreamRestorer {
-	cs, ok := e.choices[idx]
-	if !ok {
-		cs = &choiceStream{text: e.sess.NewStreamRestorer(), legacy: legacy}
-		e.choices[idx] = cs
+// restoreExtra restores delta.refusal, delta.function_call.arguments and delta.tool_calls[j].function.arguments
+// in place. It reports whether the delta changed.
+func (e *eventRelay) restoreExtra(idx int, delta map[string]json.RawMessage) bool {
+	changed := false
+	if _, ok := delta["refusal"]; ok {
+		if e.restoreString(idx, delta, "refusal", extraKey{kind: "refusal"}) {
+			changed = true
+		}
 	}
-	return cs.text
+	if raw, ok := delta["function_call"]; ok {
+		var fc map[string]json.RawMessage
+		if json.Unmarshal(raw, &fc) == nil && fc != nil && e.restoreString(idx, fc, "arguments", extraKey{kind: "function_call"}) {
+			if enc, err := encodeJSON(fc); err == nil {
+				delta["function_call"] = enc
+				changed = true
+			}
+		}
+	}
+	if raw, ok := delta["tool_calls"]; ok {
+		var calls []map[string]json.RawMessage
+		if json.Unmarshal(raw, &calls) == nil && calls != nil {
+			changedCalls := false
+			for pos, call := range calls {
+				n := pos
+				var v int
+				if json.Unmarshal(call["index"], &v) == nil {
+					n = v
+				}
+				var fn map[string]json.RawMessage
+				if json.Unmarshal(call["function"], &fn) != nil || fn == nil {
+					continue
+				}
+				if e.restoreString(idx, fn, "arguments", extraKey{kind: "tool_call", n: n}) {
+					if enc, err := encodeJSON(fn); err == nil {
+						call["function"] = enc
+						changedCalls = true
+					}
+				}
+			}
+			if changedCalls {
+				if enc, err := encodeJSON(calls); err == nil {
+					delta["tool_calls"] = enc
+					changed = true
+				}
+			}
+		}
+	}
+	return changed
+}
+
+// restoreString runs obj[field], when it is a string, through the restorer for key of choice idx. It reports
+// whether the text changed (placeholder restored or part of it held back).
+func (e *eventRelay) restoreString(idx int, obj map[string]json.RawMessage, field string, key extraKey) bool {
+	var s *string
+	if json.Unmarshal(obj[field], &s) != nil || s == nil {
+		return false
+	}
+	out := e.stream(idx, false).restorer(e.sess, key).Write(*s)
+	if out == *s {
+		return false
+	}
+	enc, err := encodeJSON(out)
+	if err != nil {
+		return false
+	}
+	obj[field] = enc
+	return true
+}
+
+// extraEvents flushes the held extra text of one choice as events, one per held piece.
+func (e *eventRelay) extraEvents(idx int, cs *choiceStream) []string {
+	var out []string
+	for _, delta := range cs.flushExtra() {
+		out = append(out, e.heldEvent(idx, "delta", delta))
+	}
+	return out
+}
+
+// heldEvent builds the event that carries held text for choice idx: field is "delta" or "text".
+func (e *eventRelay) heldEvent(idx int, field string, value any) string {
+	ev := make(map[string]any, len(e.meta)+1)
+	for k, v := range e.meta {
+		ev[k] = v
+	}
+	ev["choices"] = []any{map[string]any{"index": idx, field: value}}
+	enc, err := encodeJSON(ev)
+	if err != nil {
+		return "{}"
+	}
+	return string(enc)
 }
 
 // finish writes the held text of every choice as one final event each, in choice order, with the stream's id and
@@ -289,30 +467,21 @@ func (e *eventRelay) finish() error {
 	sort.Ints(idx)
 	for _, i := range idx {
 		cs := e.choices[i]
-		held := cs.text.Flush()
-		if held == "" {
-			continue
+		if held := cs.text.Flush(); held != "" {
+			var ev string
+			if cs.legacy {
+				ev = e.heldEvent(i, "text", held)
+			} else {
+				ev = e.heldEvent(i, "delta", map[string]string{"content": held})
+			}
+			if err := e.event(ev); err != nil {
+				return err
+			}
 		}
-		choice := map[string]any{"index": i}
-		if cs.legacy {
-			choice["text"] = held
-		} else {
-			choice["delta"] = map[string]string{"content": held}
-		}
-		ev := make(map[string]any, len(e.meta)+1)
-		for k, v := range e.meta {
-			ev[k] = v
-		}
-		ev["choices"] = []any{choice}
-		enc, err := encodeJSON(ev)
-		if err != nil {
-			return err
-		}
-		if err := e.line("data: " + string(enc)); err != nil {
-			return err
-		}
-		if err := e.line(""); err != nil {
-			return err
+		for _, ev := range e.extraEvents(i, cs) {
+			if err := e.event(ev); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

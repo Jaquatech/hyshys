@@ -476,54 +476,6 @@ func readUpstream(body io.Reader) ([]byte, error) {
 	return data, nil
 }
 
-// restoreReply replaces the placeholders in every choices[i].message.content string.
-// It fails when body is not a JSON object, so the caller passes the body through.
-func restoreReply(body []byte, sess *session.Session) (json.RawMessage, error) {
-	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(body, &obj); err != nil {
-		return nil, err
-	}
-	if obj == nil {
-		return nil, errors.New("reply is not a JSON object")
-	}
-	var choices []map[string]json.RawMessage
-	if json.Unmarshal(obj["choices"], &choices) == nil && choices != nil {
-		for _, choice := range choices {
-			if err := restoreChoice(choice, sess); err != nil {
-				return nil, err
-			}
-		}
-		enc, err := encodeJSON(choices)
-		if err != nil {
-			return nil, err
-		}
-		obj["choices"] = enc
-	}
-	return encodeJSON(obj)
-}
-
-func restoreChoice(choice map[string]json.RawMessage, sess *session.Session) error {
-	var msg map[string]json.RawMessage
-	if json.Unmarshal(choice["message"], &msg) != nil || msg == nil {
-		return nil
-	}
-	var content string
-	if json.Unmarshal(msg["content"], &content) != nil {
-		return nil // not a string: keep as it was
-	}
-	enc, err := encodeJSON(sess.Restore(content))
-	if err != nil {
-		return err
-	}
-	msg["content"] = enc
-	enc, err = encodeJSON(msg)
-	if err != nil {
-		return err
-	}
-	choice["message"] = enc
-	return nil
-}
-
 // sessionID is the X-HysHys-Session header when it is usable, else one derived from the client address.
 func sessionID(r *http.Request) string {
 	if id := strings.TrimSpace(r.Header.Get("X-HysHys-Session")); id != "" && utf8.RuneCountInString(id) <= maxSessionID {
