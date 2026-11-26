@@ -21,7 +21,12 @@ type Config struct {
 	ClientKeys map[string]string
 	// UpstreamKey (HYSHYS_UPSTREAM_KEY) replaces the proxy key upstream for requests identified by a mapped key.
 	UpstreamKey string
+	// AllowedHosts (HYSHYS_ALLOWED_HOSTS) are extra Host names the listeners accept, lower case.
+	AllowedHosts []string
 }
+
+// errAllowedHosts never echoes the variable's value.
+var errAllowedHosts = errors.New("HYSHYS_ALLOWED_HOSTS is invalid")
 
 // errClientKeys never echoes the variable's value, which holds secrets.
 var errClientKeys = errors.New("HYSHYS_CLIENT_KEYS is invalid")
@@ -75,7 +80,13 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
+	allowedHosts, err := parseAllowedHosts(getenv("HYSHYS_ALLOWED_HOSTS"))
+	if err != nil {
+		return Config{}, err
+	}
+
 	cfg := Config{
+		AllowedHosts:    allowedHosts,
 		LiveAddr:        get("HYSHYS_ADDR", defaultLiveAddr),
 		DebugAddr:       get("HYSHYS_DEBUG_ADDR", defaultDebugAddr),
 		Upstream:        upstream,
@@ -89,6 +100,29 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("live and debug addresses must differ")
 	}
 	return cfg, nil
+}
+
+// parseAllowedHosts reads a comma-separated list of host names: trimmed, lower-cased, each 1-253 characters of
+// a-z, 0-9, '.' and '-'. An empty value gives no names.
+func parseAllowedHosts(v string) ([]string, error) {
+	if strings.TrimSpace(v) == "" {
+		return nil, nil
+	}
+	var hosts []string
+	for _, item := range strings.Split(v, ",") {
+		h := strings.ToLower(strings.TrimSpace(item))
+		if len(h) < 1 || len(h) > 253 {
+			return nil, errAllowedHosts
+		}
+		for i := 0; i < len(h); i++ {
+			c := h[i]
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '.' || c == '-') {
+				return nil, errAllowedHosts
+			}
+		}
+		hosts = append(hosts, h)
+	}
+	return hosts, nil
 }
 
 // parseClientKeys reads a comma-separated list of key=client pairs. Spaces around items are trimmed.

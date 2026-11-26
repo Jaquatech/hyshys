@@ -5,6 +5,11 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Security
+
+- The live, debug and admin listeners refuse requests whose `Host` is not a local name (`421`), which stops DNS rebinding. Extra names go in the new `HYSHYS_ALLOWED_HOSTS`.
+- The admin API refuses state-changing requests from another origin (`Origin` not an allowed host, or `Sec-Fetch-Site: cross-site`) with `403`.
+
 ### Fixed
 
 - Placeholder sessions are kept per client identity; a client can no longer have another client's values restored.
