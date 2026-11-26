@@ -94,7 +94,7 @@ export function CommandMenu() {
         <button
           type="button"
           aria-label="Search and commands"
-          className="flex h-[34px] w-full max-w-[280px] items-center gap-2 rounded-[10px] border border-line bg-black/20 px-3 text-sm whitespace-nowrap text-text-3 hover:border-line-2"
+          className="flex h-[34px] w-full items-center gap-2 rounded-[10px] border border-line bg-black/20 px-3 text-sm whitespace-nowrap text-text-3 hover:border-line-2"
         >
           <Search className="size-4 shrink-0" aria-hidden="true" />
           <span className="hidden truncate sm:inline">Search pages, rules, clients</span>
