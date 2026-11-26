@@ -5,6 +5,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-26
+
 ### Added
 
 - Admin UI (ui06): Clients are cards (avatar colour from the name, "Proxy key" or "Header only" badge, rule set, key prefix and last use, 24 h sparkline, New key / Create key / Change rule set); the Require API key card says how many clients have no proxy key and would be refused. `GET /api/client-keys` gives `hourly` (24 request counts per client, oldest first). New guided page `/connect`: name the client, create its key (shown once, kept in page state only), copy a Python, Node, curl or env-var snippet with the real live (or debug) URL, then wait for the first request (polls `GET /api/events?client=` every 2 s) and link to Traffic. `GET /api/version` also returns a `system` block (listener addresses, upstream host, database size with its WAL, debug retention; no keys). Docs has three tabs: Documentation, Version history and System information (`?tab=history`, `?tab=system`); the Version page and sidebar item are gone, `/version` and `/system` redirect to the tabs.

@@ -5,7 +5,8 @@ before they leave your machine and restores the original values in responses.
 
 > *hys hys* (Finnish): hush-hush.
 
-Status: early development (Phase 1, core proxy).
+Status: 0.5.0, early development. The proxy (including streaming), the admin UI, client keys and admin sign-in are
+in place. Request formats other than OpenAI-style chat completions and detection of names are not supported yet.
 
 ## Layout
 
@@ -13,9 +14,9 @@ Status: early development (Phase 1, core proxy).
 |------|------|
 | `cmd/hyshys/` | Go proxy entry point (OpenAI-compatible `/v1/chat/completions`) |
 | `internal/` | Go packages: rules engine, session mapping, upstream client |
-| `ui/` | Node.js + TypeScript admin API (Fastify); React + Vite frontend added in Phase 2 |
+| `ui/` | Admin API (Node.js + TypeScript, Fastify) and the web UI (React + Vite, in `ui/web/`) |
 | `db/schema.sql` | Shared SQLite schema (WAL mode) |
-| `docs/` | Plan and task briefs |
+| `docs/` | Model tests, performance, UI design and task briefs |
 | `scripts/` | Windows setup and dev helpers |
 
 ## Development (Windows)
@@ -88,7 +89,7 @@ sent upstream in place of such a proxy key; without it no Authorization is sent.
 Detection rules are stored in the database and edited there (through the admin API). The proxy reloads them
 about every second, so a change applies without a restart. Rules that fail to build are logged by name and skipped.
 
-The Log page of the admin UI (`/log`) shows what the proxy is doing: a bar chart of requests by status over a chosen time range (1 h to 30 d, or custom), and the events newest first, updating about once a second, with status chips, a text search, and a side panel with the duration, hits and the reason for each failure. It shows metadata only, never prompt text or keys.
+The Traffic page of the admin UI (`/traffic`) shows what the proxy is doing: a bar chart of requests by status over a chosen time range (1 h to 30 d, or custom), and the events newest first, updating about once a second, with status chips, a text search, and a side panel with the duration, hits and the reason for each failure. It shows metadata only, never prompt text or keys.
 
 ### Rule sets
 
@@ -154,7 +155,7 @@ restart. To turn it on by hand: `UPDATE settings SET value = '1' WHERE key = 're
 The admin API (`/api/*`) signs people in with a username and password. Sign-in is enforced only once at least one
 user exists; until then the API is open, as before.
 
-- **First user:** `POST /api/auth/setup` with `{"username", "password"}` (the sign-in screens come later). It
+- **First user:** `POST /api/auth/setup` with `{"username", "password"}`. It
   creates an admin, signs that browser in and turns sign-in on. A second setup answers 409.
 - **Roles:** `admin` may do everything. `viewer` may read (GET) and sign out or change its own password; every other
   request gets 403. The user list (`/api/users`) is admin only.
