@@ -1,8 +1,5 @@
 # Test audit of the admin UI (task ui07)
 
-Not yet moved. The intended location is `docs/design/ui-redesign/TEST-AUDIT.md` (the spec fixes that path). Moving it
-needs `docs/` in the allowed paths of the task; until then this copy stays here.
-
 Finding: ui01 to ui06 already rewrote most tests with their pages. The old-UI test files the owner expected are mostly
 gone; what was left was one dead component with a test, misnamed files, class-name assertions and fixed timeouts.
 
