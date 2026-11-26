@@ -5,6 +5,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Placeholder sessions are kept per client identity; a client can no longer have another client's values restored.
+
 ## [0.5.0] - 2026-11-26
 
 ### Added
