@@ -2,7 +2,6 @@ import {
   BookOpen,
   Bug,
   FlaskConical,
-  Info,
   Layers,
   LayoutDashboard,
   ListChecks,
@@ -31,7 +30,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-// Sidebar groups and their order (spec section 3). The Version entry becomes System in ui06.
+// Sidebar groups and their order (spec section 3). Version history and System information are tabs of Docs.
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Monitor",
@@ -56,7 +55,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/clients", label: "Clients", icon: Users, count: "clients" },
       { to: "/connect", label: "Connect a client", icon: Plug },
       { to: "/users", label: "Users", icon: UserCog },
-      { to: "/version", label: "Version", icon: Info },
       { to: "/docs", label: "Docs", icon: BookOpen },
     ],
   },
@@ -64,9 +62,21 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export const ALL_NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
-// Old paths that keep working as redirects (bookmarks). /version stays a page until ui06 renames it to System.
+// Old paths that keep working as redirects (bookmarks). A target may carry its own query (the Docs tab); the
+// query of the old URL is kept next to it.
 export const REDIRECTS: Record<string, string> = {
   "/log": "/traffic",
   "/tester": "/playground",
   "/debug": "/inspector",
+  "/version": "/docs?tab=history",
+  "/system": "/docs?tab=system",
 };
+
+// The redirect target joined with the query string of the old URL. The target's own parameters win.
+export function redirectSearch(target: string, search: string): { pathname: string; search: string } {
+  const [pathname, own = ""] = target.split("?");
+  const params = new URLSearchParams(search);
+  for (const [key, value] of new URLSearchParams(own)) params.set(key, value);
+  const text = params.toString();
+  return { pathname, search: text === "" ? "" : `?${text}` };
+}

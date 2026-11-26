@@ -10,11 +10,18 @@ import { errorMessage } from "@/lib/utils";
 interface RequireKeyCardProps {
   // Active database keys, from the clients list; null while that list is still loading.
   activeKeys: number | null;
+  // Clients without an active database key, which the switch would turn away; null while loading.
+  headerOnly?: number | null;
+}
+
+function headerOnlyText(count: number): string {
+  if (count === 0) return "Every client has a proxy key, so none would be refused.";
+  return `${count} ${count === 1 ? "client has" : "clients have"} no proxy key and would be refused.`;
 }
 
 // The "Require API key" switch (ui/src/routes/settings.ts). The saved state is loaded on mount. Turning it on asks for
 // confirmation first; turning it off saves at once.
-export function RequireKeyCard({ activeKeys }: RequireKeyCardProps) {
+export function RequireKeyCard({ activeKeys, headerOnly = null }: RequireKeyCardProps) {
   const canWrite = useCanWrite();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -70,6 +77,14 @@ export function RequireKeyCard({ activeKeys }: RequireKeyCardProps) {
             When on, requests without a valid key are rejected with 401. Off: requests without a key use the
             X-HysHys-Client header or the default rule set.
           </p>
+          {headerOnly !== null && (
+            <p
+              data-testid="header-only-count"
+              className={headerOnly > 0 ? "text-sm text-warning" : "text-sm text-muted-foreground"}
+            >
+              {headerOnlyText(headerOnly)}
+            </p>
+          )}
           {loadError !== null && (
             <p role="alert" className="text-sm text-destructive">
               Could not load the setting: {loadError}

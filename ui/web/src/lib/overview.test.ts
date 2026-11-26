@@ -108,7 +108,7 @@ describe("buildAttention", () => {
   it("flags a proxy and UI version mismatch and links to Version", () => {
     const items = buildAttention({ stats: stats(), requireKey: true, version: version("1.0.0", "1.1.0") });
     expect(ids(items)).toEqual(["version-mismatch"]);
-    expect(items[0].to).toBe("/version");
+    expect(items[0].to).toBe("/docs?tab=system");
   });
 
   it("ignores a proxy that did not answer and unknown versions", () => {

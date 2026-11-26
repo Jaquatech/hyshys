@@ -12,6 +12,7 @@ const OVERVIEW: ClientOverview[] = [
     name: "agentdesk",
     rule_set: "Ops",
     requests_24h: 12,
+    hourly: [...Array<number>(22).fill(0), 5, 7],
     last_used_at: "2026-11-25 09:00:00",
     keys: [
       {
@@ -32,7 +33,7 @@ const OVERVIEW: ClientOverview[] = [
       },
     ],
   },
-  { name: "cli", rule_set: "default", requests_24h: 0, last_used_at: null, keys: [] },
+  { name: "cli", rule_set: "default", requests_24h: 0, hourly: Array<number>(24).fill(0), last_used_at: null, keys: [] },
 ];
 
 const CREATED: CreatedKey = {
@@ -62,11 +63,9 @@ function renderPage() {
   );
 }
 
-// The table row of one client, found through its name button.
+// The card of one client.
 function rowOf(name: string): HTMLElement {
-  const row = screen.getByRole("button", { name }).closest("tr");
-  if (row === null) throw new Error(`no row for ${name}`);
-  return row;
+  return screen.getByRole("article", { name: `Client ${name}` });
 }
 
 // Waits for the table, then opens the row of one client.
@@ -90,19 +89,27 @@ describe("ClientsPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders the clients with rule set, active keys, last use and requests from the API", async () => {
+  it("renders a card per client with identity badge, rule set, key prefix, last use, sparkline and requests", async () => {
     calls = stubApi(routes());
     renderPage();
 
-    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+    await screen.findByRole("list", { name: "Clients" }, { timeout: TIMEOUT });
     const agent = rowOf("agentdesk");
+    expect(within(agent).getByText("Proxy key")).toBeInTheDocument();
     expect(within(agent).getByRole("link", { name: "Ops" })).toHaveAttribute("href", "/rule-sets");
-    expect(within(agent).getByText("1")).toBeInTheDocument();
+    expect(within(agent).getByText("hh_abcde…")).toBeInTheDocument();
+    expect(within(agent).getByText(/last used/)).toBeInTheDocument();
     expect(within(agent).getByText("12")).toBeInTheDocument();
+    expect(within(agent).getByTestId("sparkline")).toBeInTheDocument();
+    expect(within(agent).getByRole("button", { name: "New key for agentdesk" })).toBeInTheDocument();
 
     const cli = rowOf("cli");
-    expect(within(cli).getByText("never")).toBeInTheDocument();
+    expect(within(cli).getByText("Header only")).toBeInTheDocument();
+    expect(within(cli).getByText("never used")).toBeInTheDocument();
+    expect(within(cli).getByText(/No active key/)).toBeInTheDocument();
     expect(within(cli).getByRole("link", { name: "default" })).toBeInTheDocument();
+    expect(within(cli).getByRole("button", { name: "Create key for cli" })).toBeInTheDocument();
+    expect(within(cli).getByRole("link", { name: "Change rule set" })).toHaveAttribute("href", "/rule-sets");
     expect(calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([
       "GET /api/client-keys",
       "GET /api/settings/require-key",
@@ -126,13 +133,13 @@ describe("ClientsPage", () => {
   it("a click anywhere on the client row opens the keys, and a second click closes them", async () => {
     calls = stubApi(routes());
     renderPage();
-    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+    await screen.findByRole("list", { name: "Clients" }, { timeout: TIMEOUT });
 
     fireEvent.click(within(rowOf("agentdesk")).getByText("12"));
     expect(await screen.findByRole("button", { name: "New key" }, { timeout: TIMEOUT })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "agentdesk" })).toHaveAttribute("aria-expanded", "true");
 
-    fireEvent.click(within(rowOf("agentdesk")).getByText("1"));
+    fireEvent.click(within(rowOf("agentdesk")).getByText("requests, 24 h"));
     await waitFor(() => expect(screen.queryByRole("button", { name: "New key" })).not.toBeInTheDocument(), {
       timeout: TIMEOUT,
     });
@@ -156,7 +163,7 @@ describe("ClientsPage", () => {
   it("clicking the rule set link follows the link and does not toggle the row", async () => {
     calls = stubApi(routes());
     renderPage();
-    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+    await screen.findByRole("list", { name: "Clients" }, { timeout: TIMEOUT });
 
     fireEvent.click(within(rowOf("agentdesk")).getByRole("link", { name: "Ops" }));
     expect(screen.getByRole("button", { name: "agentdesk" })).toHaveAttribute("aria-expanded", "false");
@@ -178,7 +185,7 @@ describe("ClientsPage", () => {
   it("a click that ends a text selection does not toggle the row", async () => {
     calls = stubApi(routes());
     renderPage();
-    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+    await screen.findByRole("list", { name: "Clients" }, { timeout: TIMEOUT });
 
     const selection = vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "agentdesk" } as Selection);
     fireEvent.click(within(rowOf("agentdesk")).getByText("12"));
@@ -221,7 +228,7 @@ describe("ClientsPage", () => {
   it("New client asks for a name and rejects an invalid one before calling the API", async () => {
     calls = stubApi(routes());
     renderPage();
-    await screen.findByRole("table", { name: "Clients" }, { timeout: TIMEOUT });
+    await screen.findByRole("list", { name: "Clients" }, { timeout: TIMEOUT });
 
     fireEvent.click(screen.getByRole("button", { name: "New client" }));
     fireEvent.change(await screen.findByLabelText("Client name", undefined, { timeout: TIMEOUT }), {

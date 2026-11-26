@@ -33,3 +33,62 @@ export function lastUsedText(ts: string | null, now: number = Date.now()): strin
 export function keyName(key: ClientKey): string {
   return key.label !== "" ? key.label : prefixText(key.prefix);
 }
+
+// ---- Cards ----
+
+// Avatar colours as token classes (no raw colours). The tone depends only on the name, so a client keeps its colour.
+export const AVATAR_TONES = [
+  "bg-hush/20 text-hush",
+  "bg-sky/20 text-sky",
+  "bg-safe/20 text-safe",
+  "bg-warning/20 text-warning",
+  "bg-violet/20 text-violet",
+  "bg-raw/20 text-raw",
+] as const;
+
+// FNV-1a over the UTF-16 code units: small, stable and the same on every machine.
+export function nameHash(name: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < name.length; i++) {
+    hash ^= name.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+}
+
+export function avatarTone(name: string): string {
+  return AVATAR_TONES[nameHash(name) % AVATAR_TONES.length];
+}
+
+export function avatarInitial(name: string): string {
+  return (name.trim().charAt(0) || "?").toUpperCase();
+}
+
+// "key": at least one active database key names the client reliably. "header": only the X-HysHys-Client header
+// (or an environment key, which this page cannot see) names it, and anyone can send that header.
+export type Identity = "key" | "header";
+
+export function identityOf(client: ClientOverview): Identity {
+  return activeKeys(client).length > 0 ? "key" : "header";
+}
+
+export const IDENTITY_LABEL: Record<Identity, string> = { key: "Proxy key", header: "Header only" };
+
+// Clients that Require API key would turn away: those without an active database key.
+export function headerOnlyCount(clients: ClientOverview[]): number {
+  return clients.filter((client) => identityOf(client) === "header").length;
+}
+
+// The points of a sparkline in a width x height box (y grows downwards). A flat or empty series is a line at the
+// bottom, so a quiet client does not look busy.
+export function sparklinePoints(values: number[], width: number, height: number): string {
+  if (values.length === 0) return "";
+  const max = Math.max(...values, 0);
+  const step = values.length > 1 ? width / (values.length - 1) : 0;
+  return values
+    .map((v, i) => {
+      const y = max === 0 ? height : height - (v / max) * height;
+      return `${Math.round(i * step * 10) / 10},${Math.round(y * 10) / 10}`;
+    })
+    .join(" ");
+}

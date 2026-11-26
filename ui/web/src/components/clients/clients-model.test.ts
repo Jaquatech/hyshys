@@ -35,6 +35,7 @@ describe("activeKeys", () => {
       name: "web",
       rule_set: "default",
       requests_24h: 0,
+      hourly: Array<number>(24).fill(0),
       last_used_at: null,
       keys: [
         key({ id: 3 }),

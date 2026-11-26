@@ -58,7 +58,7 @@ describe("sidebar groups", () => {
     const navs = ["Monitor", "Protect", "Platform"].map((name) => screen.getByRole("navigation", { name }));
     expect(labels(navs[0])).toEqual(["Overview", "Traffic"]);
     expect(labels(navs[1])).toEqual(["Rules", "Rule sets", "Playground", "Inspector", "Relay routes"]);
-    expect(labels(navs[2])).toEqual(["Clients", "Connect a client", "Users", "Version", "Docs"]);
+    expect(labels(navs[2])).toEqual(["Clients", "Connect a client", "Users", "Docs"]);
     expect(navs[0].compareDocumentPosition(navs[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(navs[1].compareDocumentPosition(navs[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -84,10 +84,11 @@ describe("sidebar groups", () => {
     expect(await screen.findByRole("link", { name: "HysHys" })).toHaveAttribute("href", "/docs/readme");
   });
 
-  it("links /version from the Version entry", () => {
-    renderAt("/version");
+  it("has no Version entry: its pages are tabs of Docs", () => {
+    renderAt("/");
 
-    expect(screen.getByRole("link", { name: "Version" })).toHaveAttribute("href", "/version");
+    expect(screen.queryByRole("link", { name: "Version" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "System" })).toBeNull();
   });
 });
 
@@ -96,13 +97,17 @@ describe("old paths", () => {
     ["/log?status=5xx&client=cli", "/traffic?status=5xx&client=cli"],
     ["/tester", "/playground"],
     ["/debug?client=cli", "/inspector?client=cli"],
+    ["/version", "/docs?tab=history"],
+    ["/system", "/docs?tab=system"],
+    ["/version?x=1", "/docs?x=1&tab=history"],
+    ["/system?tab=history", "/docs?tab=system"],
   ])("%s redirects to %s and keeps the query", async (from, to) => {
     renderAt(from);
 
-    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(to));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(to));
   });
 
-  it("renders the placeholder pages", () => {
+  it("opens the Connect page", () => {
     renderAt("/connect");
     expect(screen.getByRole("heading", { level: 1, name: "Connect a client" })).toBeInTheDocument();
   });
