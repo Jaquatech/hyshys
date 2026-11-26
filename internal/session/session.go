@@ -4,6 +4,8 @@
 package session
 
 import (
+	"bytes"
+	"encoding/json"
 	"strings"
 	"sync"
 	"time"
@@ -192,9 +194,38 @@ func (x *Session) restoreWith(ix *restoreIndex, text string) string {
 	return ix.replacer.Replace(text)
 }
 
+// RestoreJSON is Restore for text that sits inside a JSON string, such as the arguments of a tool call: every
+// original is escaped as JSON string content, so a value with a quote or backslash keeps the text valid JSON.
+func (x *Session) RestoreJSON(text string) string {
+	if x.prefix != "" && !strings.Contains(text, x.prefix) {
+		return text
+	}
+	return x.restoreJSONWith(x.restoreIndex(), text)
+}
+
+func (x *Session) restoreJSONWith(ix *restoreIndex, text string) string {
+	if ix.jsonReplacer == nil {
+		return text
+	}
+	return ix.jsonReplacer.Replace(text)
+}
+
+// jsonEscape returns s escaped as the content of a JSON string (no quotes, no HTML escaping).
+func jsonEscape(s string) string {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(s); err != nil {
+		return s
+	}
+	out := bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
+	return string(out[1 : len(out)-1])
+}
+
 // restoreIndex is what Restore and the stream restorer need for one set of placeholders.
 type restoreIndex struct {
-	replacer *strings.Replacer // nil when the session has no placeholders
+	replacer     *strings.Replacer // nil when the session has no placeholders
+	jsonReplacer *strings.Replacer // the same with every original escaped for a JSON string
 	// prefixes holds every proper prefix of every placeholder: the only text a stream may still have to hold back.
 	prefixes map[string]struct{}
 	maxLen   int // length in bytes of the longest placeholder
@@ -206,8 +237,10 @@ func buildIndex(byPlaceholder map[string]string) *restoreIndex {
 		return ix
 	}
 	args := make([]string, 0, 2*len(byPlaceholder))
+	jsonArgs := make([]string, 0, 2*len(byPlaceholder))
 	for ph, original := range byPlaceholder {
 		args = append(args, ph, original)
+		jsonArgs = append(jsonArgs, ph, jsonEscape(original))
 		for i := 1; i < len(ph); i++ {
 			ix.prefixes[ph[:i]] = struct{}{}
 		}
@@ -216,6 +249,7 @@ func buildIndex(byPlaceholder map[string]string) *restoreIndex {
 		}
 	}
 	ix.replacer = strings.NewReplacer(args...)
+	ix.jsonReplacer = strings.NewReplacer(jsonArgs...)
 	return ix
 }
 

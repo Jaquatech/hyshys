@@ -5,6 +5,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Replies now get their placeholders restored in tool call arguments (`tool_calls[].function.arguments`, legacy `function_call.arguments`), `refusal` and the text parts of array `content`, so an agent runs its tool with the real value. Values are escaped for the inner JSON, so arguments that parsed before still parse. Streamed replies restore the same fields in `delta`, also when a placeholder is split across events; held argument text is written before the event with `finish_reason`.
+
 ### Security
 
 - The proxy now also cleans the top-level `user`, `messages[].name`, `tool_calls[].function.arguments` and legacy `function_call.arguments` (they went upstream unchanged). A `name` gets the placeholder without its non-`[A-Za-z0-9_-]` characters (`EMAIL_1`), which still restores in replies. Debug match records carry `field` (and `call`); `user` matches use `message: -1`.
