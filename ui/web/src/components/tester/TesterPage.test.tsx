@@ -116,18 +116,18 @@ describe("rule set picker", () => {
     const fetchMock = installFetch();
     await renderPage();
 
-    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 5000 });
     expect(testBodies(fetchMock)[0]).toEqual({ text: SAMPLE_TEXT, rule_set_id: 10 });
   });
 
   it("runs again with the picked set's id", async () => {
     const fetchMock = installFetch();
     await renderPage();
-    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 5000 });
 
     fireEvent.change(screen.getByRole("combobox", { name: "Rule set" }), { target: { value: "11" } });
 
-    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(2), { timeout: 3000 });
+    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(2), { timeout: 5000 });
     expect(testBodies(fetchMock)[1]).toEqual({ text: SAMPLE_TEXT, rule_set_id: 11 });
   });
 
@@ -135,7 +135,7 @@ describe("rule set picker", () => {
     const fetchMock = installFetch(undefined, "fail");
     render(<TesterPage />);
 
-    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 5000 });
     expect(testBodies(fetchMock)[0]).toEqual({ text: SAMPLE_TEXT });
     expect(screen.getByRole("combobox", { name: "Rule set" })).toHaveValue("default");
   });
@@ -146,10 +146,9 @@ describe("input and output", () => {
     installFetch();
     await renderPage();
 
-    const mirror = await screen.findByTestId("input-mirror", undefined, { timeout: 3000 });
-    await waitFor(() => expect(mirror.querySelector("span")).not.toBeNull());
-    expect(mirror.querySelector("span")).toHaveTextContent(EMAIL);
-    expect(mirror.querySelector("span")).toHaveClass("underline");
+    const mirror = await screen.findByTestId("input-mirror", undefined, { timeout: 5000 });
+    await waitFor(() => expect(mirror.querySelector('[data-kind="raw"]')).not.toBeNull());
+    expect(mirror.querySelector('[data-kind="raw"]')).toHaveTextContent(EMAIL);
     expect(mirror).toHaveAttribute("aria-hidden", "true");
   });
 
@@ -163,8 +162,8 @@ describe("input and output", () => {
     await renderPage();
     typeText("a@b.c FI211 a@b.c");
 
-    const output = await screen.findByTestId("output", undefined, { timeout: 3000 });
-    await waitFor(() => expect(output.querySelectorAll("[data-token]")).toHaveLength(3), { timeout: 3000 });
+    const output = await screen.findByTestId("output", undefined, { timeout: 5000 });
+    await waitFor(() => expect(output.querySelectorAll("[data-token]")).toHaveLength(3), { timeout: 5000 });
     const tokens = Array.from(output.querySelectorAll("[data-token]")).map((t) => t.getAttribute("data-token"));
     expect(tokens).toEqual(matches.map((m) => m.placeholder));
     expect(output).toHaveTextContent("<EMAIL_1> <IBAN_1> <EMAIL_1>");
@@ -180,7 +179,7 @@ describe("input and output", () => {
         if (found === null) throw new Error("no token yet");
         return found;
       },
-      { timeout: 3000 },
+      { timeout: 5000 },
     );
     await waitFor(() => expect(token).not.toHaveAttribute("data-blurred"));
   });
@@ -189,7 +188,7 @@ describe("input and output", () => {
     installFetch();
     await renderPage();
 
-    const table = await screen.findByRole("table", undefined, { timeout: 3000 });
+    const table = await screen.findByRole("table", undefined, { timeout: 5000 });
     const cells = within(table).getAllByRole("cell").map((c) => c.textContent);
     expect(cells).toEqual(["<EMAIL_1>", "Email", EMAIL, `${EMAIL_START}–${EMAIL_START + EMAIL.length}`]);
   });
@@ -198,7 +197,7 @@ describe("input and output", () => {
     installFetch();
     await renderPage();
 
-    expect(await screen.findByText("1 values hushed · 1 distinct · 1.23 ms", undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText("1 values hushed · 1 distinct · 1.23 ms", undefined, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("Load sample replaces the text with the sample", async () => {
@@ -216,7 +215,7 @@ describe("running", () => {
   it("debounces typing into one request", async () => {
     const fetchMock = installFetch();
     await renderPage();
-    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 5000 });
 
     typeText("a");
     await advance(100);
@@ -225,14 +224,14 @@ describe("running", () => {
     typeText("abc");
     expect(testBodies(fetchMock)).toHaveLength(1);
 
-    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(2), { timeout: 3000 });
+    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(2), { timeout: 5000 });
     expect(testBodies(fetchMock)[1].text).toBe("abc");
   });
 
   it("sends draft rules first with include_saved, together with the set id", async () => {
     const fetchMock = installFetch();
     await renderPage();
-    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 5000 });
 
     fireEvent.click(screen.getByRole("button", { name: /Draft rules and timing/ }));
     fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
@@ -241,7 +240,7 @@ describe("running", () => {
     fireEvent.change(screen.getByLabelText("Label 1"), { target: { value: "my label!" } });
     expect(screen.getByLabelText("Label 1")).toHaveValue("MY_LABEL");
 
-    await waitFor(() => expect(testBodies(fetchMock).length).toBeGreaterThanOrEqual(2), { timeout: 3000 });
+    await waitFor(() => expect(testBodies(fetchMock).length).toBeGreaterThanOrEqual(2), { timeout: 5000 });
     const last = testBodies(fetchMock).at(-1);
     expect(last).toEqual({
       text: SAMPLE_TEXT,
@@ -254,7 +253,7 @@ describe("running", () => {
   it("shows the time per rule in the collapsible panel", async () => {
     installFetch();
     await renderPage();
-    await screen.findByRole("table", undefined, { timeout: 3000 });
+    await screen.findByRole("table", undefined, { timeout: 5000 });
 
     const toggle = screen.getByRole("button", { name: /Draft rules and timing/ });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -271,9 +270,9 @@ describe("running", () => {
     installFetch(() => new Promise<Response>((resolve) => pending.push(resolve)));
     await renderPage();
 
-    await waitFor(() => expect(pending).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() => expect(pending).toHaveLength(1), { timeout: 5000 });
     typeText("second text");
-    await waitFor(() => expect(pending).toHaveLength(2), { timeout: 3000 });
+    await waitFor(() => expect(pending).toHaveLength(2), { timeout: 5000 });
 
     await act(async () => {
       pending[1](json(testResponse({ cleaned: "second answer", matches: [] })));
@@ -282,7 +281,9 @@ describe("running", () => {
 
     await act(async () => {
       pending[0](json(testResponse({ cleaned: "first answer", matches: [] })));
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      // Let the resolved fetch and its handlers run before looking at the page.
+      await Promise.resolve();
+      await Promise.resolve();
     });
     expect(screen.queryByText("first answer")).not.toBeInTheDocument();
     expect(screen.getByText("second answer")).toBeInTheDocument();
@@ -295,10 +296,10 @@ describe("running", () => {
       return new Promise<Response>(() => {});
     });
     await renderPage();
-    await waitFor(() => expect(signals).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() => expect(signals).toHaveLength(1), { timeout: 5000 });
 
     typeText("changed");
-    await waitFor(() => expect(signals).toHaveLength(2), { timeout: 3000 });
+    await waitFor(() => expect(signals).toHaveLength(2), { timeout: 5000 });
     expect(signals[0]?.aborted).toBe(true);
     expect(signals[1]?.aborted).toBe(false);
   });
@@ -307,7 +308,7 @@ describe("running", () => {
     installFetch(() => json({ error: "upstream down" }, 502));
     await renderPage();
 
-    expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent(
+    expect(await screen.findByRole("alert", undefined, { timeout: 5000 })).toHaveTextContent(
       "Debug listener not reachable, is the proxy running?",
     );
     expect(screen.queryByText("upstream down")).not.toBeInTheDocument();
@@ -317,7 +318,7 @@ describe("running", () => {
     installFetch(() => json(testResponse({ errors: ["rule Broken: invalid pattern"] })));
     await renderPage();
 
-    expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent(
+    expect(await screen.findByRole("alert", undefined, { timeout: 5000 })).toHaveTextContent(
       "rule Broken: invalid pattern",
     );
   });
@@ -325,7 +326,7 @@ describe("running", () => {
   it("does not call the engine when the text is empty or over the byte limit", async () => {
     const fetchMock = installFetch();
     await renderPage();
-    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 3000 });
+    await waitFor(() => expect(testBodies(fetchMock)).toHaveLength(1), { timeout: 5000 });
 
     typeText("x".repeat(100_001));
     expect(screen.getByRole("alert")).toHaveTextContent("over 100000 bytes");

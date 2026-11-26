@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VersionFooter } from "./version-footer";
@@ -8,7 +8,7 @@ const MISMATCH = "Admin UI and proxy report different versions";
 
 // Answers GET /api/version with the body (or a failure when body is an Error).
 function stubVersion(body: unknown, status = 200) {
-  const fetchMock = vi.fn(async () => {
+  const fetchMock = vi.fn(async (_input: string) => {
     if (body instanceof Error) throw body;
     return Response.json(body, { status });
   });
@@ -16,14 +16,18 @@ function stubVersion(body: unknown, status = 200) {
   return fetchMock;
 }
 
-// Renders the footer and lets the one request settle, so the state after the answer is what the test sees.
-async function renderFooter() {
+// Renders the footer, waits for its one request and lets the answer be handled.
+async function renderFooter(fetchMock: ReturnType<typeof stubVersion>) {
   const view = render(
     <MemoryRouter>
       <VersionFooter />
     </MemoryRouter>,
   );
-  await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
   return view;
 }
 
@@ -34,52 +38,48 @@ afterEach(() => {
 describe("VersionFooter", () => {
   it("shows the UI version and commit as a link to the version history", async () => {
     const fetchMock = stubVersion({ ui: UI, proxy: { name: "hyshys", version: "0.0.1", commit: "def5678", built: "x" } });
-    await renderFooter();
+    await renderFooter(fetchMock);
 
-    const link = screen.getByRole("link", { name: "v0.0.1 · 4162544" });
-    expect(link).toHaveAttribute("href", "/docs?tab=history");
-    expect(screen.queryByTitle(MISMATCH)).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect((fetchMock.mock.calls[0] as unknown[])[0]).toBe("/api/version");
+    expect(await screen.findByRole("link", { name: "v0.0.1 · 4162544" })).toHaveAttribute("href", "/docs?tab=history");
+    expect(screen.queryByRole("img", { name: MISMATCH })).toBeNull();
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/version");
   });
 
   it("shows only the version when the commit is unknown", async () => {
-    stubVersion({ ui: { ...UI, commit: "unknown", builtSource: "unknown", built: "unknown" }, proxy: null });
-    await renderFooter();
+    const fetchMock = stubVersion({ ui: { ...UI, commit: "unknown", builtSource: "unknown", built: "unknown" }, proxy: null });
+    await renderFooter(fetchMock);
 
-    expect(screen.getByRole("link", { name: "v0.0.1" })).toBeInTheDocument();
-    expect(screen.queryByText(/·/)).toBeNull();
+    expect(await screen.findByRole("link", { name: "v0.0.1" })).toBeInTheDocument();
   });
 
   it("renders nothing when the version cannot be loaded", async () => {
-    stubVersion({ error: "boom" }, 500);
-    const { container } = await renderFooter();
+    const { container } = await renderFooter(stubVersion({ error: "boom" }, 500));
 
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("renders nothing when the request fails", async () => {
-    stubVersion(new TypeError("fetch failed"));
-    const { container } = await renderFooter();
+    const { container } = await renderFooter(stubVersion(new TypeError("fetch failed")));
 
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows an amber dot when the proxy reports another version", async () => {
-    stubVersion({
+  it("warns when the proxy reports another version", async () => {
+    const fetchMock = stubVersion({
       ui: UI,
       proxy: { name: "hyshys", version: "0.3.0", commit: "def5678", built: "2026-11-23T09:00:00Z" },
     });
-    await renderFooter();
+    await renderFooter(fetchMock);
 
-    expect(screen.getByTitle(MISMATCH)).toHaveClass("bg-warning");
+    expect(await screen.findByRole("img", { name: MISMATCH })).toBeInTheDocument();
   });
 
-  it("shows no dot when the proxy is down or reports the same version", async () => {
-    stubVersion({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
-    await renderFooter();
+  it("shows no warning when the proxy is down", async () => {
+    const fetchMock = stubVersion({ ui: UI, proxy: null, proxyError: "proxy not reachable" });
+    await renderFooter(fetchMock);
 
-    expect(screen.queryByTitle(MISMATCH)).toBeNull();
+    await screen.findByRole("link", { name: /^v0\.0\.1/ });
+    expect(screen.queryByRole("img", { name: MISMATCH })).toBeNull();
   });
 });

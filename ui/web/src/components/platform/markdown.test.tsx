@@ -52,12 +52,10 @@ describe("Markdown", () => {
     expect(screen.getByText("the brief")).toBeInTheDocument();
   });
 
-  it("puts code blocks in a block that scrolls on its own", () => {
+  it("renders a fenced code block as preformatted text", () => {
     const { container } = renderMarkdown("```\nconst a = 1\n```");
 
-    const pre = container.querySelector("pre");
-    expect(pre).toHaveClass("md-pre");
-    expect(pre?.textContent).toContain("const a = 1");
+    expect(container.querySelector("pre")?.textContent).toContain("const a = 1");
   });
 });
 

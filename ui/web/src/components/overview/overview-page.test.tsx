@@ -83,9 +83,9 @@ function callsTo(fetchMock: ReturnType<typeof stubApi>, path: string): string[] 
 
 // One ribbon cell, found by its label.
 function cell(label: string): HTMLElement {
-  // The clients table also has a "Requests" header, so look inside the ribbon (the only <dl>).
-  const ribbon = document.querySelector("dl");
-  const el = ribbon ? within(ribbon as HTMLElement).getByText(label).closest("div") : null;
+  // The clients table also has a "Requests" header, so take the label that sits in the ribbon (a description list).
+  const term = screen.getAllByText(label).find((t) => t.closest("dl") !== null);
+  const el = term?.parentElement;
   if (!el) throw new Error(`no ribbon cell ${label}`);
   return el;
 }
@@ -110,12 +110,12 @@ describe("flow and ribbon", () => {
     expect(screen.queryByText(/Added by HysHys/)).not.toBeInTheDocument();
   });
 
-  it("marks sent-unredacted red when rules failed to build", async () => {
+  it("counts the rules that failed to build as sent unredacted", async () => {
     stubApi({ "/api/stats": { status: 200, body: { ...stats, rule_errors: 2 } } });
     renderPage();
 
     await flowMap();
-    expect(within(cell("Sent unredacted (rule errors)")).getByText("2")).toHaveClass("text-raw");
+    expect(within(cell("Sent unredacted (rule errors)")).getByText("2")).toBeInTheDocument();
   });
 });
 

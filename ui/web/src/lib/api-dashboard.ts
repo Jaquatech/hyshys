@@ -1,7 +1,6 @@
 // Types and calls for the Dashboard page (contract v2). Kept apart from lib/api.ts and lib/types.ts.
 import { api } from "@/lib/api";
-import type { LogEvent } from "@/lib/api-log";
-import type { Page, Stats } from "@/lib/types";
+import type { Stats } from "@/lib/types";
 
 export interface SeriesPoint {
   ts: string; // ISO hour start, UTC
@@ -38,22 +37,6 @@ export interface DashboardStats extends Stats {
   upstreams: UpstreamRow[];
 }
 
-export interface DashboardSession {
-  id: string;
-  client: string | null;
-  model: string | null;
-  upstream: string | null;
-  first_ts: string;
-  last_ts: string;
-  events: number;
-  hits: number;
-  errors: number;
-  active: boolean;
-}
-
-// A failed request from GET /api/events?errors=1: the same row as the Log page.
-export type DashboardEvent = LogEvent;
-
 // GET /api/rules/status. 502 when the proxy is not running.
 export interface RuleStatus {
   version: number;
@@ -62,11 +45,5 @@ export interface RuleStatus {
 }
 
 export const getDashboardStats = (hours: number) => api<DashboardStats>("GET", `/stats?hours=${hours}`);
-
-export const listActiveSessions = (limit: number) =>
-  api<DashboardSession[]>("GET", `/sessions?active=1&limit=${limit}`);
-
-export const listFailedRequests = (limit: number) =>
-  api<Page<DashboardEvent>>("GET", `/events?errors=1&limit=${limit}`).then((page) => page.items);
 
 export const getRuleStatus = () => api<RuleStatus>("GET", "/rules/status");
