@@ -135,6 +135,11 @@ newline is hashed. Keep the key out of shared files and shell history.
 `HYSHYS_CLIENT_KEYS` keeps working as the fallback: its keys are checked after the database. When a key is in both,
 the database wins. `HYSHYS_UPSTREAM_KEY` is sent upstream for keys of either kind.
 
+Placeholder maps are separate per client: the same `X-HysHys-Session` value from two clients gives two sessions, so
+one client never gets another client's original values restored into its reply. The separation is only reliable for
+clients identified by a proxy key. A client named only by the `X-HysHys-Client` header can be impersonated by anyone
+who can reach the proxy, unless "Require API key" is on.
+
 #### Require API key
 
 The Clients page has a "Require API key" switch, stored in the `settings` table as `require_api_key` (`1` on, `0` off;

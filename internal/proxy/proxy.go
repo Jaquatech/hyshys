@@ -218,7 +218,7 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	}
 	id := sessionID(r)
 
-	sess := h.o.Sessions.Get(id)
+	sess := h.o.Sessions.Get(sessionKey(who, r))
 	sc := newScrubber(h.rulesFor(who.Client), sess)
 	doc, err := h.extract.Open(req.messages)
 	if err == nil {
@@ -528,6 +528,21 @@ func sessionID(r *http.Request) string {
 		host = r.RemoteAddr
 	}
 	return "anon-" + host
+}
+
+// sessionKey is the key of the session store entry: the visible session id scoped by who sent the request, so
+// one client never sees another client's placeholder map. The NUL separator cannot appear in a configured
+// client name (restricted charset) or in an HTTP header value, so two identities never build the same key.
+func sessionKey(who identity, r *http.Request) string {
+	id := sessionID(r)
+	switch {
+	case who.KeyMatched:
+		return "k\x00" + who.Client + "\x00" + id
+	case who.Client != "":
+		return "h\x00" + who.Client + "\x00" + id
+	default:
+		return "a\x00" + id
+	}
 }
 
 // resolve identifies the client. A Bearer token that matches a database proxy key wins, then one that matches
