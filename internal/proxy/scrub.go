@@ -230,8 +230,14 @@ func nameSafe(placeholder string) string {
 // In a name field a value becomes its placeholder without the characters a name may not hold; that form is
 // registered as an alias, so it restores to the same original.
 func (s *scrubber) field(text string, seg Segment) string {
-	msg, part := seg.Message, seg.Part
-	matches := rules.Find(text, s.rules)
+	if isArgumentsField(seg.Field) && strings.Contains(text, `\`) && json.Valid([]byte(text)) {
+		return s.escapedArguments(text, seg)
+	}
+	return s.apply(text, seg, rules.Find(text, s.rules))
+}
+
+// apply replaces the matches in text with placeholders and records them.
+func (s *scrubber) apply(text string, seg Segment, matches []rules.Match) string {
 	out := text
 	if len(matches) > 0 {
 		if seg.Field == FieldName {
@@ -251,6 +257,13 @@ func (s *scrubber) field(text string, seg Segment) string {
 			out = applyMatches(text, matches, s.sess)
 		}
 	}
+	s.record(seg, matches, 0)
+	return out
+}
+
+// record counts the matches and, for the debug payload, keeps a record of each; base is added to the offsets.
+func (s *scrubber) record(seg Segment, matches []rules.Match, base int) {
+	msg, part := seg.Message, seg.Part
 	s.hits += len(matches)
 	for _, m := range matches {
 		h := s.perRule[m.Rule]
@@ -263,8 +276,8 @@ func (s *scrubber) field(text string, seg Segment) string {
 			RuleName:    m.Rule,
 			Label:       m.Label,
 			Placeholder: s.sess.Placeholder(m.Label, m.Value),
-			Start:       m.Start,
-			End:         m.End,
+			Start:       base + m.Start,
+			End:         base + m.End,
 			Value:       m.Value,
 			Field:       seg.Field,
 		}
@@ -278,5 +291,4 @@ func (s *scrubber) field(text string, seg Segment) string {
 		}
 		s.records = append(s.records, rec)
 	}
-	return out
 }

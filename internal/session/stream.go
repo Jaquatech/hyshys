@@ -21,21 +21,19 @@ func (x *Session) NewJSONStreamRestorer() *StreamRestorer {
 	return &StreamRestorer{sess: x, json: true}
 }
 
-func (s *StreamRestorer) restore(ix *restoreIndex, text string) string {
-	if s.json {
-		return s.sess.restoreJSONWith(ix, text)
-	}
-	return s.sess.restoreWith(ix, text)
-}
-
 // Write adds chunk to the stream and returns the text that can be emitted now, with the placeholders restored.
 // A session with no placeholders holds nothing back.
 func (s *StreamRestorer) Write(chunk string) string {
 	text := s.pending + chunk
 	ix := s.sess.restoreIndex()
+	if s.json {
+		out, hold := ix.scanJSON(text, false)
+		s.pending = text[len(text)-hold:]
+		return out
+	}
 	hold := ix.holdLen(text)
 	s.pending = text[len(text)-hold:]
-	return s.restore(ix, text[:len(text)-hold])
+	return s.sess.restoreWith(ix, text[:len(text)-hold])
 }
 
 // Flush ends the stream and returns the held text, restored. It is only a proper prefix of a placeholder, so
@@ -43,5 +41,10 @@ func (s *StreamRestorer) Write(chunk string) string {
 func (s *StreamRestorer) Flush() string {
 	held := s.pending
 	s.pending = ""
-	return s.restore(s.sess.restoreIndex(), held)
+	ix := s.sess.restoreIndex()
+	if s.json {
+		out, _ := ix.scanJSON(held, true)
+		return out
+	}
+	return s.sess.restoreWith(ix, held)
 }
