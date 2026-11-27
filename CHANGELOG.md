@@ -7,6 +7,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Security
 
+- A client that has proxy keys (database or `HYSHYS_CLIENT_KEYS`) can no longer be named with the `X-HysHys-Client` header alone: without its key the request is treated as unnamed (the `default` rule set, the anonymous session, an empty client in the event). Before, anyone could send the header and get that client's smaller rule set.
 - With "Require API key" on, `GET /v1/models` on the live listener now needs a valid proxy key too (401 otherwise, upstream not contacted); `/healthz` and `/version` stay open.
 
 ### Added

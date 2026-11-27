@@ -111,7 +111,10 @@ holds every rule and is used by any client without an assignment, so nothing cha
 another set. Sets are managed on the Rule sets page of the admin UI (`/rule-sets`): create a set, tick its rules, add its
 clients, and see which set each known client is on. Assigning a client that is on another set moves it, and deleting a
 set sends its clients back to `default`. A set only filters which rules run (priority stays global), disabled rules are
-in no set, and the proxy picks up changes within about a second.
+in no set, and the proxy picks up changes within about a second. Once a client has at least one active proxy key (see
+"API keys"), its name cannot be claimed with the `X-HysHys-Client` header alone: a request that names it without its key
+is treated as unnamed, so it gets the `default` set and the anonymous session, and its event has an empty client. The
+request is not refused.
 
 ### API keys
 
@@ -127,6 +130,11 @@ A client can send a proxy key as its Bearer token instead of `X-HysHys-Client`. 
 
 The full key is never stored. The proxy hashes the Bearer token and looks the hash up; a revoked key (`revoked_at` set)
 never matches. A key added or revoked in the database takes effect within about a second, without a restart.
+
+A client name that has keys (an active database key, or an entry in `HYSHYS_CLIENT_KEYS`) is only usable with a key.
+Sending `X-HysHys-Client: <name>` without that key makes the request unnamed (`default` rule set, empty client in the
+event); it is not refused. When the client's last active key is revoked, the header works again. Clients without any
+key are unchanged.
 
 Keys are normally managed on the Clients page of the admin UI (`/clients`). Creating a key shows the full key once, with
 a Copy button; copy it then, because HysHys keeps only its hash and cannot show it again. Revoking asks for confirmation,
