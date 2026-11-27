@@ -79,7 +79,9 @@ in place. Request formats other than OpenAI-style chat completions and detection
 
 Settings come from `HYSHYS_*` environment variables, or from `.env` when a variable is not set: `HYSHYS_ADDR`,
 `HYSHYS_DEBUG_ADDR`, `HYSHYS_UPSTREAM` (default `https://api.openai.com`), `HYSHYS_DB` (default `hyshys.db`),
-`HYSHYS_DEBUG_RETENTION_HOURS` (default `24`), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
+`HYSHYS_DEBUG_RETENTION_HOURS` (default `24`), `HYSHYS_EVENT_RETENTION_DAYS` (default `90`: events and their rule
+hits older than this are deleted, checked hourly, together with sessions no event refers to and expired admin sign-in
+sessions), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
 the live listener adds a system message that tells the model to keep placeholders such as `<EMAIL_1>` intact when it
 replaced something in the request; a client can switch it off per request with the header `X-HysHys-Hint: off`.
 `HYSHYS_CLIENT_KEYS` maps proxy keys to client names (`key=client`, comma-separated); a request whose Bearer token matches

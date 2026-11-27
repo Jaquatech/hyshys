@@ -78,7 +78,7 @@ func run() error {
 
 	log.Printf("hyshys live on %s, debug on %s", cfg.LiveAddr, cfg.DebugAddr)
 	log.Printf("upstream %s", safeURL(cfg.Upstream))
-	log.Printf("database %s, debug retention %s", cfg.DBPath, cfg.DebugRetention)
+	log.Printf("database %s, debug retention %s, event retention %s", cfg.DBPath, cfg.DebugRetention, cfg.EventRetention)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -86,7 +86,7 @@ func run() error {
 	purgeDone := make(chan struct{})
 	go func() {
 		defer close(purgeDone)
-		purgeLoop(ctx, st, sessions, cfg.DebugRetention)
+		purgeLoop(ctx, st, sessions, cfg.DebugRetention, cfg.EventRetention)
 	}()
 
 	rulesDone := make(chan struct{})
@@ -194,9 +194,33 @@ func purgeOnce(st *store.Store, sessions *session.Store, retention time.Duration
 	sessions.Purge()
 }
 
-// purgeLoop purges once at start and then every purgeInterval until ctx ends.
-func purgeLoop(ctx context.Context, st *store.Store, sessions *session.Store, retention time.Duration) {
-	purgeOnce(st, sessions, retention, time.Now())
+// eventPurgeEvery is the least time between two purges of events, orphan sessions and sign-in sessions.
+const eventPurgeEvery = time.Hour
+
+// purgeEvents deletes events older than retention (with their rule hits and orphaned sessions) and expired admin
+// sign-in sessions. It logs counts only.
+func purgeEvents(st *store.Store, retention time.Duration, now time.Time) {
+	n, err := st.PurgeEvents(now.Add(-retention))
+	if err != nil {
+		log.Printf("purge events: %v", err)
+	}
+	if n > 0 {
+		log.Printf("purged %d old events", n)
+	}
+	if u, err := st.PurgeUserSessions(now); err != nil {
+		log.Printf("purge sign-in sessions: %v", err)
+	} else if u > 0 {
+		log.Printf("purged %d expired sign-in sessions", u)
+	}
+}
+
+// purgeLoop purges once at start and then every purgeInterval until ctx ends. Events are purged at most once
+// an hour.
+func purgeLoop(ctx context.Context, st *store.Store, sessions *session.Store, retention, eventRetention time.Duration) {
+	start := time.Now()
+	purgeOnce(st, sessions, retention, start)
+	purgeEvents(st, eventRetention, start)
+	lastEvents := start
 	ticker := time.NewTicker(purgeInterval)
 	defer ticker.Stop()
 	for {
@@ -205,6 +229,10 @@ func purgeLoop(ctx context.Context, st *store.Store, sessions *session.Store, re
 			return
 		case now := <-ticker.C:
 			purgeOnce(st, sessions, retention, now)
+			if now.Sub(lastEvents) >= eventPurgeEvery {
+				purgeEvents(st, eventRetention, now)
+				lastEvents = now
+			}
 		}
 	}
 }

@@ -5,6 +5,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- `HYSHYS_EVENT_RETENTION_DAYS` (default 90): events and their rule hits older than that are deleted (hourly, in batches of 5000), then sessions no event refers to and expired admin sign-in sessions. The in-memory placeholder sessions are capped at 10 000; when full, expired ones go first, then the one with the oldest expiry.
+
 ## [0.5.1] - 2026-11-26
 
 ### Security

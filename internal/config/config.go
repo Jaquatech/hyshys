@@ -15,6 +15,8 @@ type Config struct {
 	Upstream       string
 	DBPath         string
 	DebugRetention time.Duration
+	// EventRetention (HYSHYS_EVENT_RETENTION_DAYS, default 90 days) is how long events and their rule hits are kept.
+	EventRetention time.Duration
 	// PlaceholderHint adds the placeholder hint message to live requests that had values replaced.
 	PlaceholderHint bool
 	// ClientKeys maps each proxy key (HYSHYS_CLIENT_KEYS) to the client name it identifies.
@@ -38,6 +40,8 @@ const (
 	defaultDBPath    = "hyshys.db"
 	defaultRetention = 24
 	defaultHint      = true
+
+	defaultEventRetentionDays = 90
 )
 
 // Load builds a Config from getenv. An empty value counts as not set.
@@ -62,6 +66,15 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, errors.New("HYSHYS_DEBUG_RETENTION_HOURS must be a positive integer")
 		}
 		hours = n
+	}
+
+	days := defaultEventRetentionDays
+	if v := getenv("HYSHYS_EVENT_RETENTION_DAYS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			return Config{}, errors.New("HYSHYS_EVENT_RETENTION_DAYS must be a positive integer")
+		}
+		days = n
 	}
 
 	hint := defaultHint
@@ -92,6 +105,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Upstream:        upstream,
 		DBPath:          get("HYSHYS_DB", defaultDBPath),
 		DebugRetention:  time.Duration(hours) * time.Hour,
+		EventRetention:  time.Duration(days) * 24 * time.Hour,
 		PlaceholderHint: hint,
 		ClientKeys:      clientKeys,
 		UpstreamKey:     strings.TrimSpace(getenv("HYSHYS_UPSTREAM_KEY")),

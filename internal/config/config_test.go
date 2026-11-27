@@ -18,6 +18,7 @@ func TestLoad(t *testing.T) {
 		Upstream:        "https://api.openai.com",
 		DBPath:          "hyshys.db",
 		DebugRetention:  24 * time.Hour,
+		EventRetention:  90 * 24 * time.Hour,
 		PlaceholderHint: true,
 		ClientKeys:      map[string]string{},
 	}
@@ -72,6 +73,29 @@ func TestLoad(t *testing.T) {
 			env:        map[string]string{"HYSHYS_DEBUG_RETENTION_HOURS": "abc"},
 			wantErr:    true,
 			wantErrHas: "HYSHYS_DEBUG_RETENTION_HOURS",
+		},
+		{
+			name: "event retention 7 days",
+			env:  map[string]string{"HYSHYS_EVENT_RETENTION_DAYS": "7"},
+			want: func() Config { c := defaults; c.EventRetention = 7 * 24 * time.Hour; return c }(),
+		},
+		{
+			name:       "event retention zero is an error",
+			env:        map[string]string{"HYSHYS_EVENT_RETENTION_DAYS": "0"},
+			wantErr:    true,
+			wantErrHas: "HYSHYS_EVENT_RETENTION_DAYS",
+		},
+		{
+			name:       "event retention negative is an error",
+			env:        map[string]string{"HYSHYS_EVENT_RETENTION_DAYS": "-1"},
+			wantErr:    true,
+			wantErrHas: "HYSHYS_EVENT_RETENTION_DAYS",
+		},
+		{
+			name:       "event retention non-numeric is an error",
+			env:        map[string]string{"HYSHYS_EVENT_RETENTION_DAYS": "x"},
+			wantErr:    true,
+			wantErrHas: "HYSHYS_EVENT_RETENTION_DAYS",
 		},
 		{
 			name:       "same live and debug address is an error",

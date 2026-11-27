@@ -198,6 +198,50 @@ func (s *Store) PurgeDebug(before time.Time) (int64, error) {
 	return n, nil
 }
 
+// purgeBatch is how many event rows one DELETE removes, so a long purge never holds the write lock for long.
+const purgeBatch = 5000
+
+// PurgeEvents deletes events older than before, 5000 rows per statement (event_rules follow by cascade), then the
+// sessions no event refers to any more. It returns the number of events removed.
+func (s *Store) PurgeEvents(before time.Time) (int64, error) {
+	cutoff := before.UTC().Format(timeLayout)
+	var total int64
+	for {
+		res, err := s.db.Exec(
+			`DELETE FROM events WHERE id IN (SELECT id FROM events WHERE ts < ? LIMIT ?)`, cutoff, purgeBatch)
+		if err != nil {
+			return total, fmt.Errorf("store: purge events: %w", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return total, fmt.Errorf("store: purge events: %w", err)
+		}
+		total += n
+		if n < purgeBatch {
+			break
+		}
+	}
+	if _, err := s.db.Exec(
+		`DELETE FROM sessions WHERE id NOT IN (SELECT DISTINCT session_id FROM events WHERE session_id IS NOT NULL)`,
+	); err != nil {
+		return total, fmt.Errorf("store: purge sessions: %w", err)
+	}
+	return total, nil
+}
+
+// PurgeUserSessions deletes admin sign-in sessions whose expires_at is before now and returns how many were removed.
+func (s *Store) PurgeUserSessions(now time.Time) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM user_sessions WHERE expires_at < ?`, now.UTC().Format(timeLayout))
+	if err != nil {
+		return 0, fmt.Errorf("store: purge user sessions: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("store: purge user sessions: %w", err)
+	}
+	return n, nil
+}
+
 // CountDebug returns the number of stored debug rows.
 func (s *Store) CountDebug() (int64, error) {
 	var n int64
