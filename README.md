@@ -48,7 +48,7 @@ in place. Request formats other than OpenAI-style chat completions and detection
 
    ```powershell
    $body = @{ model = 'llama3.2'; messages = @(@{ role = 'user'; content = 'Mail jan@example.fi' }) } | ConvertTo-Json -Depth 5
-   Invoke-RestMethod -Uri http://127.0.0.1:8790/v1/chat/completions -Method Post -ContentType 'application/json' -Body $body -Headers @{ Authorization = 'Bearer <proxy key>' }
+   Invoke-RestMethod -Uri http://127.0.0.1:8790/v1/chat/completions -Method Post -ContentType 'application/json' -Body $body -Headers @{ Authorization = 'Bearer hh_example_not_a_real_key' }
    ```
 
    Add an `Authorization` header to the live example too if your upstream needs one. The debug payload is the cleaned messages
