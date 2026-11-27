@@ -152,14 +152,14 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 			_, _, errs := set.Status()
 			return len(errs) > 0
 		},
-		Sessions:         sessions,
-		Hint:             cfg.PlaceholderHint,
-		Log:              st,
-		ClientKeys:       cfg.ClientKeys,
-		KeyFor:           set.KeyFor,
-		TouchKey:         st.TouchClientKey,
-		UpstreamKey:      cfg.UpstreamKey,
-		RequireKey:       set.RequireKey,
+		Sessions:    sessions,
+		Hint:        cfg.PlaceholderHint,
+		Log:         st,
+		ClientKeys:  cfg.ClientKeys,
+		KeyFor:      set.KeyFor,
+		TouchKey:    st.TouchClientKey,
+		UpstreamKey: cfg.UpstreamKey,
+		RequireKey:  set.RequireKey,
 	}
 	guard := hostguard.New(cfg.AllowedHosts, cfg.LiveAddr, cfg.DebugAddr)
 	live = guard.Wrap(withRoutes("hyshys-live", proxy.NewLive(opts), false))

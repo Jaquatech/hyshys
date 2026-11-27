@@ -120,7 +120,7 @@ func Load(getenv func(string) string) (Config, error) {
 		EventRetention:  time.Duration(days) * 24 * time.Hour,
 		PlaceholderHint: hint,
 		OnRuleError:     onRuleError,
-		ClientKeys:     clientKeys,
+		ClientKeys:      clientKeys,
 		UpstreamKey:     strings.TrimSpace(getenv("HYSHYS_UPSTREAM_KEY")),
 	}
 	if cfg.LiveAddr == cfg.DebugAddr {
