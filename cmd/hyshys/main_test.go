@@ -252,6 +252,35 @@ func TestHealthAndVersion(t *testing.T) {
 	}
 }
 
+// With Require API key on, /healthz and /version stay open on the live listener (they are mounted
+// outside the proxy handler), while a keyless chat request is refused.
+func TestHealthAndVersionOpenWhenKeyRequired(t *testing.T) {
+	h := newHarness(t)
+	db, err := sql.Open("sqlite", h.dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`INSERT INTO settings(key, value) VALUES ('require_api_key', '1')
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.set.Refresh(); err != nil {
+		t.Fatal(err)
+	}
+	if !h.set.RequireKey() {
+		t.Fatal("require key not on after refresh")
+	}
+	if status, _ := postChat(t, h.live.URL, nil); status != http.StatusUnauthorized {
+		t.Fatalf("keyless chat: status %d, want 401", status)
+	}
+	for _, path := range []string{"/healthz", "/version"} {
+		if status, _ := getJSON(t, h.live.URL+path); status != http.StatusOK {
+			t.Errorf("GET %s without key: status %d, want 200", path, status)
+		}
+	}
+}
+
 func TestWrongMethodIsRejected(t *testing.T) {
 	h := newHarness(t)
 	for _, base := range []string{h.live.URL, h.debug.URL} {

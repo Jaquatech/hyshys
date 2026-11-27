@@ -5,6 +5,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Security
+
+- With "Require API key" on, `GET /v1/models` on the live listener now needs a valid proxy key too (401 otherwise, upstream not contacted); `/healthz` and `/version` stay open.
+
 ### Added
 
 - `HYSHYS_EVENT_RETENTION_DAYS` (default 90): events and their rule hits older than that are deleted (hourly, in batches of 5000), then sessions no event refers to and expired admin sign-in sessions. The in-memory placeholder sessions are capped at 10 000; when full, expired ones go first, then the one with the oldest expiry.
