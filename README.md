@@ -94,6 +94,10 @@ the browser marks `Sec-Fetch-Site: cross-site`, with `403`.
 Detection rules are stored in the database and edited there (through the admin API). The proxy reloads them
 about every second, so a change applies without a restart. Rules that fail to build are logged by name and skipped.
 
+The built-in "Password / secret assignment" rule (`secret_assign`) finds `password=...` and `password: ...`, and also the
+JSON and dict forms (`{"password":"..."}`, `{'password': '...'}`, and the same inside tool call arguments), with
+prefixed key names such as `client_secret`, `db_password` and `x-api-key`. Only the value is replaced.
+
 The Traffic page of the admin UI (`/traffic`) shows what the proxy is doing: a bar chart of requests by status over a chosen time range (1 h to 30 d, or custom), and the events newest first, updating about once a second, with status chips, a text search, and a side panel with the duration, hits and the reason for each failure. It shows metadata only, never prompt text or keys.
 
 ### Rule sets

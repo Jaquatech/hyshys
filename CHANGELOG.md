@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Fixed
+- The built-in secret rule now also finds JSON and dict forms (`{"password":"..."}`, `{\"password\":\"...\"}`, single quotes) and prefixed keys (`client_secret`, `db_password`, `x-api-key`); only the value is replaced.
+
 ## [0.5.1] - 2026-11-26
 
 ### Security
