@@ -152,11 +152,11 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 			_, _, errs := set.Status()
 			return len(errs) > 0
 		},
-		Sessions:    sessions,
-		Hint:        cfg.PlaceholderHint,
-		Log:         st,
-		ClientKeys:  cfg.ClientKeys,
-		KeyFor:      set.KeyFor,
+		Sessions:   sessions,
+		Hint:       cfg.PlaceholderHint,
+		Log:        st,
+		ClientKeys: cfg.ClientKeys,
+		KeyFor:     set.KeyFor,
 		HasKeys: func(client string) bool {
 			for _, c := range cfg.ClientKeys {
 				if c == client {
