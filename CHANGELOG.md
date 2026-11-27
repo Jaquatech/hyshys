@@ -13,6 +13,11 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 - `HYSHYS_EVENT_RETENTION_DAYS` (default 90): events and their rule hits older than that are deleted (hourly, in batches of 5000), then sessions no event refers to and expired admin sign-in sessions. The in-memory placeholder sessions are capped at 10 000; when full, expired ones go first, then the one with the oldest expiry.
 
+### Fixed
+
+- Rules page: hit counts, sparklines and group totals for built-in rules were always 0 (hits are stored under the engine name, not the display name).
+- Rules page: the rule list no longer clips on the right; the enabled switch, sparkline and the group's "hits in 24 h" text stay visible.
+
 ## [0.5.1] - 2026-11-26
 
 ### Security
