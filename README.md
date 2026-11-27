@@ -156,7 +156,7 @@ listeners accept a chat request only when its Bearer token is a valid, active ke
 `{"error":{"message":"a valid API key is required","type":"authentication_error"}}` and a `WWW-Authenticate: Bearer`
 header. That covers a missing key, a wrong or revoked key, and a request that only sends `X-HysHys-Client`. Nothing is
 forwarded and the request body is not read. The refusal is logged as a `rejected` event with the reason
-`api key required` and no client name. `/health`, `/version` and `GET /v1/models` are not affected.
+`api key required` and no client name. `/healthz`, `/version` and `GET /v1/models` are not affected.
 
 Turning the switch on asks for confirmation and shows the number of active database keys; with 0 keys every client is
 locked out unless its keys come from `HYSHYS_CLIENT_KEYS`. The change takes effect within about a second, without a

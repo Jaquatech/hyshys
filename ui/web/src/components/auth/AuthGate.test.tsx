@@ -93,7 +93,7 @@ describe("sign-in gate", () => {
 
     expect(await screen.findByRole("navigation", { name: "Protect" }, { timeout: TIMEOUT })).toBeInTheDocument();
     expect(signedIn).toBe(true);
-    expect(screen.getByRole("heading", { level: 1, name: "Rules" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Rules" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account of alice" })).toBeInTheDocument();
     expect(calls[0]?.body).toEqual({ username: "alice", password: "correct-horse-1" });
   });
