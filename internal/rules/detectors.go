@@ -21,11 +21,11 @@ var (
 	// value in one of four forms, each with its own group: \"..\" (double-encoded), "..", '..' (escapes allowed)
 	// and unquoted. The length check (8 characters) is in keepSecret. RE2 has no backreferences, so a quoted
 	// value ends at the first unescaped quote of its own kind and the closing quote is not matched.
-	secretRe = regexp.MustCompile(`(?i)(?:\b|_)(?:password|passwd|pwd|secret|token|api[_-]?key)\b(?:\\?["'])?[ \t]*[:=][ \t]*(?:\\"((?:[^\\\n]|\\[^"\n])*)\\"|"((?:[^"\\\n]|\\.)*)|'((?:[^'\\\n]|\\.)*)|([^\s"',;]+))`)
-	ibanRe       = regexp.MustCompile(`\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b`)
-	cardRe       = regexp.MustCompile(`\b\d(?:[ -]?\d){12,18}\b`)
-	hetuRe       = regexp.MustCompile(`\b\d{6}[-+A-FU-Y]\d{3}[0-9A-FHJ-NPR-Y]\b`)
-	ytunnusRe    = regexp.MustCompile(`\b\d{7}-\d\b`)
+	secretRe  = regexp.MustCompile(`(?i)(?:\b|_)(?:password|passwd|pwd|secret|token|api[_-]?key)\b(?:\\?["'])?[ \t]*[:=][ \t]*(?:\\"((?:[^\\\n]|\\[^"\n])*)\\"|"((?:[^"\\\n]|\\.)*)|'((?:[^'\\\n]|\\.)*)|([^\s"',;]+))`)
+	ibanRe    = regexp.MustCompile(`\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b`)
+	cardRe    = regexp.MustCompile(`\b\d(?:[ -]?\d){12,18}\b`)
+	hetuRe    = regexp.MustCompile(`\b\d{6}[-+A-FU-Y]\d{3}[0-9A-FHJ-NPR-Y]\b`)
+	ytunnusRe = regexp.MustCompile(`\b\d{7}-\d\b`)
 )
 
 // hetuChecks maps n mod 31 to the check character of a Finnish personal ID (n = the 9 digits as a number).
