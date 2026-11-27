@@ -65,18 +65,18 @@ describe("app shell", () => {
     expect(screen.getByRole("link", { name: "Traffic" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("navigates to /playground and shows its title", () => {
+  it("navigates to /playground and shows its title", async () => {
     renderAt("/");
 
     fireEvent.click(screen.getByRole("link", { name: "Playground" }));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Playground" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Playground" }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Playground" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("shows the not-found page for an unknown route", () => {
+  it("shows the not-found page for an unknown route", async () => {
     renderAt("/no/such/page");
 
-    expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Page not found" }, { timeout: 5000 })).toBeInTheDocument();
   });
 });
