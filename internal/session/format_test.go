@@ -1,6 +1,7 @@
 package session
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -14,9 +15,14 @@ func TestValidFormat(t *testing.T) {
 	}{
 		{"default", DefaultFormat, true},
 		{"brackets", "[[{LABEL}_{N}]]", true},
-		{"no prefix", "{LABEL}_{N}", true},
-		{"forty characters", "{LABEL}" + strings.Repeat("x", 40-len("{LABEL}{N}")) + "{N}", true},
-		{"forty one characters", "{LABEL}" + strings.Repeat("x", 41-len("{LABEL}{N}")) + "{N}", false},
+		{"no prefix with closing character", "{LABEL}_{N}>", true},
+		{"number last", "{LABEL}_{N}", false},
+		{"label and number only", "EMAIL{N}{LABEL}", true},
+		{"number last after text", "EMAIL{N}", false},
+		{"braces", "{{{LABEL}_{N}}}", true},
+		{"number first", "{N}{LABEL}", true},
+		{"forty characters", "{LABEL}" + strings.Repeat("x", 40-len("{LABEL}{N}>")) + "{N}>", true},
+		{"forty one characters", "{LABEL}" + strings.Repeat("x", 41-len("{LABEL}{N}>")) + "{N}>", false},
 		{"non-ascii counts characters", "«{LABEL}_{N}»" + strings.Repeat("é", 40-len("«{LABEL}_{N}»")), true},
 		{"missing label", "<_{N}>", false},
 		{"missing number", "<{LABEL}>", false},
@@ -101,11 +107,8 @@ func TestRestoreWithCustomFormat(t *testing.T) {
 }
 
 func TestRestoreWithFormatWithoutPrefix(t *testing.T) {
-	s, err := NewStoreWithFormat(time.Hour, nil, "{LABEL}_{N}")
-	if err != nil {
-		t.Fatalf("NewStoreWithFormat: %v", err)
-	}
-	x := s.Get("a")
+	// ValidFormat rejects this format now; the session is built directly to keep Restore working for it.
+	x := newFormatSession("{LABEL}_{N}")
 	ph := x.Placeholder("EMAIL", "a@b.fi")
 	if ph != "EMAIL_1" {
 		t.Fatalf("placeholder = %q, want EMAIL_1", ph)
@@ -116,7 +119,7 @@ func TestRestoreWithFormatWithoutPrefix(t *testing.T) {
 }
 
 func TestNewStoreWithFormatRejectsInvalidFormat(t *testing.T) {
-	for _, format := range []string{"<EMAIL>", "<{LABEL} {N}>", ""} {
+	for _, format := range []string{"<EMAIL>", "<{LABEL} {N}>", "", "{LABEL}_{N}", "EMAIL{N}"} {
 		if s, err := NewStoreWithFormat(time.Hour, nil, format); err == nil || s != nil {
 			t.Errorf("NewStoreWithFormat(%q) = %v, %v; want an error", format, s, err)
 		}
@@ -150,5 +153,64 @@ func TestDetachedSessionIsNotKept(t *testing.T) {
 	}
 	if live.Len() != 1 {
 		t.Fatalf("live session has %d pairs, want 1", live.Len())
+	}
+}
+
+// restoreTwelve fills x with twelve EMAIL values and checks that every placeholder restores to its own value.
+// The index is dropped before each run, so every run builds its replacer from a new map order.
+func restoreTwelve(t *testing.T, x *Session, runs int) {
+	t.Helper()
+	var phs [13]string
+	for n := 1; n <= 12; n++ {
+		phs[n] = x.Placeholder("EMAIL", fmt.Sprintf("user%d@x.fi", n))
+	}
+	for run := 0; run < runs; run++ {
+		x.mu.Lock()
+		x.index = nil
+		x.mu.Unlock()
+		for n := 1; n <= 12; n++ {
+			want := "a " + fmt.Sprintf("user%d@x.fi", n) + " b"
+			if got := x.Restore("a " + phs[n] + " b"); got != want {
+				t.Fatalf("run %d: Restore(%q) = %q, want %q", run, phs[n], got, want)
+			}
+		}
+	}
+}
+
+func TestRestoreLongestPlaceholderWins(t *testing.T) {
+	s, err := NewStoreWithFormat(time.Hour, nil, "[[{LABEL}_{N}]]")
+	if err != nil {
+		t.Fatalf("NewStoreWithFormat: %v", err)
+	}
+	restoreTwelve(t, s.Get("a"), 50)
+}
+
+func TestRestoreLongestPlaceholderWinsWithoutClosingCharacter(t *testing.T) {
+	// ValidFormat rejects this format; the session is built directly.
+	restoreTwelve(t, newFormatSession("{LABEL}_{N}"), 50)
+}
+
+func TestStreamRestorerPicksLongestPlaceholder(t *testing.T) {
+	for _, format := range []string{"[[{LABEL}_{N}]]", "<{LABEL}_{N}>", "{LABEL}_{N}"} {
+		x := newFormatSession(format)
+		var phs [13]string
+		for n := 1; n <= 12; n++ {
+			phs[n] = x.Placeholder("EMAIL", fmt.Sprintf("user%d@x.fi", n))
+		}
+		for run := 0; run < 20; run++ {
+			x.mu.Lock()
+			x.index = nil
+			x.mu.Unlock()
+			r := x.NewStreamRestorer()
+			var out strings.Builder
+			text := "x " + phs[10] + " y " + phs[1] + " z " + phs[12] + "."
+			for _, ch := range text { // one character per event
+				out.WriteString(r.Write(string(ch)))
+			}
+			out.WriteString(r.Flush())
+			if want := "x user10@x.fi y user1@x.fi z user12@x.fi."; out.String() != want {
+				t.Fatalf("format %q run %d: stream = %q, want %q", format, run, out.String(), want)
+			}
+		}
 	}
 }
