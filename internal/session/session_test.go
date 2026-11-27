@@ -174,6 +174,56 @@ func TestPurge(t *testing.T) {
 	}
 }
 
+func TestMaxSessionsEvictsOldest(t *testing.T) {
+	c := newClock()
+	s := NewStore(time.Hour, c.now)
+	s.SetMaxSessions(3)
+	for _, id := range []string{"a", "b", "c"} {
+		s.Get(id)
+		c.advance(time.Second)
+	}
+	s.Get("d")
+	if got := s.Len(); got != 3 {
+		t.Fatalf("Len() = %d, want 3", got)
+	}
+	s.mu.Lock()
+	_, hasA := s.sessions["a"]
+	_, hasD := s.sessions["d"]
+	s.mu.Unlock()
+	if hasA || !hasD {
+		t.Fatalf("oldest not evicted: hasA=%v hasD=%v", hasA, hasD)
+	}
+}
+
+func TestMaxSessionsPurgesExpiredFirst(t *testing.T) {
+	c := newClock()
+	s, err := NewStoreWithOptions(10*time.Minute, c.now, DefaultFormat, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Get("old1")
+	s.Get("old2")
+	c.advance(11 * time.Minute)
+	s.Get("fresh")
+	s.Get("new") // full: both expired go, fresh stays
+	if got := s.Len(); got != 2 {
+		t.Fatalf("Len() = %d, want 2", got)
+	}
+	s.mu.Lock()
+	_, hasOld := s.sessions["old1"]
+	_, hasFresh := s.sessions["fresh"]
+	s.mu.Unlock()
+	if hasOld || !hasFresh {
+		t.Fatalf("expired not evicted first: hasOld=%v hasFresh=%v", hasOld, hasFresh)
+	}
+}
+
+func TestDefaultMaxSessions(t *testing.T) {
+	if got := NewStore(time.Hour, nil).max; got != 10000 {
+		t.Fatalf("default max = %d, want 10000", got)
+	}
+}
+
 func TestConcurrentPlaceholder(t *testing.T) {
 	s := NewStore(time.Hour, nil)
 	x := s.Get("a")
