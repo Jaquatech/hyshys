@@ -13,6 +13,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 - `HYSHYS_EVENT_RETENTION_DAYS` (default 90): events and their rule hits older than that are deleted (hourly, in batches of 5000), then sessions no event refers to and expired admin sign-in sessions. The in-memory placeholder sessions are capped at 10 000; when full, expired ones go first, then the one with the oldest expiry.
 
+### Changed
+
+- Rule engine is about 4 times faster on large texts (1 MB, sparse PII: 258 ms to 59 ms): from 32 KiB each rule's candidates are searched concurrently, and the email and IPv4 rules scan only the windows around `@` and digit-dot-digit. Matches are unchanged.
+
 ### Fixed
 
 - Restore picks the longest placeholder when two match at one position (`EMAIL_10` was often restored as the value of `EMAIL_1` plus "0" with a format like `{LABEL}_{N}`). `HYSHYS_PLACEHOLDER_FORMAT` must now end with a character after `{N}`, so `{LABEL}_{N}` is rejected at startup; `<{LABEL}_{N}>` and `[[{LABEL}_{N}]]` are fine.
