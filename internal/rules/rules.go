@@ -10,7 +10,8 @@ import (
 // Prefilter is an optional cheap check on the whole text; when it returns false the rule is
 // skipped without running Re. It must return false only if Re cannot match the text.
 // Group, when above 0, makes the match the span of that capture group of Re (so a rule can
-// replace only the value and keep the key around it). A match whose group did not participate is skipped.
+// replace only the value and keep the key around it). GroupTo, when above Group, lists alternative groups: the
+// first group in Group..GroupTo that took part is used. A match where none did is skipped.
 type Rule struct {
 	Name      string         // e.g. "email"
 	Label     string         // placeholder label, e.g. "EMAIL"
@@ -18,6 +19,7 @@ type Rule struct {
 	Keep      func(match string) bool
 	Prefilter func(text string) bool
 	Group     int // 0 = the whole match; n > 0 = the span of capture group n
+	GroupTo   int // 0 = only Group; else the last of the alternative groups Group..GroupTo
 
 	// Anchor, when not 0, is a byte every match of Re contains. With Class it lets Find search only
 	// the windows around the anchors in a large text (see windowSpans). Class reports the bytes that can
@@ -40,10 +42,12 @@ func (r Rule) spans(text string) [][]int {
 	}
 	var spans [][]int
 	for _, loc := range r.Re.FindAllStringSubmatchIndex(text, -1) {
-		if 2*r.Group+1 >= len(loc) || loc[2*r.Group] < 0 {
-			continue
+		for g := r.Group; g <= max(r.Group, r.GroupTo) && 2*g+1 < len(loc); g++ {
+			if loc[2*g] >= 0 {
+				spans = append(spans, loc[2*g:2*g+2])
+				break
+			}
 		}
-		spans = append(spans, loc[2*r.Group:2*r.Group+2])
 	}
 	return spans
 }
