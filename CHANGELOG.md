@@ -8,6 +8,22 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ### Security
 
 - A client that has proxy keys (database or `HYSHYS_CLIENT_KEYS`) can no longer be named with the `X-HysHys-Client` header alone: without its key the request is treated as unnamed (the `default` rule set, the anonymous session, an empty client in the event). Before, anyone could send the header and get that client's smaller rule set.
+- With "Require API key" on, `GET /v1/models` on the live listener now needs a valid proxy key too (401 otherwise, upstream not contacted); `/healthz` and `/version` stay open.
+
+### Added
+
+- `HYSHYS_EVENT_RETENTION_DAYS` (default 90): events and their rule hits older than that are deleted (hourly, in batches of 5000), then sessions no event refers to and expired admin sign-in sessions. The in-memory placeholder sessions are capped at 10 000; when full, expired ones go first, then the one with the oldest expiry.
+
+### Changed
+
+- Rule engine is about 4 times faster on large texts (1 MB, sparse PII: 258 ms to 59 ms): from 32 KiB each rule's candidates are searched concurrently, and the email and IPv4 rules scan only the windows around `@` and digit-dot-digit. Matches are unchanged.
+
+### Fixed
+
+- Restore picks the longest placeholder when two match at one position (`EMAIL_10` was often restored as the value of `EMAIL_1` plus "0" with a format like `{LABEL}_{N}`). `HYSHYS_PLACEHOLDER_FORMAT` must now end with a character after `{N}`, so `{LABEL}_{N}` is rejected at startup; `<{LABEL}_{N}>` and `[[{LABEL}_{N}]]` are fine.
+- Rules page: hit counts, sparklines and group totals for built-in rules were always 0 (hits are stored under the engine name, not the display name).
+- Rules page: the rule list no longer clips on the right; the enabled switch, sparkline and the group's "hits in 24 h" text stay visible.
+- The built-in secret rule now also finds JSON and dict forms (`{"password":"..."}`, `{\"password\":\"...\"}`, single quotes) and prefixed keys (`client_secret`, `db_password`, `x-api-key`); only the value is replaced.
 
 ## [0.5.1] - 2026-11-26
 
@@ -19,6 +35,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Fixed
 
+- Inspector: the matches table says where a match sits in words (`user field`, `message 2 name`, `message 1 tool call 2 arguments`, `message 1 function call arguments`); a `user` match no longer shows as "message 0".
 - Replies: a placeholder in tool call arguments is also restored when `<`, `>`, `&` or non-ASCII characters of it are written as `\uXXXX` (what Go's `json.Marshal` produces for `<` and `>`), streamed too, also when split inside an escape; `\\u003c` stays literal text.
 - Requests: values in tool call arguments written with escapes (`\uXXXX`, `\/`, `\"`, `\\`) are now found by the rules as if written literally, and restore exactly; arguments without a match are forwarded byte for byte.
 - Replies now get their placeholders restored in tool call arguments (`tool_calls[].function.arguments`, legacy `function_call.arguments`), `refusal` and the text parts of array `content`, so an agent runs its tool with the real value. Values are escaped for the inner JSON, so arguments that parsed before still parse. Streamed replies restore the same fields in `delta`, also when a placeholder is split across events; held argument text is written before the event with `finish_reason`.

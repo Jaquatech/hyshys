@@ -50,7 +50,7 @@ var forwardedHeaders = []string{"Authorization", "Content-Type", "Accept", "Open
 
 var errTooLarge = errors.New("upstream response too large")
 
-// rejectNoKey answers a chat request without a valid proxy key while the "Require API key" switch is on.
+// rejectNoKey answers a chat or model list request without a valid proxy key while the "Require API key" switch is on.
 // The event carries no client name: an unidentified request has none.
 var rejectNoKey = rejection{http.StatusUnauthorized, "authentication_error", "a valid API key is required", "rejected", "api key required"}
 
@@ -294,7 +294,13 @@ func (h *handler) reject(w http.ResponseWriter, start time.Time, who identity, m
 }
 
 func (h *handler) models(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.forward(h.o.Client, r, h.resolve(r), http.MethodGet, modelsPath, nil)
+	start := h.o.Now()
+	who := h.resolve(r)
+	if h.keyRefused(who) {
+		h.reject(w, start, identity{}, "", rejectNoKey)
+		return
+	}
+	resp, err := h.forward(h.o.Client, r, who, http.MethodGet, modelsPath, nil)
 	if err != nil {
 		writeUnreachable(w)
 		return

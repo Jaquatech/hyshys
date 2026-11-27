@@ -10,7 +10,8 @@ import (
 // Prefilter is an optional cheap check on the whole text; when it returns false the rule is
 // skipped without running Re. It must return false only if Re cannot match the text.
 // Group, when above 0, makes the match the span of that capture group of Re (so a rule can
-// replace only the value and keep the key around it). A match whose group did not participate is skipped.
+// replace only the value and keep the key around it). GroupTo, when above Group, lists alternative groups: the
+// first group in Group..GroupTo that took part is used. A match where none did is skipped.
 type Rule struct {
 	Name      string         // e.g. "email"
 	Label     string         // placeholder label, e.g. "EMAIL"
@@ -18,6 +19,15 @@ type Rule struct {
 	Keep      func(match string) bool
 	Prefilter func(text string) bool
 	Group     int // 0 = the whole match; n > 0 = the span of capture group n
+	GroupTo   int // 0 = only Group; else the last of the alternative groups Group..GroupTo
+
+	// Anchor, when not 0, is a byte every match of Re contains. With Class it lets Find search only
+	// the windows around the anchors in a large text (see windowSpans). Class reports the bytes that can
+	// be part of a match; AnchorOK, when set, filters anchor positions (every match must contain an
+	// anchor position it accepts). All must hold for the window search to equal a full scan; Group must be 0.
+	Anchor   byte
+	Class    func(c byte) bool
+	AnchorOK func(text string, i int) bool
 }
 
 // mayMatch reports whether the rule's regex needs to run on text.
@@ -32,10 +42,12 @@ func (r Rule) spans(text string) [][]int {
 	}
 	var spans [][]int
 	for _, loc := range r.Re.FindAllStringSubmatchIndex(text, -1) {
-		if 2*r.Group+1 >= len(loc) || loc[2*r.Group] < 0 {
-			continue
+		for g := r.Group; g <= max(r.Group, r.GroupTo) && 2*g+1 < len(loc); g++ {
+			if loc[2*g] >= 0 {
+				spans = append(spans, loc[2*g:2*g+2])
+				break
+			}
 		}
-		spans = append(spans, loc[2*r.Group:2*r.Group+2])
 	}
 	return spans
 }
@@ -60,12 +72,17 @@ func Builtin() []Rule {
 			Label:     "EMAIL",
 			Re:        regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`),
 			Prefilter: prefilterEmail,
+			Anchor:    '@',
+			Class:     emailClass,
 		},
 		{
 			Name:      "ipv4",
 			Label:     "IPV4",
 			Re:        regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b`),
 			Prefilter: prefilterIPv4,
+			Anchor:    '.',
+			Class:     ipv4Class,
+			AnchorOK:  ipv4AnchorOK,
 		},
 		privateKeyRule(),
 		jwtRule(),
@@ -99,30 +116,24 @@ func Builtin() []Rule {
 // A match is accepted only if it does not overlap an already accepted match.
 func Find(text string, rules []Rule) []Match {
 	matches := make([]Match, 0)
-	for _, r := range rules {
-		matches, _, _ = addRule(matches, r, text)
+	for i, res := range findCandidates(text, rules) {
+		matches, _, _ = addRule(matches, rules[i], text, res.cands)
 	}
 	return matches
 }
 
-// addRule runs one rule on text and merges its accepted candidates into accepted, which must be
+// addRule merges the accepted candidates (from Rule.candidates, so regex and Keep already ran) into accepted, which must be
 // sorted by Start and pairwise non-overlapping. It returns the merged slice (sorted by Start), how many
 // candidates passed Keep, and how many of those were accepted. Cost is O(len(accepted) + candidates).
 // Candidates of one rule come in ascending order and do not overlap each other, so a candidate only
 // has to be checked against accepted.
-func addRule(accepted []Match, r Rule, text string) ([]Match, int, int) {
-	if !r.mayMatch(text) {
-		return accepted, 0, 0
-	}
+func addRule(accepted []Match, r Rule, text string, cands []candidate) ([]Match, int, int) {
 	var added []Match
 	candidates := 0
 	next := 0 // accepted[:next] ends at or before the current candidate, and so before every later one
-	for _, loc := range r.spans(text) {
-		start, end := loc[0], loc[1]
+	for _, c := range cands {
+		start, end := c.start, c.end
 		value := text[start:end]
-		if r.Keep != nil && !r.Keep(value) {
-			continue
-		}
 		candidates++
 		for next < len(accepted) && accepted[next].End <= start {
 			next++

@@ -77,6 +77,32 @@ sub-benchmark (`text_has_all_placeholders`, `text_has_no_placeholders`); the tex
 Only one run per benchmark, and the 1 MB and 5 MB runs take four or fewer iterations, so expect noise of
 several percent. `PlaceholderMany` moved by about 3% with no change to its code, which gives a rough idea of the noise.
 
+### After fx09
+
+Concurrent candidate search (texts of 32 KiB and more run each rule's regex in up to `GOMAXPROCS`
+goroutines; the priority merge stays sequential) and anchor windows for `email` (`@`) and `ipv4` (`.` with a
+digit on each side). Same command, one run with `-benchmem`. Machine: Intel Core i7-14700KF (20 cores,
+28 threads, `GOMAXPROCS` 28), Windows 10, Go 1.27.4. Compare with the same rows of "After p6b" (same machine).
+
+| Benchmark | Size | ns/op | MB/s | B/op | allocs/op |
+|---|---|---:|---:|---:|---:|
+| `FindLarge` | 100KB/sparse | 5,797,953 | 17.66 | 49,346 | 273 |
+| `FindLarge` | 100KB/dense | 7,250,529 | 14.12 | 1,632,705 | 8,972 |
+| `FindLarge` | 1MB/sparse | 58,766,932 | 17.77 | 371,492 | 1,928 |
+| `FindLarge` | 1MB/dense | 69,402,250 | 15.11 | 18,505,315 | 89,544 |
+| `FindLarge` | 5MB/sparse | 289,883,250 | 18.09 | 1,600,162 | 8,939 |
+| `FindLargeClean` | 1MB (no PII) | 1,153,008 | 909.43 | 1,273 | 16 |
+| `FindLargeClean` | 5MB (no PII) | 5,388,078 | 973.05 | 1,285 | 16 |
+| `LiveLarge` | 100KB/dense body | 14,344,290 | 7.25 | 6,669,070 | 9,512 |
+| `LiveLarge` | 1MB/dense body | 117,452,444 | 9.06 | 77,065,574 | 90,026 |
+
+`FindLarge 1MB/sparse` is about 4.4 times faster (258 ms to 59 ms), `1MB/dense` about 4.5 times (313 ms to 69 ms).
+Wall time is now the slowest single rule (`secret_assign`, about 43 ms on 1 MB), so the anchor windows mostly save CPU
+(email and ipv4 no longer scan the whole text) rather than wall time on a machine with free cores. The windows are
+widened from each anchor over bytes that can be part of a match, so a match never crosses a window edge and the result
+equals a full scan (see `windowSpans`). The race detector needs cgo and a C compiler, which this machine does not have;
+run `go test -race ./internal/rules` where one is available.
+
 ## Findings
 
 - **Dense PII is linear now.** The quadratic `overlaps` scan is gone. Each rule now merges its accepted
