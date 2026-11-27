@@ -72,7 +72,7 @@ original values in the reply. Plan: `docs/` and the project plan; Phase 1 brief:
 | `ui/web/src/pages/ConnectPage.tsx`, `ui/web/src/components/connect/` | Connect page (`/connect`): copy-ready setup snippets per tool (`snippets.ts`, pure) and `use-first-event.ts` (waits for the first request event). The Clients page lists clients as cards (`components/clients/ClientCards.tsx`; `ClientTable` is removed). |
 
 ## Frontend
-- Stack: Vite, React 18, TypeScript (strict), Tailwind CSS v4 (`@tailwindcss/vite`), react-router-dom v6
+- Stack: Vite, React 18, TypeScript (strict), Tailwind CSS v4 (`@tailwindcss/vite`), react-router-dom v7
   (`BrowserRouter`), shadcn/ui components, lucide-react icons. Tests: vitest + jsdom + Testing Library.
 - Folders: `ui/web/src/{pages,components,components/ui,lib}`. Path alias `@/` maps to `src/`.
 - Run: `npm --prefix ui/web ci` once, then `npm --prefix ui/web run dev` (Vite on its own port, `/api` proxied to

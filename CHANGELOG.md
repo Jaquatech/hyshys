@@ -79,6 +79,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Top bar: the search field is wide and centred; the time window switch moved from the top bar into the Overview page header.
 - Overview: the panels in each row are now equal width (6 + 6 columns) and equal height.
 - Copyright holder in `LICENSE` is now Jan Romppanen.
+- Admin UI pages load on demand (smaller first download).
+- Doc fixes: README names the health route `/healthz`; AGENTS.md names react-router-dom v7.
 
 - The admin UI's build date falls back to the commit date of HEAD when `HYSHYS_BUILT` is not set (`GET /api/version` reports `builtSource`).
 - Updated `@fastify/static` to 10.x and `react-router-dom` to 7.x to fix reported security advisories.
