@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayOrder, groupRules, placeholderExample, sparklinePoints, totalHits } from "./rule-hits";
+import { displayOrder, groupRules, hitKey, placeholderExample, sparklinePoints, totalHits } from "./rule-hits";
 import type { Rule } from "@/lib/types";
 
 const rule = (id: number, name: string, label: string, kind: Rule["kind"] = "builtin"): Rule => ({
@@ -30,6 +30,18 @@ describe("rule hits helpers", () => {
       ["people", ["Email", "Phone"], 7],
       ["money", ["Card"], 0],
       ["custom", ["Acme"], 7],
+    ]);
+  });
+
+  it("keys a built-in by its engine name (pattern) and a custom rule by its name", () => {
+    const email: Rule = { id: 1, name: "Email address", kind: "builtin", pattern: "email", label: "EMAIL", enabled: true };
+    const custom: Rule = { id: 9, name: "Project codes", kind: "regex", pattern: "PROJ-\\d+", label: "PROJECT", enabled: true };
+    expect(hitKey(email)).toBe("email");
+    expect(hitKey(custom)).toBe("Project codes");
+    const groups = groupRules([email, custom], { email: [1, 2], "Project codes": [4] });
+    expect(groups.map((g) => [g.group.id, g.hits])).toEqual([
+      ["people", 3],
+      ["custom", 4],
     ]);
   });
 

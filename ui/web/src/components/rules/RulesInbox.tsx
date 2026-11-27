@@ -14,7 +14,7 @@ import { deleteRule, listRules, updateRule } from "@/lib/api";
 import { RuleStats } from "@/components/rules/RuleStats";
 import { listRuleSets, type RuleSet } from "@/lib/api-rule-sets";
 import { duplicateRule, getRuleHits, listBuiltinRules, type BuiltinRule, type RuleHits } from "@/lib/api-rules";
-import { displayOrder } from "@/lib/rule-hits";
+import { displayOrder, hitKey } from "@/lib/rule-hits";
 import type { Rule, RuleCreate } from "@/lib/types";
 import { errorMessage } from "@/lib/utils";
 
@@ -294,7 +294,7 @@ export function RulesInbox() {
         </p>
       )}
       {editor}
-      {selected !== null && <RuleStats rule={selected} series={hits[selected.name]} sets={ruleSets} />}
+      {selected !== null && <RuleStats rule={selected} series={hits[hitKey(selected)]} sets={ruleSets} />}
     </div>
   );
 

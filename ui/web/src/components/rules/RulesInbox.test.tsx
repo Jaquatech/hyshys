@@ -20,9 +20,10 @@ const BUILTINS = [
 // The stub matches the whole URL, query included.
 const HITS_ROUTE = "GET /api/rules/hits?hours=24&buckets=12";
 
-// Hits per rule name over 24 h in 12 buckets: Email 12, Project codes 1, the others none.
+// Hits over 24 h in 12 buckets, keyed as the proxy writes them: the engine name for a built-in (`email`), the
+// display name for a custom rule. Email 12, Project codes 1, the others none.
 const HITS = {
-  Email: [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6],
+  email: [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6],
   "Project codes": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
 };
 
@@ -107,6 +108,7 @@ describe("RulesInbox list", () => {
     expect(await within(people).findByText("12 hits in 24 h")).toBeInTheDocument();
     expect(within(people).getByRole("img", { name: "12 hits in 24 hours" })).toBeInTheDocument();
     expect(within(people).getByText("<EMAIL_1>")).toBeInTheDocument();
+    expect((await list()).className).toContain("min-w-0");
     const money = screen.getByRole("group", { name: "Money" });
     expect(within(money).getByText("0 hits in 24 h")).toBeInTheDocument();
     expect(within(money).getByRole("img", { name: "0 hits in 24 hours" })).toBeInTheDocument();

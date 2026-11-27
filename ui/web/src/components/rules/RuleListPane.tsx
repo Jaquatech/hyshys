@@ -8,7 +8,7 @@ import { Sparkline } from "@/components/rules/Sparkline";
 import { Switch } from "@/components/ui/switch";
 import { Token } from "@/components/ui/token";
 import type { RuleHits } from "@/lib/api-rules";
-import { groupRules, placeholderExample } from "@/lib/rule-hits";
+import { groupRules, hitKey, placeholderExample } from "@/lib/rule-hits";
 import type { Rule, RuleKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -92,7 +92,7 @@ export function RuleListPane({
   };
 
   return (
-    <section aria-label="Rules" className="grid content-start gap-3">
+    <section aria-label="Rules" className="grid min-w-0 content-start gap-3">
       <div className="flex items-center gap-2">
         <Input
           type="search"
@@ -183,14 +183,14 @@ export function RuleListPane({
           aria-label="Rule list"
           tabIndex={0}
           onKeyDown={onKeyDown}
-          className="grid max-h-[70vh] content-start gap-0.5 overflow-y-auto rounded-lg border border-border bg-card p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid max-h-[70vh] min-w-0 content-start gap-0.5 overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-card p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {groupRules(rules, hits).map(({ group, rules: members, hits: groupHits }) => (
-            <div key={group.id} role="group" aria-label={group.name} className="grid content-start gap-0.5">
-              <div className="flex items-center gap-2 px-2.5 pb-1 pt-2.5 text-xs text-muted-foreground">
-                <span aria-hidden className="size-2 rounded-full" style={{ background: group.color }} />
-                <span className="font-semibold uppercase tracking-wide">{group.name}</span>
-                <span className="ml-auto tabular-nums">
+            <div key={group.id} role="group" aria-label={group.name} className="grid min-w-0 content-start gap-0.5">
+              <div className="flex min-w-0 items-center gap-2 px-2.5 pb-1 pt-2.5 text-xs text-muted-foreground">
+                <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: group.color }} />
+                <span className="min-w-0 truncate font-semibold uppercase tracking-wide">{group.name}</span>
+                <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
                   {groupHits.toLocaleString("en")} {groupHits === 1 ? "hit" : "hits"} in 24 h
                 </span>
               </div>
@@ -208,7 +208,7 @@ export function RuleListPane({
                       !rule.enabled && "opacity-60",
                     )}
                   >
-                    <span onClick={(e) => e.stopPropagation()}>
+                    <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         aria-label={`Select ${rule.name}`}
@@ -224,8 +224,8 @@ export function RuleListPane({
                         <Badge variant={KIND_VARIANT[rule.kind]}>{KIND_TEXT[rule.kind]}</Badge>
                       </div>
                     </div>
-                    <Sparkline series={hits[rule.name]} />
-                    <span onClick={(e) => e.stopPropagation()}>
+                    <Sparkline series={hits[hitKey(rule)]} />
+                    <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
                       <Switch
                         aria-label={`Enabled: ${rule.name}`}
                         checked={rule.enabled}

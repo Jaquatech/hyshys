@@ -20,6 +20,7 @@ func TestPlaceholderFormatFromEnv(t *testing.T) {
 		{name: "missing number", value: "<{LABEL}>", wantErr: true},
 		{name: "missing label", value: "<{N}>", wantErr: true},
 		{name: "whitespace", value: "<{LABEL} {N}>", wantErr: true},
+		{name: "number last", value: "{LABEL}_{N}", wantErr: true},
 		{name: "too long", value: "{LABEL}" + strings.Repeat("x", 40) + "{N}", wantErr: true},
 	}
 	for _, tt := range tests {

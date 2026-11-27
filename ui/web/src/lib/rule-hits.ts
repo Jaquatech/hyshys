@@ -4,6 +4,12 @@ import type { Rule } from "@/lib/types";
 
 // Pure helpers for the Rules page: the sparkline, totals and the grouping by kind (same map as the Overview).
 
+// The key of a rule in the hits map: the proxy writes the engine name for a built-in (the rule's pattern) and the
+// display name for a custom rule.
+export function hitKey(rule: Pick<Rule, "kind" | "pattern" | "name">): string {
+  return rule.kind === "builtin" ? rule.pattern : rule.name;
+}
+
 export function totalHits(series: readonly number[] | undefined): number {
   return series === undefined ? 0 : series.reduce((sum, n) => sum + n, 0);
 }
@@ -35,7 +41,7 @@ export interface RuleGroup {
 export function groupRules(rules: readonly Rule[], hits: RuleHits): RuleGroup[] {
   return LABEL_GROUPS.map((group) => {
     const members = rules.filter((rule) => groupOf(rule.label) === group.id);
-    return { group, rules: members, hits: members.reduce((sum, rule) => sum + totalHits(hits[rule.name]), 0) };
+    return { group, rules: members, hits: members.reduce((sum, rule) => sum + totalHits(hits[hitKey(rule)]), 0) };
   }).filter((g) => g.rules.length > 0);
 }
 

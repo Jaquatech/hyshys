@@ -48,7 +48,7 @@ in place. Request formats other than OpenAI-style chat completions and detection
 
    ```powershell
    $body = @{ model = 'llama3.2'; messages = @(@{ role = 'user'; content = 'Mail jan@example.fi' }) } | ConvertTo-Json -Depth 5
-   Invoke-RestMethod -Uri http://127.0.0.1:8790/v1/chat/completions -Method Post -ContentType 'application/json' -Body $body -Headers @{ Authorization = 'Bearer <proxy key>' }
+   Invoke-RestMethod -Uri http://127.0.0.1:8790/v1/chat/completions -Method Post -ContentType 'application/json' -Body $body -Headers @{ Authorization = 'Bearer hh_example_not_a_real_key' }
    ```
 
    Add an `Authorization` header to the live example too if your upstream needs one. The debug payload is the cleaned messages
@@ -79,7 +79,11 @@ in place. Request formats other than OpenAI-style chat completions and detection
 
 Settings come from `HYSHYS_*` environment variables, or from `.env` when a variable is not set: `HYSHYS_ADDR`,
 `HYSHYS_DEBUG_ADDR`, `HYSHYS_UPSTREAM` (default `https://api.openai.com`), `HYSHYS_DB` (default `hyshys.db`),
-`HYSHYS_DEBUG_RETENTION_HOURS` (default `24`), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
+`HYSHYS_DEBUG_RETENTION_HOURS` (default `24`), `HYSHYS_EVENT_RETENTION_DAYS` (default `90`: events and their rule
+hits older than this are deleted, checked hourly, together with sessions no event refers to and expired admin sign-in
+sessions), `HYSHYS_PLACEHOLDER_FORMAT` (default `<{LABEL}_{N}>`; must contain `{LABEL}` and `{N}`, at most 40 characters, no
+whitespace, and must end with a character after `{N}`, so `[[{LABEL}_{N}]]` is fine and `{LABEL}_{N}` is rejected at
+startup), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
 the live listener adds a system message that tells the model to keep placeholders such as `<EMAIL_1>` intact when it
 replaced something in the request; a client can switch it off per request with the header `X-HysHys-Hint: off`.
 `HYSHYS_CLIENT_KEYS` maps proxy keys to client names (`key=client`, comma-separated); a request whose Bearer token matches
@@ -153,12 +157,13 @@ who can reach the proxy, unless "Require API key" is on.
 
 The Clients page has a "Require API key" switch, stored in the `settings` table as `require_api_key` (`1` on, `0` off;
 no row means off). It is off by default, so nothing changes until it is turned on. When it is on, the live and debug
-listeners accept a chat request only when its Bearer token is a valid, active key (a database key or a
-`HYSHYS_CLIENT_KEYS` key). Any other chat request is refused with HTTP 401, the body
+listeners accept a chat request, and the live listener a model list request (`/v1/chat/completions`, `/v1/models`),
+only when its Bearer token is a valid, active key (a database key or a `HYSHYS_CLIENT_KEYS` key). Any other such
+request is refused with HTTP 401, the body
 `{"error":{"message":"a valid API key is required","type":"authentication_error"}}` and a `WWW-Authenticate: Bearer`
 header. That covers a missing key, a wrong or revoked key, and a request that only sends `X-HysHys-Client`. Nothing is
 forwarded and the request body is not read. The refusal is logged as a `rejected` event with the reason
-`api key required` and no client name. `/health`, `/version` and `GET /v1/models` are not affected.
+`api key required` and no client name. `/healthz` and `/version` stay open and need no key.
 
 Turning the switch on asks for confirmation and shows the number of active database keys; with 0 keys every client is
 locked out unless its keys come from `HYSHYS_CLIENT_KEYS`. The change takes effect within about a second, without a
