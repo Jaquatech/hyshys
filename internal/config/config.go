@@ -25,6 +25,9 @@ type Config struct {
 	UpstreamKey string
 	// AllowedHosts (HYSHYS_ALLOWED_HOSTS) are extra Host names the listeners accept, lower case.
 	AllowedHosts []string
+	// OnRuleError (HYSHYS_ON_RULE_ERROR): "warn" (default) forwards despite rule build errors, "block" refuses
+	// live chat requests while the rule snapshot has build errors.
+	OnRuleError string
 }
 
 // errAllowedHosts never echoes the variable's value.
@@ -88,6 +91,15 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("HYSHYS_PLACEHOLDER_HINT must be on or off")
 	}
 
+	onRuleError := "warn"
+	switch v := strings.ToLower(strings.TrimSpace(getenv("HYSHYS_ON_RULE_ERROR"))); v {
+	case "":
+	case "warn", "block":
+		onRuleError = v
+	default:
+		return Config{}, errors.New("HYSHYS_ON_RULE_ERROR must be warn or block")
+	}
+
 	clientKeys, err := parseClientKeys(getenv("HYSHYS_CLIENT_KEYS"))
 	if err != nil {
 		return Config{}, err
@@ -107,7 +119,8 @@ func Load(getenv func(string) string) (Config, error) {
 		DebugRetention:  time.Duration(hours) * time.Hour,
 		EventRetention:  time.Duration(days) * 24 * time.Hour,
 		PlaceholderHint: hint,
-		ClientKeys:      clientKeys,
+		OnRuleError:     onRuleError,
+		ClientKeys:     clientKeys,
 		UpstreamKey:     strings.TrimSpace(getenv("HYSHYS_UPSTREAM_KEY")),
 	}
 	if cfg.LiveAddr == cfg.DebugAddr {

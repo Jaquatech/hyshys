@@ -21,6 +21,7 @@ func TestLoad(t *testing.T) {
 		EventRetention:  90 * 24 * time.Hour,
 		PlaceholderHint: true,
 		ClientKeys:      map[string]string{},
+		OnRuleError:     "warn",
 	}
 
 	tests := []struct {
@@ -153,6 +154,22 @@ func TestLoad(t *testing.T) {
 			env:        map[string]string{"HYSHYS_PLACEHOLDER_HINT": "maybe"},
 			wantErr:    true,
 			wantErrHas: "HYSHYS_PLACEHOLDER_HINT must be on or off",
+		},
+		{
+			name: "on rule error block",
+			env:  map[string]string{"HYSHYS_ON_RULE_ERROR": "block"},
+			want: func() Config { c := defaults; c.OnRuleError = "block"; return c }(),
+		},
+		{
+			name: "on rule error warn",
+			env:  map[string]string{"HYSHYS_ON_RULE_ERROR": "warn"},
+			want: defaults,
+		},
+		{
+			name:       "on rule error unknown value is an error",
+			env:        map[string]string{"HYSHYS_ON_RULE_ERROR": "maybe"},
+			wantErr:    true,
+			wantErrHas: "HYSHYS_ON_RULE_ERROR",
 		},
 		{
 			name: "client keys: spaces trimmed, two keys for one client",

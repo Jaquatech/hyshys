@@ -30,6 +30,8 @@ type RuleStatus struct {
 	Version int64    `json:"version"`
 	Loaded  int      `json:"loaded"`
 	Errors  []string `json:"errors"`
+	// Mode is HYSHYS_ON_RULE_ERROR: "warn" or "block".
+	Mode string `json:"mode,omitempty"`
 }
 
 // rulesTestRequest is the body of POST /rules/test. Rules nil (missing or null) means the saved rules.
@@ -128,6 +130,7 @@ func (h *handler) rulesStatus(w http.ResponseWriter, r *http.Request) {
 		st = h.o.RuleStatus()
 	} else {
 		st.Loaded = len(h.rules())
+		st.Mode = "warn"
 	}
 	if st.Errors == nil {
 		st.Errors = []string{}

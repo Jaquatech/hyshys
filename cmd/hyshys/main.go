@@ -67,6 +67,9 @@ func run() error {
 		return fmt.Errorf("load rules: %w", err)
 	}
 	logRules(set)
+	if _, _, errs := set.Status(); cfg.OnRuleError == "block" && len(errs) > 0 {
+		log.Printf("rules: %d errors, live requests blocked until fixed", len(errs))
+	}
 
 	sessions, err := session.NewStoreWithFormat(sessionTTL, nil, format)
 	if err != nil {
@@ -141,7 +144,14 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 		RuleSource:       set.Rules,
 		RuleSourceFor:    set.RulesFor,
 		RuleSourceForSet: set.RulesForSet,
-		RuleStatus:       func() proxy.RuleStatus { return ruleStatus(set) },
+		RuleStatus:       func() proxy.RuleStatus { return ruleStatus(set, cfg.OnRuleError) },
+		RulesBroken: func() bool {
+			if cfg.OnRuleError != "block" {
+				return false
+			}
+			_, _, errs := set.Status()
+			return len(errs) > 0
+		},
 		Sessions:         sessions,
 		Hint:             cfg.PlaceholderHint,
 		Log:              st,
@@ -158,12 +168,15 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 }
 
 // ruleStatus describes the current rule snapshot for GET /rules/status. Errors is never nil.
-func ruleStatus(set *ruleset.Set) proxy.RuleStatus {
+func ruleStatus(set *ruleset.Set, mode string) proxy.RuleStatus {
 	ver, loaded, errs := set.Status()
 	if errs == nil {
 		errs = []string{}
 	}
-	return proxy.RuleStatus{Version: ver, Loaded: loaded, Errors: errs}
+	if mode == "" {
+		mode = "warn"
+	}
+	return proxy.RuleStatus{Version: ver, Loaded: loaded, Errors: errs, Mode: mode}
 }
 
 // withRoutes adds the health and version routes and mounts the API under /v1/. With tester set, the

@@ -11,6 +11,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Added
 
+- `HYSHYS_ON_RULE_ERROR` (`warn` default, or `block`): with `block`, the live listener refuses chat requests with 503 (`rules_error`, event `rejected` / `rule build error`) while any rule fails to compile, instead of forwarding without that rule. The debug listener and tester keep working; `GET /rules/status` and `GET /api/rules/status` now include `mode`.
 - `HYSHYS_EVENT_RETENTION_DAYS` (default 90): events and their rule hits older than that are deleted (hourly, in batches of 5000), then sessions no event refers to and expired admin sign-in sessions. The in-memory placeholder sessions are capped at 10 000; when full, expired ones go first, then the one with the oldest expiry.
 
 ### Fixed
