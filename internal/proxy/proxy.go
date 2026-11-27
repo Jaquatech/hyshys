@@ -84,6 +84,9 @@ type Options struct {
 	// KeyFor looks up a proxy key issued in the database, by the lowercase hex SHA-256 of its token.
 	// *ruleset.Set satisfies it. Database keys are checked before ClientKeys; nil -> none.
 	KeyFor func(tokenHash string) (ruleset.KeyRef, bool)
+	// HasKeys reports whether a client has proxy keys. A request that names such a client in
+	// X-HysHys-Client without a matching key is treated as unnamed. nil -> always false.
+	HasKeys func(client string) bool
 	// TouchKey sets last_used_at of a database key. nil -> nothing is recorded. It runs in its own goroutine,
 	// at most once a minute per key, and its error is ignored.
 	TouchKey func(id int64) error
@@ -524,7 +527,12 @@ func (h *handler) resolve(r *http.Request) identity {
 			return identity{Client: name, KeyMatched: true}
 		}
 	}
-	return identity{Client: r.Header.Get("X-HysHys-Client")}
+	name := r.Header.Get("X-HysHys-Client")
+	if name != "" && h.o.HasKeys != nil && h.o.HasKeys(name) {
+		// The name belongs to a client that has proxy keys: without its key the header is not trusted.
+		return identity{}
+	}
+	return identity{Client: name}
 }
 
 // databaseKey identifies a request by a key issued in the database and records its use. The token is hashed

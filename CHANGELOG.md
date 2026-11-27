@@ -5,6 +5,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Security
+
+- A client that has proxy keys (database or `HYSHYS_CLIENT_KEYS`) can no longer be named with the `X-HysHys-Client` header alone: without its key the request is treated as unnamed (the `default` rule set, the anonymous session, an empty client in the event). Before, anyone could send the header and get that client's smaller rule set.
+
 ## [0.5.1] - 2026-11-26
 
 ### Security
