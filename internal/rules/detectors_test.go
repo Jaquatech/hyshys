@@ -65,6 +65,21 @@ func TestDetectors(t *testing.T) {
 		{name: "secret word value", text: "token: required", want: nil},
 		{name: "secret empty value", text: "secret=", want: nil},
 		{name: "secret password colon", text: "Password: Correct-Horse-9", want: []string{"secret_assign:Correct-Horse-9"}},
+		{name: "secret json", text: `{"password":"Hunter2!x9"}`, want: []string{"secret_assign:Hunter2!x9"}},
+		{name: "secret json spaced", text: `{"password": "Hunter2!x9", "user": "bob"}`, want: []string{"secret_assign:Hunter2!x9"}},
+		{name: "secret python dict", text: `{'password': 'Hunter2!x9'}`, want: []string{"secret_assign:Hunter2!x9"}},
+		{name: "secret double encoded", text: `{\"password\":\"Hunter2!x9\"}`, want: []string{"secret_assign:Hunter2!x9"}},
+		{name: "secret json api_key", text: `{"api_key": "ab12cd34ef"}`, want: []string{"secret_assign:ab12cd34ef"}},
+		{name: "secret client_secret", text: `{"client_secret":"s3cr3t-value"}`, want: []string{"secret_assign:s3cr3t-value"}},
+		{name: "secret db_password", text: `{"db_password":"Pa55word!"}`, want: []string{"secret_assign:Pa55word!"}},
+		{name: "secret x-api-key header", text: "x-api-key: ab12cd34ef99", want: []string{"secret_assign:ab12cd34ef99"}},
+		{name: "secret access_token", text: `{"access_token":"eyJ0eXAi.abc123"}`, want: []string{"secret_assign:eyJ0eXAi.abc123"}},
+		{name: "secret json escaped quote", text: `{"password":"Hun\"ter2!x9"}`, want: []string{`secret_assign:Hun\"ter2!x9`}},
+		{name: "secret json word", text: `{"password":"required"}`, want: nil},
+		{name: "secret json empty", text: `{"password":""}`, want: nil},
+		{name: "secret json hint key", text: `{"password_hint":"Hunter2!x9"}`, want: nil},
+		{name: "secret json token_count", text: `{"token_count": 1234567890}`, want: []string{"phone:1234567890"}}, // not a secret; only the phone rule sees it
+		{name: "secret json tokens key", text: `{"tokens":"abc12345"}`, want: nil},
 
 		// Behaviour from before the new detectors must still hold.
 		{name: "email with plus", text: "Mail jan.virtanen+x@example.fi, thanks", want: []string{"email:jan.virtanen+x@example.fi"}},
@@ -113,6 +128,22 @@ func TestSecretAssignReplacesValueOnly(t *testing.T) {
 	anonymized := text[:m.Start] + "<" + m.Label + "_1>" + text[m.End:]
 	if anonymized != wantText {
 		t.Fatalf("anonymized = %q, want %q", anonymized, wantText)
+	}
+}
+
+func TestSecretAssignJSONFormReplacesValueOnly(t *testing.T) {
+	for _, tt := range []struct{ text, want string }{
+		{`{"password":"Hunter2!x9"}`, `{"password":"<SECRET_1>"}`},
+		{`{\"password\":\"Hunter2!x9\"}`, `{\"password\":\"<SECRET_1>\"}`},
+	} {
+		got := Find(tt.text, Builtin())
+		if len(got) != 1 {
+			t.Fatalf("Find(%q) = %+v, want one match", tt.text, got)
+		}
+		m := got[0]
+		if out := tt.text[:m.Start] + "<SECRET_1>" + tt.text[m.End:]; out != tt.want {
+			t.Fatalf("anonymized = %q, want %q", out, tt.want)
+		}
 	}
 }
 

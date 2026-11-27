@@ -50,7 +50,7 @@ var forwardedHeaders = []string{"Authorization", "Content-Type", "Accept", "Open
 
 var errTooLarge = errors.New("upstream response too large")
 
-// rejectNoKey answers a chat request without a valid proxy key while the "Require API key" switch is on.
+// rejectNoKey answers a chat or model list request without a valid proxy key while the "Require API key" switch is on.
 // The event carries no client name: an unidentified request has none.
 var rejectNoKey = rejection{http.StatusUnauthorized, "authentication_error", "a valid API key is required", "rejected", "api key required"}
 
@@ -84,6 +84,9 @@ type Options struct {
 	// KeyFor looks up a proxy key issued in the database, by the lowercase hex SHA-256 of its token.
 	// *ruleset.Set satisfies it. Database keys are checked before ClientKeys; nil -> none.
 	KeyFor func(tokenHash string) (ruleset.KeyRef, bool)
+	// HasKeys reports whether a client has proxy keys. A request that names such a client in
+	// X-HysHys-Client without a matching key is treated as unnamed. nil -> always false.
+	HasKeys func(client string) bool
 	// TouchKey sets last_used_at of a database key. nil -> nothing is recorded. It runs in its own goroutine,
 	// at most once a minute per key, and its error is ignored.
 	TouchKey func(id int64) error
@@ -291,7 +294,13 @@ func (h *handler) reject(w http.ResponseWriter, start time.Time, who identity, m
 }
 
 func (h *handler) models(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.forward(h.o.Client, r, h.resolve(r), http.MethodGet, modelsPath, nil)
+	start := h.o.Now()
+	who := h.resolve(r)
+	if h.keyRefused(who) {
+		h.reject(w, start, identity{}, "", rejectNoKey)
+		return
+	}
+	resp, err := h.forward(h.o.Client, r, who, http.MethodGet, modelsPath, nil)
 	if err != nil {
 		writeUnreachable(w)
 		return
@@ -524,7 +533,12 @@ func (h *handler) resolve(r *http.Request) identity {
 			return identity{Client: name, KeyMatched: true}
 		}
 	}
-	return identity{Client: r.Header.Get("X-HysHys-Client")}
+	name := r.Header.Get("X-HysHys-Client")
+	if name != "" && h.o.HasKeys != nil && h.o.HasKeys(name) {
+		// The name belongs to a client that has proxy keys: without its key the header is not trusted.
+		return identity{}
+	}
+	return identity{Client: name}
 }
 
 // databaseKey identifies a request by a key issued in the database and records its use. The token is hashed

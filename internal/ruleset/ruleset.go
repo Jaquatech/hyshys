@@ -39,6 +39,7 @@ type state struct {
 	sets     map[int64][]rules.Rule // rules per rule set id, shared compiled rules
 	clients  map[string]int64       // client name -> rule set id
 	keys     map[string]KeyRef      // SHA-256 hex of an active key -> its client
+	keyed    map[string]bool        // clients with at least one active database key
 	require  bool                   // the "Require API key" switch
 	errs     []string
 	version  int64
@@ -87,8 +88,10 @@ func (s *Set) Refresh() (bool, error) {
 		return false, fmt.Errorf("ruleset: list client keys: %w", err)
 	}
 	keys := make(map[string]KeyRef, len(keyRows))
+	keyed := make(map[string]bool)
 	for _, k := range keyRows {
 		keys[k.KeyHash] = KeyRef{ID: k.ID, Client: k.Client}
+		keyed[k.Client] = true
 	}
 	require, err := s.src.RequireAPIKey()
 	if err != nil {
@@ -145,6 +148,7 @@ func (s *Set) Refresh() (bool, error) {
 		sets:     sets,
 		clients:  clients,
 		keys:     keys,
+		keyed:    keyed,
 		require:  require,
 		errs:     msgs,
 		version:  version,
@@ -199,6 +203,13 @@ func (s *Set) KeyFor(tokenHash string) (KeyRef, bool) {
 	}
 	ref, ok := cur.keys[tokenHash]
 	return ref, ok
+}
+
+// HasKeys reports whether the client has at least one active database proxy key. Such a client's name is
+// only usable with a key. False before the first load. The read is lock-free.
+func (s *Set) HasKeys(client string) bool {
+	cur := s.cur.Load()
+	return cur != nil && cur.keyed[client]
 }
 
 // RequireKey reports whether requests without a valid proxy key are refused (the "Require API key" switch).

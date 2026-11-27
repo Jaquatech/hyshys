@@ -204,6 +204,56 @@ func TestRequireKeyToggleTakesEffectWithoutRestart(t *testing.T) {
 	})
 }
 
+func TestRequireKeyCoversModels(t *testing.T) {
+	f := newKeyFixture(t)
+	f.addKey(t, "agentdesk", tokenDB, false)
+	f.addKey(t, "reporter", tokenDBGone, true)
+	f.refresh(t)
+	setRequireKey(t, f, true)
+
+	t.Run("on refuses requests without a valid key", func(t *testing.T) {
+		for _, tc := range refusedCases {
+			t.Run(tc.name, func(t *testing.T) {
+				up, url := startUpstream(t, 200, `{"data":[]}`)
+				logs := &fakeLog{}
+				rec := do(t, proxy.NewLive(f.keyOptions(url, logs)), http.MethodGet, "/v1/models", "", tc.headers)
+				checkRefused(t, rec, logs)
+				if n := len(up.requests()); n != 0 {
+					t.Errorf("upstream requests = %d, want none", n)
+				}
+			})
+		}
+	})
+
+	t.Run("on passes a valid database key", func(t *testing.T) {
+		up, url := startUpstream(t, 200, `{"data":[]}`)
+		rec := do(t, proxy.NewLive(f.keyOptions(url, &fakeLog{})), http.MethodGet, "/v1/models", "", bearer(tokenDB))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		got := up.requests()
+		if len(got) != 1 {
+			t.Fatalf("upstream requests = %d, want 1", len(got))
+		}
+		if auth := got[0].header.Get("Authorization"); auth != "" {
+			t.Errorf("upstream Authorization = %q, want none", auth)
+		}
+	})
+
+	t.Run("off passes without a key", func(t *testing.T) {
+		off := newKeyFixture(t)
+		setRequireKey(t, off, false)
+		up, url := startUpstream(t, 200, `{"data":[]}`)
+		rec := do(t, proxy.NewLive(off.keyOptions(url, &fakeLog{})), http.MethodGet, "/v1/models", "", nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		if n := len(up.requests()); n != 1 {
+			t.Errorf("upstream requests = %d, want 1", n)
+		}
+	})
+}
+
 // checkRefused asserts the fixed 401 answer and exactly one rejected event with no client name and no model.
 func checkRefused(t *testing.T, rec *httptest.ResponseRecorder, logs *fakeLog) {
 	t.Helper()

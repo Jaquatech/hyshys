@@ -10,6 +10,10 @@ export interface DebugMatch {
   start: number;
   end: number;
   part: number | null;
+  // Which text field of the message: content, name, tool_arguments, function_arguments, user. Absent on old rows.
+  field?: string;
+  // Index of the tool call, for tool_arguments.
+  call?: number;
 }
 
 function tryParse(text: string): unknown {
@@ -56,6 +60,8 @@ export function parseMatches(value: unknown): DebugMatch[] {
       start: num(item.start, 0),
       end: num(item.end, 0),
       part: numOrNull(item.part),
+      ...(typeof item.field === "string" && item.field !== "" ? { field: item.field } : {}),
+      ...(numOrNull(item.call) !== null ? { call: numOrNull(item.call) as number } : {}),
     }));
 }
 

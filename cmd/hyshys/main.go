@@ -147,9 +147,17 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 		Log:              st,
 		ClientKeys:       cfg.ClientKeys,
 		KeyFor:           set.KeyFor,
-		TouchKey:         st.TouchClientKey,
-		UpstreamKey:      cfg.UpstreamKey,
-		RequireKey:       set.RequireKey,
+		HasKeys: func(client string) bool {
+			for _, c := range cfg.ClientKeys {
+				if c == client {
+					return true
+				}
+			}
+			return set.HasKeys(client)
+		},
+		TouchKey:    st.TouchClientKey,
+		UpstreamKey: cfg.UpstreamKey,
+		RequireKey:  set.RequireKey,
 	}
 	guard := hostguard.New(cfg.AllowedHosts, cfg.LiveAddr, cfg.DebugAddr)
 	live = guard.Wrap(withRoutes("hyshys-live", proxy.NewLive(opts), false))

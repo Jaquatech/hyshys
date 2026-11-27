@@ -97,6 +97,7 @@ func (f *keyFixture) options(upstream string, log proxy.EventLogger) proxy.Optio
 	o := options(upstream, log)
 	o.RuleSourceFor = f.set.RulesFor
 	o.KeyFor = f.set.KeyFor
+	o.HasKeys = f.set.HasKeys
 	o.TouchKey = f.st.TouchClientKey
 	return o
 }
