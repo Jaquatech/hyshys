@@ -86,6 +86,7 @@ whitespace, and must end with a character after `{N}`, so `[[{LABEL}_{N}]]` is f
 startup), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
 the live listener adds a system message that tells the model to keep placeholders such as `<EMAIL_1>` intact when it
 replaced something in the request; a client can switch it off per request with the header `X-HysHys-Hint: off`.
+`HYSHYS_ON_RULE_ERROR` (`warn` or `block`, default `warn`): see "Failure modes" below.
 `HYSHYS_CLIENT_KEYS` maps proxy keys to client names (`key=client`, comma-separated); a request whose Bearer token matches
 a key is named by it, which lets tools that cannot send `X-HysHys-Client` be identified. `HYSHYS_UPSTREAM_KEY` is the key
 sent upstream in place of such a proxy key; without it no Authorization is sent.
@@ -198,6 +199,15 @@ user exists; until then the API is open, as before.
 - **Recovery:** if the last admin password is lost, stop the admin API and run `DELETE FROM users;` in `hyshys.db`
   (for example with `sqlite3 hyshys.db`). Sign-in is then off again and the API is open; create a new first user with
   setup.
+
+## Failure modes
+
+A saved rule can pass the admin API's pattern check and still fail to compile in the proxy (the check is a heuristic,
+not RE2). The proxy then skips that rule and `GET /rules/status` lists the error. With `HYSHYS_ON_RULE_ERROR=warn`
+(default) prompts are forwarded without the broken rule. With `HYSHYS_ON_RULE_ERROR=block` the live listener answers
+chat requests with `503` (`{"error":{"type":"rules_error"}}`, event `rejected` / `rule build error`) and forwards
+nothing until the rule is fixed. The program still starts, and the debug listener, the tester and `GET /v1/models` keep
+working so the rule can be repaired.
 
 ## License
 

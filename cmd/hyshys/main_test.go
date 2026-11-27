@@ -80,6 +80,12 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	return newHarnessMode(t, "")
+}
+
+// newHarnessMode is newHarness with HYSHYS_ON_RULE_ERROR set to mode ("" -> default).
+func newHarnessMode(t *testing.T, mode string) *harness {
+	t.Helper()
 	up := newFakeUpstream(t)
 	dbPath := filepath.Join(t.TempDir(), "hyshys.db")
 	st, err := store.Open(dbPath)
@@ -94,6 +100,7 @@ func newHarness(t *testing.T) *harness {
 		Upstream:       up.URL,
 		DBPath:         dbPath,
 		DebugRetention: 24 * time.Hour,
+		OnRuleError:    mode,
 	}
 	set := ruleset.New(st)
 	if _, err := set.Refresh(); err != nil {
@@ -502,6 +509,99 @@ func TestRuleEditIsPickedUpWithoutRestart(t *testing.T) {
 	}
 	if _, matches := postRulesTest(t, h.debug.URL, phrase); !hasLabel(matches, "PROJECT") {
 		t.Errorf("matches = %+v, want the new PROJECT keyword", matches)
+	}
+}
+
+// addBadRule inserts a regex rule RE2 refuses (lookahead) and reloads the snapshot.
+func (h *harness) addBadRule() {
+	h.t.Helper()
+	db, err := sql.Open("sqlite", h.dbPath)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`INSERT INTO rules (name, kind, pattern, label, enabled) VALUES ('Broken', 'regex', '(?=x)y', 'BAD', 1)`); err != nil {
+		h.t.Fatalf("insert rule: %v", err)
+	}
+	if _, err := h.set.Refresh(); err != nil {
+		h.t.Fatalf("refresh: %v", err)
+	}
+	if _, _, errs := h.set.Status(); len(errs) == 0 {
+		h.t.Fatal("bad rule produced no build error")
+	}
+}
+
+func TestBlockModeRefusesWhileRulesBroken(t *testing.T) {
+	h := newHarnessMode(t, "block")
+	h.addBadRule()
+	status, body := postChat(t, h.live.URL, nil)
+	if status != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", status)
+	}
+	if !strings.Contains(string(body), `"type":"rules_error"`) {
+		t.Errorf("body is not a rules_error: %s", body)
+	}
+	if requests, _, _ := h.up.snapshot(); requests != 0 {
+		t.Errorf("upstream called %d times, want 0", requests)
+	}
+	rows := readRows(t, h.dbPath, `SELECT status, error, error_detail FROM events`)
+	if len(rows) != 1 || rows[0][0] != "503" || rows[0][1] != "rejected" || rows[0][2] != "rule build error" {
+		t.Errorf("events = %v, want one rejected/rule build error", rows)
+	}
+}
+
+func TestBlockModeWithoutErrorsRoundTrips(t *testing.T) {
+	h := newHarnessMode(t, "block")
+	if status, _ := postChat(t, h.live.URL, nil); status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	if requests, _, _ := h.up.snapshot(); requests != 1 {
+		t.Errorf("upstream requests = %d, want 1", requests)
+	}
+}
+
+func TestWarnModeForwardsWithBadRule(t *testing.T) {
+	h := newHarnessMode(t, "warn")
+	h.addBadRule()
+	if status, _ := postChat(t, h.live.URL, nil); status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	if requests, _, _ := h.up.snapshot(); requests != 1 {
+		t.Errorf("upstream requests = %d, want 1", requests)
+	}
+}
+
+func TestBlockModeDebugListenerKeepsWorking(t *testing.T) {
+	h := newHarnessMode(t, "block")
+	h.addBadRule()
+	if status, _ := postChat(t, h.debug.URL, nil); status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	if n, err := h.st.CountDebug(); err != nil || n != 1 {
+		t.Errorf("debug rows = %d (err %v), want 1", n, err)
+	}
+}
+
+func TestRulesStatusHasMode(t *testing.T) {
+	for _, mode := range []string{"", "warn", "block"} {
+		want := mode
+		if want == "" {
+			want = "warn"
+		}
+		h := newHarnessMode(t, mode)
+		resp, err := http.Get(h.debug.URL + "/rules/status")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got proxy.RuleStatus
+		err = json.NewDecoder(resp.Body).Decode(&got)
+		resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Mode != want {
+			t.Errorf("mode %q: status mode = %q, want %q", mode, got.Mode, want)
+		}
 	}
 }
 

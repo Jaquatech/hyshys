@@ -54,6 +54,9 @@ var errTooLarge = errors.New("upstream response too large")
 // The event carries no client name: an unidentified request has none.
 var rejectNoKey = rejection{http.StatusUnauthorized, "authentication_error", "a valid API key is required", "rejected", "api key required"}
 
+// rejectRulesError answers a live chat request while rules are broken and the operator chose to block.
+var rejectRulesError = rejection{http.StatusServiceUnavailable, "rules_error", "redaction rules are broken; request blocked", "rejected", "rule build error"}
+
 // EventLogger receives one event per live chat request and one payload per debug request.
 // *store.Store implements it.
 type EventLogger interface {
@@ -95,6 +98,9 @@ type Options struct {
 	// RequireKey reports whether requests without a valid proxy key are refused (the "Require API key" switch),
 	// checked on every request. *ruleset.Set satisfies it through RequireKey. nil -> off.
 	RequireKey func() bool
+	// RulesBroken reports whether live chat requests are refused because the rule snapshot has build errors
+	// (HYSHYS_ON_RULE_ERROR=block and at least one error), checked on every request. nil -> never.
+	RulesBroken func() bool
 }
 
 // identity is who sent a request. KeyMatched is true when a proxy key (from the database or ClientKeys)
@@ -205,6 +211,10 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	who := h.resolve(r)
 	if h.keyRefused(who) {
 		h.reject(w, start, identity{}, "", rejectNoKey)
+		return
+	}
+	if h.o.RulesBroken != nil && h.o.RulesBroken() {
+		h.reject(w, start, who, "", rejectRulesError)
 		return
 	}
 	req, rej := parseChat(w, r)

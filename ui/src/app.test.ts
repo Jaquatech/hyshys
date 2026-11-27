@@ -1032,7 +1032,7 @@ function fakeRuleFetch(down: boolean): { fetch: typeof fetch; seen: string[] } {
     seen.push(url);
     if (down) throw new TypeError("fetch failed");
     const body = url.endsWith("/rules/status")
-      ? { version: 3, loaded: 4, errors: [] }
+      ? { version: 3, loaded: 4, errors: [], mode: "block" }
       : [{ name: "Email address", label: "EMAIL", pattern: "email", validated: true }];
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
@@ -1086,7 +1086,7 @@ test("GET /api/rules/status and /api/rules/builtin relay the proxy's JSON", asyn
     async ({ app }) => {
       const status = await app.inject({ method: "GET", url: "/api/rules/status" });
       assert.equal(status.statusCode, 200);
-      assert.deepEqual(status.json(), { version: 3, loaded: 4, errors: [] });
+      assert.deepEqual(status.json(), { version: 3, loaded: 4, errors: [], mode: "block" });
       const builtin = await app.inject({ method: "GET", url: "/api/rules/builtin" });
       assert.equal(builtin.statusCode, 200);
       assert.equal(builtin.json()[0].label, "EMAIL");
