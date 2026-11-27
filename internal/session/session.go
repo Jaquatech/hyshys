@@ -283,8 +283,21 @@ func buildIndex(byPlaceholder map[string]string) *restoreIndex {
 	if len(byPlaceholder) == 0 {
 		return ix
 	}
+	// The generic replacer prefers the earlier argument when two keys match at one position, so the arguments
+	// go in longest placeholder first (ties by string) and EMAIL_10 is never read as EMAIL_1 plus "0".
+	phs := make([]string, 0, len(byPlaceholder))
+	for ph := range byPlaceholder {
+		phs = append(phs, ph)
+	}
+	sort.Slice(phs, func(i, j int) bool {
+		if len(phs[i]) != len(phs[j]) {
+			return len(phs[i]) > len(phs[j])
+		}
+		return phs[i] < phs[j]
+	})
 	args := make([]string, 0, 2*len(byPlaceholder))
-	for ph, original := range byPlaceholder {
+	for _, ph := range phs {
+		original := byPlaceholder[ph]
 		args = append(args, ph, original)
 		ix.jsonEntries = append(ix.jsonEntries, jsonEntry{ph: ph, escaped: jsonEscape(original)})
 		if ph != "" {
@@ -298,7 +311,6 @@ func buildIndex(byPlaceholder map[string]string) *restoreIndex {
 		}
 	}
 	ix.replacer = strings.NewReplacer(args...)
-	sort.Slice(ix.jsonEntries, func(i, j int) bool { return len(ix.jsonEntries[i].ph) > len(ix.jsonEntries[j].ph) })
 	return ix
 }
 

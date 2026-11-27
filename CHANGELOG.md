@@ -15,6 +15,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Fixed
 
+- Restore picks the longest placeholder when two match at one position (`EMAIL_10` was often restored as the value of `EMAIL_1` plus "0" with a format like `{LABEL}_{N}`). `HYSHYS_PLACEHOLDER_FORMAT` must now end with a character after `{N}`, so `{LABEL}_{N}` is rejected at startup; `<{LABEL}_{N}>` and `[[{LABEL}_{N}]]` are fine.
 - Rules page: hit counts, sparklines and group totals for built-in rules were always 0 (hits are stored under the engine name, not the display name).
 - Rules page: the rule list no longer clips on the right; the enabled switch, sparkline and the group's "hits in 24 h" text stay visible.
 
