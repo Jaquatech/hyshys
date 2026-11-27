@@ -81,7 +81,9 @@ Settings come from `HYSHYS_*` environment variables, or from `.env` when a varia
 `HYSHYS_DEBUG_ADDR`, `HYSHYS_UPSTREAM` (default `https://api.openai.com`), `HYSHYS_DB` (default `hyshys.db`),
 `HYSHYS_DEBUG_RETENTION_HOURS` (default `24`), `HYSHYS_EVENT_RETENTION_DAYS` (default `90`: events and their rule
 hits older than this are deleted, checked hourly, together with sessions no event refers to and expired admin sign-in
-sessions), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
+sessions), `HYSHYS_PLACEHOLDER_FORMAT` (default `<{LABEL}_{N}>`; must contain `{LABEL}` and `{N}`, at most 40 characters, no
+whitespace, and must end with a character after `{N}`, so `[[{LABEL}_{N}]]` is fine and `{LABEL}_{N}` is rejected at
+startup), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint on,
 the live listener adds a system message that tells the model to keep placeholders such as `<EMAIL_1>` intact when it
 replaced something in the request; a client can switch it off per request with the header `X-HysHys-Hint: off`.
 `HYSHYS_ON_RULE_ERROR` (`warn` or `block`, default `warn`): see "Failure modes" below.
@@ -97,6 +99,10 @@ the browser marks `Sec-Fetch-Site: cross-site`, with `403`.
 Detection rules are stored in the database and edited there (through the admin API). The proxy reloads them
 about every second, so a change applies without a restart. Rules that fail to build are logged by name and skipped.
 
+The built-in "Password / secret assignment" rule (`secret_assign`) finds `password=...` and `password: ...`, and also the
+JSON and dict forms (`{"password":"..."}`, `{'password': '...'}`, and the same inside tool call arguments), with
+prefixed key names such as `client_secret`, `db_password` and `x-api-key`. Only the value is replaced.
+
 The Traffic page of the admin UI (`/traffic`) shows what the proxy is doing: a bar chart of requests by status over a chosen time range (1 h to 30 d, or custom), and the events newest first, updating about once a second, with status chips, a text search, and a side panel with the duration, hits and the reason for each failure. It shows metadata only, never prompt text or keys.
 
 ### Rule sets
@@ -106,7 +112,10 @@ holds every rule and is used by any client without an assignment, so nothing cha
 another set. Sets are managed on the Rule sets page of the admin UI (`/rule-sets`): create a set, tick its rules, add its
 clients, and see which set each known client is on. Assigning a client that is on another set moves it, and deleting a
 set sends its clients back to `default`. A set only filters which rules run (priority stays global), disabled rules are
-in no set, and the proxy picks up changes within about a second.
+in no set, and the proxy picks up changes within about a second. Once a client has at least one active proxy key (see
+"API keys"), its name cannot be claimed with the `X-HysHys-Client` header alone: a request that names it without its key
+is treated as unnamed, so it gets the `default` set and the anonymous session, and its event has an empty client. The
+request is not refused.
 
 ### API keys
 
@@ -122,6 +131,11 @@ A client can send a proxy key as its Bearer token instead of `X-HysHys-Client`. 
 
 The full key is never stored. The proxy hashes the Bearer token and looks the hash up; a revoked key (`revoked_at` set)
 never matches. A key added or revoked in the database takes effect within about a second, without a restart.
+
+A client name that has keys (an active database key, or an entry in `HYSHYS_CLIENT_KEYS`) is only usable with a key.
+Sending `X-HysHys-Client: <name>` without that key makes the request unnamed (`default` rule set, empty client in the
+event); it is not refused. When the client's last active key is revoked, the header works again. Clients without any
+key are unchanged.
 
 Keys are normally managed on the Clients page of the admin UI (`/clients`). Creating a key shows the full key once, with
 a Copy button; copy it then, because HysHys keeps only its hash and cannot show it again. Revoking asks for confirmation,

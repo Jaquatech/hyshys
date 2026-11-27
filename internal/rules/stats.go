@@ -17,11 +17,12 @@ type RuleStat struct {
 func FindDetailed(text string, rs []Rule) ([]Match, []RuleStat) {
 	matches := make([]Match, 0)
 	stats := make([]RuleStat, 0, len(rs))
-	for _, r := range rs {
+	for i, res := range findCandidates(text, rs) {
+		r := rs[i]
 		began := time.Now()
 		st := RuleStat{Name: r.Name, Label: r.Label}
-		matches, st.Candidates, st.Accepted = addRule(matches, r, text)
-		st.Duration = time.Since(began)
+		matches, st.Candidates, st.Accepted = addRule(matches, r, text, res.cands)
+		st.Duration = res.took + time.Since(began)
 		stats = append(stats, st)
 	}
 	return matches, stats

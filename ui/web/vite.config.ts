@@ -16,6 +16,16 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Only the Docs page uses the markdown renderer.
+        manualChunks(id) {
+          if (/node_modules\/(react-markdown|remark-|rehype-|mdast-|hast-|micromark|unified|unist-|vfile|devlop|decode-named|character-entities|property-information|space-separated|comma-separated|trim-lines|trough|bail|is-plain-obj|ccount|escape-string|markdown-table|longest-streak|zwitch|html-url|estree-util|style-to-|inline-style)/.test(id)) {
+            return "markdown";
+          }
+        },
+      },
+    },
   },
   test: {
     environment: "jsdom",

@@ -70,11 +70,11 @@ describe("sidebar groups", () => {
     expect(within(screen.getByRole("link", { name: "Users" })).queryByText("Soon")).not.toBeInTheDocument();
   });
 
-  it("marks the current entry and shows its page title", () => {
+  it("marks the current entry and shows its page title", async () => {
     renderAt("/clients");
 
     expect(screen.getByRole("link", { name: "Clients" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("heading", { level: 1, name: "Clients" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Clients" })).toBeInTheDocument();
   });
 
   it("shows Docs as current for a document page", async () => {
@@ -107,14 +107,14 @@ describe("old paths", () => {
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(to));
   });
 
-  it("opens the Connect page", () => {
+  it("opens the Connect page", async () => {
     renderAt("/connect");
-    expect(screen.getByRole("heading", { level: 1, name: "Connect a client" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Connect a client" })).toBeInTheDocument();
   });
 
-  it("renders the Soon page for Relay routes", () => {
+  it("renders the Soon page for Relay routes", async () => {
     renderAt("/routes");
-    expect(screen.getByRole("heading", { level: 1, name: "Relay routes" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Relay routes" })).toBeInTheDocument();
   });
 });
 
@@ -148,7 +148,7 @@ describe("Users page", () => {
   it("renders the Users page without the Coming soon badge", async () => {
     renderAt("/users");
 
-    expect(screen.getByRole("heading", { name: "Users" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Users" })).toBeInTheDocument();
     expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
     // The users list is not in ANSWERS, so the page reports that it could not load.
     expect(await screen.findByText(/Could not load users/, undefined, { timeout: 5000 })).toBeInTheDocument();

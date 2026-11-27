@@ -87,7 +87,7 @@ describe("Docs page tabs", () => {
     stubApi(DOWN);
     renderAt("/docs");
 
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+    expect((await screen.findAllByRole("tab")).map((t) => t.textContent)).toEqual([
       "Documentation",
       "Version history",
       "System information",

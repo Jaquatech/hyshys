@@ -1,0 +1,169 @@
+package rules
+
+import (
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+)
+
+// largeTextSize is the text size from which Find searches rules concurrently and uses anchor windows.
+const largeTextSize = 32 << 10
+
+// candidate is one regex match that passed Keep.
+type candidate struct{ start, end int }
+
+// ruleResult is the phase (a) output for one rule: its candidates and the time it took.
+type ruleResult struct {
+	cands []candidate
+	took  time.Duration
+}
+
+// candidates returns the rule's candidates in text (regex plus Keep), ascending and non-overlapping.
+// It is the same set a full scan gives; for a large text and a rule with an Anchor it only searches
+// the windows around the anchors.
+func (r Rule) candidates(text string) []candidate {
+	if !r.mayMatch(text) {
+		return nil
+	}
+	var spans [][]int
+	if r.Anchor != 0 && r.Group == 0 && r.Class != nil && len(text) >= largeTextSize {
+		spans = r.windowSpans(text)
+	} else {
+		spans = r.spans(text)
+	}
+	out := make([]candidate, 0, len(spans))
+	for _, loc := range spans {
+		if r.Keep != nil && !r.Keep(text[loc[0]:loc[1]]) {
+			continue
+		}
+		out = append(out, candidate{loc[0], loc[1]})
+	}
+	return out
+}
+
+// windowSpans gives the same spans as spans (Group 0) but runs the regex only around the anchors.
+// Every match contains an anchor byte (accepted by AnchorOK when set). A window is widened from the
+// anchor in both directions over bytes of Class (bytes that can be part of a match) and takes one
+// byte beyond on each side, which is not in Class. No match can contain a byte outside Class, so no
+// match crosses a window edge, and a regex assertion at an edge (\b) sees the same neighbour byte as in
+// the full text. Windows that touch or overlap are merged before the regex runs, so the result is
+// identical to a full scan.
+func (r Rule) windowSpans(text string) [][]int {
+	var spans [][]int
+	lo, hi := 0, 0 // current window [lo, hi)
+	have := false
+	flush := func() {
+		if !have {
+			return
+		}
+		for _, loc := range r.Re.FindAllStringIndex(text[lo:hi], -1) {
+			spans = append(spans, []int{loc[0] + lo, loc[1] + lo})
+		}
+		have = false
+	}
+	pos := 0
+	for {
+		i := strings.IndexByte(text[pos:], r.Anchor)
+		if i < 0 {
+			break
+		}
+		a := pos + i
+		pos = a + 1
+		if r.AnchorOK != nil && !r.AnchorOK(text, a) {
+			continue
+		}
+		if have && a < hi {
+			continue // already inside the current window
+		}
+		// widen backwards, not past the end of the previous window
+		floor := 0
+		if have {
+			floor = hi
+		}
+		s := a
+		for s > floor && r.Class(text[s-1]) {
+			s--
+		}
+		if s > floor {
+			s-- // the non-class byte before the run
+		}
+		// widen forwards
+		e := a + 1
+		for e < len(text) && r.Class(text[e]) {
+			e++
+		}
+		if e < len(text) {
+			e++ // the non-class byte after the run
+		}
+		if have && s <= hi {
+			hi = e // touching or overlapping: extend the current window
+		} else {
+			flush()
+			lo, hi, have = s, e, true
+		}
+		if pos < e {
+			pos = e // anchors inside the window are covered
+		}
+	}
+	flush()
+	return spans
+}
+
+// findCandidates is phase (a): every rule's candidates, concurrently for a large text.
+func findCandidates(text string, rs []Rule) []ruleResult {
+	res := make([]ruleResult, len(rs))
+	run := func(i int) {
+		began := time.Now()
+		res[i].cands = rs[i].candidates(text)
+		res[i].took = time.Since(began)
+	}
+	workers := runtime.GOMAXPROCS(0)
+	if len(text) < largeTextSize || workers < 2 || len(rs) < 2 {
+		for i := range rs {
+			run(i)
+		}
+		return res
+	}
+	if workers > len(rs) {
+		workers = len(rs)
+	}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	next := 0
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				mu.Lock()
+				i := next
+				next++
+				mu.Unlock()
+				if i >= len(rs) {
+					return
+				}
+				run(i)
+			}
+		}()
+	}
+	wg.Wait()
+	return res
+}
+
+// Anchor helpers for the built-in rules.
+
+func emailClass(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+		c == '.' || c == '_' || c == '%' || c == '+' || c == '-' || c == '@'
+}
+
+// ipv4Class: digits, dots and every ASCII word byte (so \b sees the same neighbours).
+func ipv4Class(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_'
+}
+
+// ipv4AnchorOK: an IPv4 address has a dot with a digit on each side.
+func ipv4AnchorOK(text string, i int) bool {
+	return i > 0 && i+1 < len(text) && text[i-1] >= '0' && text[i-1] <= '9' && text[i+1] >= '0' && text[i+1] <= '9'
+}
