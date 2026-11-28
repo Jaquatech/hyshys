@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { ClientCards } from "@/components/clients/ClientCards";
 import { KeyShownDialog } from "@/components/clients/KeyShownDialog";
 import { headerOnlyCount, keyName } from "@/components/clients/clients-model";
@@ -83,14 +83,12 @@ export function ClientsPage() {
         title="Clients"
         purpose="The tools that send requests through HysHys. A client with a proxy key is identified reliably; a client named only by a header can be impersonated."
         actions={
-          <Button
-            onClick={() => setNewKeyFor({})}
-            disabled={!canWrite}
-            title={canWrite ? undefined : READ_ONLY_TIP}
-          >
-            <Plus className="size-4" aria-hidden />
-            New client
-          </Button>
+          canWrite ? (
+            <Button onClick={() => setNewKeyFor({})}>
+              <Plus className="size-4" aria-hidden />
+              New client
+            </Button>
+          ) : undefined
         }
       />
 

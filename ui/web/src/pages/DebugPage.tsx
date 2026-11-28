@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { EmptyState } from "@/components/debug/empty-state";
 import { FilterBar } from "@/components/debug/filter-bar";
 import { type DebugFilters, debugFiltersToParams, filtersActive, parseDebugFilters } from "@/components/debug/filters";
@@ -106,15 +106,16 @@ export function DebugPage() {
               <Switch id="debug-pause" checked={paused} onCheckedChange={setPaused} />
               <Label htmlFor="debug-pause">Pause auto refresh</Label>
             </div>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setConfirmOpen(true)}
-              disabled={feed.runs.length === 0 || !canWrite}
-              title={canWrite ? undefined : READ_ONLY_TIP}
-            >
-              Clear all debug data
-            </Button>
+            {canWrite && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setConfirmOpen(true)}
+                disabled={feed.runs.length === 0}
+              >
+                Clear all debug data
+              </Button>
+            )}
           </>
         }
       />

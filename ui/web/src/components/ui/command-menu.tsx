@@ -4,7 +4,8 @@ import { Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { listRules } from "@/lib/api";
 import { listClientKeys } from "@/lib/api-client-keys";
-import { ALL_NAV_ITEMS } from "@/lib/nav";
+import { useCanWrite } from "@/components/auth/auth-context";
+import { ALL_NAV_ITEMS, visibleNavItems } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 interface Command {
@@ -14,18 +15,20 @@ interface Command {
   to: string;
 }
 
-const PAGE_COMMANDS: Command[] = ALL_NAV_ITEMS.map((item) => ({
-  id: `page:${item.to}`,
-  label: item.label,
-  hint: "Page",
-  to: item.to,
-}));
+const pageCommands = (canWrite: boolean): Command[] =>
+  visibleNavItems(ALL_NAV_ITEMS, canWrite).map((item) => ({
+    id: `page:${item.to}`,
+    label: item.label,
+    hint: "Page",
+    to: item.to,
+  }));
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 // Ctrl/⌘ K: jump to any page, rule or client. Rules and clients are loaded each time the menu opens.
 export function CommandMenu() {
   const navigate = useNavigate();
+  const canWrite = useCanWrite();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -65,9 +68,9 @@ export function CommandMenu() {
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const all = [...PAGE_COMMANDS, ...extra];
+    const all = [...pageCommands(canWrite), ...extra];
     return q === "" ? all : all.filter((c) => c.label.toLowerCase().includes(q));
-  }, [query, extra]);
+  }, [query, extra, canWrite]);
 
   const go = (c: Command) => {
     setOpen(false);

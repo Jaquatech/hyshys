@@ -8,7 +8,8 @@ import { VersionFooter } from "@/components/layout/version-footer";
 import { listRules } from "@/lib/api";
 import { listRuleSets } from "@/lib/api-rule-sets";
 import { listClientKeys } from "@/lib/api-client-keys";
-import { NAV_GROUPS, type NavCount, type NavItem } from "@/lib/nav";
+import { useCanWrite } from "@/components/auth/auth-context";
+import { NAV_GROUPS, visibleNavItems, type NavCount, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 // Pages that fill the window height from lg up (their own panels scroll). Other pages scroll with the window.
@@ -66,6 +67,7 @@ function SideLink({ item, count }: { item: NavItem; count: number | undefined })
 export function AppShell() {
   const { pathname } = useLocation();
   const counts = useNavCounts();
+  const canWrite = useCanWrite();
   const fillHeight = FULL_HEIGHT_PATHS.includes(pathname);
 
   return (
@@ -88,7 +90,7 @@ export function AppShell() {
         {NAV_GROUPS.map((group) => (
           <nav key={group.label} aria-label={group.label} className="mt-2.5 flex flex-col gap-0.5">
             <h6 className="mx-2.5 mt-3 mb-1.5 hidden text-xs font-medium text-text-3 lg:block">{group.label}</h6>
-            {group.items.map((item) => (
+            {visibleNavItems(group.items, canWrite).map((item) => (
               <SideLink key={item.to} item={item} count={item.count ? counts[item.count] : undefined} />
             ))}
           </nav>

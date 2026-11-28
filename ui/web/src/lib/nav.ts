@@ -23,6 +23,13 @@ export interface NavItem {
   soon?: boolean;
   // A count shown at the right when it is cheap to know.
   count?: NavCount;
+  // Hidden for a signed-in viewer.
+  adminOnly?: boolean;
+}
+
+// The items a user may see: viewers lose the admin-only ones.
+export function visibleNavItems(items: NavItem[], canWrite: boolean): NavItem[] {
+  return canWrite ? items : items.filter((i) => !i.adminOnly);
 }
 
 export interface NavGroup {
@@ -44,7 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/rules", label: "Rules", icon: ListChecks, count: "rules" },
       { to: "/rule-sets", label: "Rule sets", icon: Layers, count: "ruleSets" },
-      { to: "/playground", label: "Playground", icon: FlaskConical },
+      { to: "/playground", label: "Playground", icon: FlaskConical, adminOnly: true },
       { to: "/inspector", label: "Inspector", icon: Bug },
       { to: "/routes", label: "Relay routes", icon: Route, soon: true },
     ],

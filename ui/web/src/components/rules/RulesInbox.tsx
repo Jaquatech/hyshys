@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
-import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { BuiltinRuleEditor } from "@/components/rules/BuiltinRuleEditor";
 import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
 import { CustomRuleEditor } from "@/components/rules/CustomRuleEditor";
@@ -345,14 +345,12 @@ export function RulesInbox() {
           bulkNote={bulkNote}
           hits={hits}
           action={
-            <Button
-              onClick={() => setBuilderOpen(true)}
-              disabled={!canWrite}
-              title={canWrite ? undefined : READ_ONLY_TIP}
-            >
-              <Plus />
-              New rule
-            </Button>
+            canWrite ? (
+              <Button onClick={() => setBuilderOpen(true)}>
+                <Plus />
+                New rule
+              </Button>
+            ) : undefined
           }
         />
 

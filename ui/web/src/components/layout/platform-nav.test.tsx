@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
+import { AuthProvider } from "@/components/auth/auth-context";
 
 // The shell polls /api/health and the Docs and Version pages load their data; answer each path so the tests
 // stay offline.
@@ -61,6 +62,30 @@ describe("sidebar groups", () => {
     expect(labels(navs[2])).toEqual(["Clients", "Connect a client", "Users", "Docs"]);
     expect(navs[0].compareDocumentPosition(navs[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(navs[1].compareDocumentPosition(navs[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("hides the Playground from a viewer, in the sidebar and in the search palette", async () => {
+    ANSWERS["/api/auth/status"] = { setup_required: false, user: { id: 2, username: "bob", role: "viewer" } };
+    try {
+      render(
+        <MemoryRouter initialEntries={["/"]}>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </MemoryRouter>,
+      );
+
+      await waitFor(() => expect(screen.queryByRole("link", { name: "Playground" })).toBeNull());
+      const navs = ["Monitor", "Protect", "Platform"].map((name) => screen.getByRole("navigation", { name }));
+      expect(labels(navs[1])).toEqual(["Rules", "Rule sets", "Inspector", "Relay routes"]);
+
+      fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+      const input = await screen.findByRole("combobox", { name: "Search pages, rules, clients" });
+      fireEvent.change(input, { target: { value: "playground" } });
+      expect(screen.queryByRole("option", { name: /Playground/ })).toBeNull();
+    } finally {
+      delete ANSWERS["/api/auth/status"];
+    }
   });
 
   it("tags Relay routes as Soon and Users not", () => {

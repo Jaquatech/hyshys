@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AuthProvider, READ_ONLY_TIP } from "./auth-context";
+import { AuthProvider } from "./auth-context";
 import { DebugPage } from "@/pages/DebugPage";
+import { TesterPage } from "@/pages/TesterPage";
 import { ClientsPage } from "@/pages/ClientsPage";
 import { RuleSetsInbox } from "@/components/rule-sets/RuleSetsInbox";
 import { stubApi, stubResizeObserver, type Call, type Reply } from "@/components/rules/test-helpers";
@@ -56,11 +57,12 @@ describe("viewer on the Rule sets page", () => {
     });
     renderAs("/rule-sets", <RuleSetsInbox />);
 
-    const cell = await screen.findByRole("checkbox", { name: "Email in Ops" });
-    await waitFor(() => expect(cell).toBeDisabled());
-    expect(screen.getByRole("button", { name: "New rule set" })).toBeDisabled();
-
-    // A disabled box takes no real click, so the page has no unsaved changes and sent no write.
+    // Ticks are read-only marks (no input) and the set controls are gone.
+    await screen.findByRole("img", { name: "Email in Ops: included" });
+    await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+    expect(screen.queryByRole("button", { name: "New rule set" })).toBeNull();
+    expect(screen.queryByLabelText(/^Add client to/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Options for/ })).toBeNull();
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
     expect(calls.filter(isWrite)).toEqual([]);
   });
@@ -89,15 +91,17 @@ describe("viewer on the Clients page", () => {
     });
     renderAs("/clients", <ClientsPage />);
 
-    const requireKey = await screen.findByRole("switch", { name: "Require API key" });
-    await waitFor(() => expect(requireKey).toBeDisabled());
-    expect(requireKey).toHaveAttribute("title", READ_ONLY_TIP);
+    await screen.findByRole("button", { name: "agentdesk" });
+    await waitFor(() => expect(screen.queryByRole("switch", { name: "Require API key" })).toBeNull());
+    expect(await screen.findByText("Off")).toBeInTheDocument();
 
-    fireEvent.click(await screen.findByRole("button", { name: "agentdesk" }));
-    const revoke = await screen.findByRole("button", { name: /^Revoke key/ });
-    expect(revoke).toBeDisabled();
-    expect(revoke).toHaveAttribute("title", READ_ONLY_TIP);
-    expect(screen.getByRole("button", { name: "New key for agentdesk" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "agentdesk" }));
+    await screen.findByRole("list", { name: "Keys for agentdesk" });
+    expect(screen.queryByRole("button", { name: /^Revoke key/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /New key/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Create key/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New client" })).toBeNull();
+    expect(screen.queryByText("Change rule set")).toBeNull();
     expect(calls.filter(isWrite)).toEqual([]);
   });
 });
@@ -121,9 +125,41 @@ describe("viewer on the Inspector", () => {
     renderAs("/inspector", <DebugPage />);
 
     await screen.findByRole("listbox", { name: "Debug runs" });
-    const clear = screen.getByRole("button", { name: "Clear all debug data" });
-    await waitFor(() => expect(clear).toBeDisabled());
-    expect(clear).toHaveAttribute("title", READ_ONLY_TIP);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Clear all debug data" })).toBeNull());
+    // The pause switch is a view setting and stays.
+    expect(screen.getByRole("switch", { name: "Pause auto refresh" })).toBeInTheDocument();
     expect(calls.filter(isWrite)).toEqual([]);
+  });
+
+  it("still gives an admin the clear button", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = new URL(input, "http://local");
+        const json = (body: unknown, status = 200) => Response.json(body, { status });
+        if (url.pathname === "/api/auth/status") {
+          return json({ setup_required: false, user: { id: 1, username: "ann", role: "admin" } });
+        }
+        if (url.pathname === "/api/debug") return json({ items: [emailRun], next_before: null });
+        if (url.pathname === "/api/filters") return json({ clients: [], models: [], upstreams: [] });
+        return json({ error: "not found" }, 404);
+      }),
+    );
+    renderAs("/inspector", <DebugPage />);
+
+    await screen.findByRole("listbox", { name: "Debug runs" });
+    expect(await screen.findByRole("button", { name: "Clear all debug data" })).toBeEnabled();
+  });
+});
+
+describe("viewer on the Playground", () => {
+  it("sees a notice and no form, and no test call is sent", async () => {
+    const calls = stubApi({ ...asViewer });
+    renderAs("/playground", <TesterPage />);
+
+    expect(await screen.findByText("The Playground is for admins.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(calls.filter((c) => c.path === "/api/test")).toEqual([]);
   });
 });

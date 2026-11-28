@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -96,13 +96,16 @@ export function RequireKeyCard({ activeKeys, headerOnly = null }: RequireKeyCard
             </p>
           )}
         </div>
-        <Switch
-          aria-labelledby="require-key-label"
-          checked={enabled === true}
-          disabled={enabled === null || busy || loadError !== null || !canWrite}
-          title={canWrite ? undefined : READ_ONLY_TIP}
-          onCheckedChange={onCheckedChange}
-        />
+        {canWrite ? (
+          <Switch
+            aria-labelledby="require-key-label"
+            checked={enabled === true}
+            disabled={enabled === null || busy || loadError !== null}
+            onCheckedChange={onCheckedChange}
+          />
+        ) : (
+          <span className="text-sm font-medium text-text-2">{enabled === null ? "…" : enabled ? "On" : "Off"}</span>
+        )}
       </CardContent>
 
       <Dialog

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Power, PowerOff, Trash2, X } from "lucide-react";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { RULE_FILTERS, type RuleFilter } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,7 @@ export function RuleListPane({
   hits,
   action,
 }: RuleListPaneProps) {
+  const canWrite = useCanWrite();
   const selectAllRef = useRef<HTMLInputElement>(null);
   const checkedVisible = rules.filter((r) => checked.has(r.id)).length;
   const allVisibleChecked = rules.length > 0 && checkedVisible === rules.length;
@@ -124,6 +126,7 @@ export function RuleListPane({
       </div>
 
       {/* Fixed height and always rendered, so the list below does not move when the selection changes. */}
+      {canWrite && (
       <div
         role="toolbar"
         aria-label="Bulk actions"
@@ -163,6 +166,7 @@ export function RuleListPane({
           <X />
         </Button>
       </div>
+      )}
       <div className="min-h-5">
         {bulkNote !== null && (
           <p role="status" className="text-sm text-muted-foreground">
@@ -208,15 +212,17 @@ export function RuleListPane({
                       !rule.enabled && "opacity-60",
                     )}
                   >
-                    <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${rule.name}`}
-                        checked={checked.has(rule.id)}
-                        onChange={(e) => onCheck(rule.id, e.target.checked)}
-                        className="size-4 accent-primary"
-                      />
-                    </span>
+                    {canWrite && (
+                      <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${rule.name}`}
+                          checked={checked.has(rule.id)}
+                          onChange={(e) => onCheck(rule.id, e.target.checked)}
+                          className="size-4 accent-primary"
+                        />
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{rule.name}</p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -225,13 +231,19 @@ export function RuleListPane({
                       </div>
                     </div>
                     <Sparkline series={hits[hitKey(rule)]} />
-                    <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                      <Switch
-                        aria-label={`Enabled: ${rule.name}`}
-                        checked={rule.enabled}
-                        onCheckedChange={(enabled) => onToggle(rule, enabled)}
-                      />
-                    </span>
+                    {canWrite ? (
+                      <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <Switch
+                          aria-label={`Enabled: ${rule.name}`}
+                          checked={rule.enabled}
+                          onCheckedChange={(enabled) => onToggle(rule, enabled)}
+                        />
+                      </span>
+                    ) : (
+                      <span className="w-9 shrink-0 text-center text-xs text-muted-foreground">
+                        {rule.enabled ? "On" : "Off"}
+                      </span>
+                    )}
                   </div>
                 );
               })}
