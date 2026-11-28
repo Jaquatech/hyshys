@@ -1563,6 +1563,46 @@ test("GET /api/client-keys lists a client that only has recent events", () =>
     );
   }));
 
+test("allow list: empty by default, PUT trims and dedupes, strict body", () =>
+  withEnv(async ({ app }) => {
+    const initial = await app.inject({ method: "GET", url: "/api/settings/allowlist" });
+    assert.deepEqual(initial.json(), { entries: [] });
+
+    const put = await app.inject({
+      method: "PUT",
+      url: "/api/settings/allowlist",
+      payload: { entries: [" Acme Oy ", "", "acme oy", "Matti Meikäläinen"] },
+    });
+    assert.equal(put.statusCode, 200);
+    assert.deepEqual(put.json(), { entries: ["Acme Oy", "Matti Meikäläinen"] });
+    const read = await app.inject({ method: "GET", url: "/api/settings/allowlist" });
+    assert.deepEqual(read.json(), { entries: ["Acme Oy", "Matti Meikäläinen"] });
+
+    const cleared = await app.inject({ method: "PUT", url: "/api/settings/allowlist", payload: { entries: [] } });
+    assert.deepEqual(cleared.json(), { entries: [] });
+
+    const bad: unknown[] = [{}, { entries: "a" }, { entries: [1] }, { entries: ["a"], extra: 1 }, { entries: ["x".repeat(201)] }];
+    for (const payload of bad) {
+      const res = await app.inject({ method: "PUT", url: "/api/settings/allowlist", payload: payload as object });
+      assert.equal(res.statusCode, 400, JSON.stringify(payload));
+    }
+  }));
+
+test("keyword rule takes one phrase per line (a deny list)", () =>
+  withEnv(async ({ app }) => {
+    const ok = await app.inject({
+      method: "POST",
+      url: "/api/rules",
+      payload: newRule({ kind: "keyword", pattern: "Acme Oy\nGlobex Ltd\n\n" + "k".repeat(200) }),
+    });
+    assert.equal(ok.statusCode, 201);
+    assert.equal(ok.json().pattern, "Acme Oy\nGlobex Ltd\n\n" + "k".repeat(200));
+    for (const pattern of ["\n \n", "fine\n" + "k".repeat(201)]) {
+      const res = await app.inject({ method: "POST", url: "/api/rules", payload: newRule({ kind: "keyword", pattern }) });
+      assert.equal(res.statusCode, 400, pattern.slice(0, 20));
+    }
+  }));
+
 test("require API key switch: default off, PUT then GET, strict body", () =>
   withEnv(async ({ app }) => {
     const initial = await app.inject({ method: "GET", url: "/api/settings/require-key" });

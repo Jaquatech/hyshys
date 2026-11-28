@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { updateRule } from "@/lib/api";
 import { coerceLabel, LABEL_MAX } from "@/lib/rulebuilder";
 import type { Rule, RuleCreate, RuleUpdate } from "@/lib/types";
@@ -125,21 +126,33 @@ export function CustomRuleEditor({
         </Field>
         <Field
           id={patternId}
-          label={kind === "keyword" ? "Word or phrase" : "Pattern"}
+          label={kind === "keyword" ? "Words or phrases, one per line" : "Pattern"}
           hint={
             kind === "keyword"
-              ? "Matched as written, in any case."
+              ? "Matched as written, in any case, as whole words."
               : "Go RE2 syntax. Lookahead, lookbehind and back-references are not supported."
           }
         >
-          <Input
-            id={patternId}
-            className="font-mono"
-            value={pattern}
-            readOnly={!canWrite}
-            placeholder={kind === "keyword" ? "word or phrase" : "ID-[0-9]{6}"}
-            onChange={(e) => setPattern(e.target.value)}
-          />
+          {kind === "keyword" ? (
+            <Textarea
+              id={patternId}
+              className="font-mono"
+              rows={Math.min(12, Math.max(2, pattern.split("\n").length))}
+              value={pattern}
+              readOnly={!canWrite}
+              placeholder="word or phrase"
+              onChange={(e) => setPattern(e.target.value)}
+            />
+          ) : (
+            <Input
+              id={patternId}
+              className="font-mono"
+              value={pattern}
+              readOnly={!canWrite}
+              placeholder="ID-[0-9]{6}"
+              onChange={(e) => setPattern(e.target.value)}
+            />
+          )}
         </Field>
         {canWrite ? (
           <div className="flex items-center gap-2">

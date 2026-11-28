@@ -14,7 +14,7 @@ func TestBuiltinNamesAndOrder(t *testing.T) {
 	}
 	want := []string{
 		"email", "ipv4", "private_key", "jwt", "api_key", "aws_key",
-		"secret_assign", "iban", "card", "hetu", "ytunnus", "phone",
+		"secret_assign", "iban", "card", "hetu", "ytunnus", "name", "org", "phone",
 	}
 	if !reflect.DeepEqual(names, want) {
 		t.Fatalf("Builtin() names = %v, want %v", names, want)

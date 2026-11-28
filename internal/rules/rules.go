@@ -18,8 +18,13 @@ type Rule struct {
 	Re        *regexp.Regexp // finds candidate matches
 	Keep      func(match string) bool
 	Prefilter func(text string) bool
-	Group     int // 0 = the whole match; n > 0 = the span of capture group n
-	GroupTo   int // 0 = only Group; else the last of the alternative groups Group..GroupTo
+	// Finder, when set, finds the candidate spans instead of Re (Group 0, no Anchor): [start, end] byte offsets,
+	// ascending and not overlapping. Re then describes the same matches and is the reference in tests.
+	Finder func(text string) [][]int
+	// Desc, when set, is shown instead of Re's text in the built-in rule list (for rules whose regex is huge).
+	Desc    string
+	Group   int // 0 = the whole match; n > 0 = the span of capture group n
+	GroupTo int // 0 = only Group; else the last of the alternative groups Group..GroupTo
 
 	// Anchor, when not 0, is a byte every match of Re contains. With Class it lets Find search only
 	// the windows around the anchors in a large text (see windowSpans). Class reports the bytes that can
@@ -37,6 +42,9 @@ func (r Rule) mayMatch(text string) bool {
 
 // spans returns the [start, end] byte offsets of the rule's candidate matches in text.
 func (r Rule) spans(text string) [][]int {
+	if r.Finder != nil {
+		return r.Finder(text)
+	}
 	if r.Group == 0 {
 		return r.Re.FindAllStringIndex(text, -1)
 	}
@@ -64,7 +72,7 @@ type Match struct {
 var isoDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
 // Builtin returns the detectors in priority order: earlier rules win overlaps.
-// phone is last so the stricter detectors win.
+// name and org come just before phone, so IDs and numbers win overlaps; phone is last.
 func Builtin() []Rule {
 	return []Rule{
 		{
@@ -93,6 +101,8 @@ func Builtin() []Rule {
 		cardRule(),
 		hetuRule(),
 		ytunnusRule(),
+		nameRule(),
+		orgRule(),
 		{
 			Name:      "phone",
 			Label:     "PHONE",

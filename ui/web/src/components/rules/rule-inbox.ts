@@ -41,6 +41,7 @@ export function parseRuleId(value: string | null): number | null {
 const LABEL_RE = /^[A-Z][A-Z0-9_]{0,23}$/;
 export const LABEL_PROBLEM = "Label must start with A-Z and use only A-Z, 0-9 and _ (up to 24 characters).";
 const KEYWORD_MAX_BYTES = 200;
+const KEYWORD_LIST_MAX_CHARS = 20000;
 
 export interface EditableRule {
   name: string;
@@ -59,7 +60,9 @@ export function ruleProblem(draft: EditableRule): string | null {
   const pattern = draft.pattern.trim();
   if (pattern === "") return draft.kind === "keyword" ? "Enter a word or phrase." : "Enter a pattern.";
   if (draft.kind === "regex") return unsupportedSyntax(pattern);
-  if (new TextEncoder().encode(pattern).length > KEYWORD_MAX_BYTES) {
+  if (pattern.length > KEYWORD_LIST_MAX_CHARS) return `The list must be at most ${KEYWORD_LIST_MAX_CHARS} characters.`;
+  // One phrase per line.
+  if (pattern.split("\n").some((line) => new TextEncoder().encode(line.trim()).length > KEYWORD_MAX_BYTES)) {
     return `A word or phrase must be at most ${KEYWORD_MAX_BYTES} bytes.`;
   }
   return null;
@@ -84,6 +87,8 @@ const BUILTIN_TEXT: Record<string, string> = {
   hetu: "Finnish personal identity codes (henkilötunnus).",
   ytunnus: "Finnish business IDs (Y-tunnus).",
   phone: "Phone numbers.",
+  name: "Person names: a common Finnish or English first name followed by a surname, or a title such as Dr or Herra and a surname. Off until you turn it on.",
+  org: "Organization names: capitalised words ending in a legal form such as Oy, Ab, Ltd or Inc. Off until you turn it on.",
 };
 
 export function builtinDescription(name: string): string {

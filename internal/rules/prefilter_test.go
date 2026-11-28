@@ -124,6 +124,8 @@ func TestBuiltinPrefiltersAcceptTheirPositiveSamples(t *testing.T) {
 		"hetu":          "ID 131052-308T ok",
 		"ytunnus":       "Company 1234567-1 ok",
 		"phone":         "Call +358 40 123 4567 now",
+		"name":          "Ask Matti Meikäläinen today",
+		"org":           "Acme Holdings Ltd",
 	}
 	for _, r := range Builtin() {
 		text, ok := samples[r.Name]

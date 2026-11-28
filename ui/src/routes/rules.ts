@@ -76,8 +76,23 @@ export function usesUnsupportedSyntax(pattern: string): boolean {
   return false;
 }
 
+// A keyword pattern is a deny list: one phrase per line (each at most 200 characters), at most 20000 characters in all.
+const MAX_KEYWORD_PATTERN = 20000;
+const MAX_PHRASE = 200;
+
 export function validatePattern(kind: string, v: unknown): string {
-  const max = kind === "keyword" ? 200 : 500;
+  if (kind === "keyword") {
+    if (typeof v !== "string" || v.length > MAX_KEYWORD_PATTERN) {
+      throw badRequest(`pattern must be at most ${MAX_KEYWORD_PATTERN} characters`);
+    }
+    const phrases = v.split("\n").map((p) => p.trim()).filter((p) => p !== "");
+    if (phrases.length < 1) throw badRequest(`pattern must be 1 to ${MAX_PHRASE} characters per phrase`);
+    if (phrases.some((p) => p.length > MAX_PHRASE)) {
+      throw badRequest(`each phrase must be at most ${MAX_PHRASE} characters`);
+    }
+    return v;
+  }
+  const max = 500;
   if (typeof v !== "string" || v.length < 1 || v.length > max) {
     throw badRequest(`pattern must be 1 to ${max} characters`);
   }
