@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Copy, Power, PowerOff } from "lucide-react";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { builtinDescription, findBuiltin } from "@/components/rules/rule-inbox";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -25,6 +26,7 @@ export function BuiltinRuleEditor({
   onToggle,
   onDuplicate,
 }: BuiltinRuleEditorProps) {
+  const canWrite = useCanWrite();
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   const info = builtins === null ? null : findBuiltin(rule, builtins);
@@ -57,11 +59,13 @@ export function BuiltinRuleEditor({
             <code className="font-mono text-xs text-muted-foreground">{rule.label}</code>
           </div>
           <div className="flex items-center gap-2 text-sm">
-            <Switch
-              aria-label={`Enabled: ${rule.name}`}
-              checked={rule.enabled}
-              onCheckedChange={(checked) => onToggle(rule, checked)}
-            />
+            {canWrite && (
+              <Switch
+                aria-label={`Enabled: ${rule.name}`}
+                checked={rule.enabled}
+                onCheckedChange={(checked) => onToggle(rule, checked)}
+              />
+            )}
             <span className="text-muted-foreground">{rule.enabled ? "Enabled" : "Disabled"}</span>
           </div>
         </div>
@@ -95,26 +99,28 @@ export function BuiltinRuleEditor({
         </p>
       )}
       {/* Icon buttons: the name is in aria-label and title, so the row never overflows the panel. */}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={rule.enabled ? "Disable" : "Enable"}
-          title={rule.enabled ? "Disable" : "Enable"}
-          onClick={() => onToggle(rule, !rule.enabled)}
-        >
-          {rule.enabled ? <PowerOff /> : <Power />}
-        </Button>
-        <Button
-          size="icon"
-          aria-label="Duplicate as custom rule"
-          title="Duplicate as custom rule"
-          onClick={() => void copy()}
-          disabled={info === null || copying}
-        >
-          <Copy />
-        </Button>
-      </div>
+      {canWrite && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={rule.enabled ? "Disable" : "Enable"}
+            title={rule.enabled ? "Disable" : "Enable"}
+            onClick={() => onToggle(rule, !rule.enabled)}
+          >
+            {rule.enabled ? <PowerOff /> : <Power />}
+          </Button>
+          <Button
+            size="icon"
+            aria-label="Duplicate as custom rule"
+            title="Duplicate as custom rule"
+            onClick={() => void copy()}
+            disabled={info === null || copying}
+          >
+            <Copy />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

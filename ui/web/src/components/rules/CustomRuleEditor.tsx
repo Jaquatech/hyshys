@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Copy, Save, Trash2 } from "lucide-react";
-import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { QuickTest } from "@/components/rules/QuickTest";
 import { ruleProblem } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
@@ -108,7 +108,7 @@ export function CustomRuleEditor({
 
       <div className="grid gap-4">
         <Field id={`rule-name-${rule.id}`} label="Name">
-          <Input id={`rule-name-${rule.id}`} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input id={`rule-name-${rule.id}`} value={name} readOnly={!canWrite} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field
           id={`rule-label-${rule.id}`}
@@ -119,6 +119,7 @@ export function CustomRuleEditor({
             id={`rule-label-${rule.id}`}
             className="font-mono"
             value={label}
+            readOnly={!canWrite}
             onChange={(e) => setLabel(coerceLabel(e.target.value))}
           />
         </Field>
@@ -135,14 +136,19 @@ export function CustomRuleEditor({
             id={patternId}
             className="font-mono"
             value={pattern}
+            readOnly={!canWrite}
             placeholder={kind === "keyword" ? "word or phrase" : "ID-[0-9]{6}"}
             onChange={(e) => setPattern(e.target.value)}
           />
         </Field>
-        <div className="flex items-center gap-2">
-          <Switch id={`rule-enabled-${rule.id}`} checked={enabled} onCheckedChange={setEnabled} />
-          <Label htmlFor={`rule-enabled-${rule.id}`}>Enabled</Label>
-        </div>
+        {canWrite ? (
+          <div className="flex items-center gap-2">
+            <Switch id={`rule-enabled-${rule.id}`} checked={enabled} onCheckedChange={setEnabled} />
+            <Label htmlFor={`rule-enabled-${rule.id}`}>Enabled</Label>
+          </div>
+        ) : (
+          <p className="text-sm text-text-2">{enabled ? "Enabled" : "Disabled"}</p>
+        )}
       </div>
 
       {problem !== null && <p className="text-sm text-destructive">{problem}</p>}
@@ -158,43 +164,40 @@ export function CustomRuleEditor({
       )}
 
       {/* Icon buttons: the name is in aria-label and title, so the row never overflows the panel. */}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="icon"
-          aria-label="Save"
-          title={canWrite ? "Save" : READ_ONLY_TIP}
-          onClick={() => void save()}
-          disabled={!canSave || !canWrite}
-        >
-          <Save />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Duplicate"
-          title={dirty ? "Save or discard your changes first" : "Duplicate"}
-          onClick={() => void copy()}
-          disabled={dirty || copying}
-        >
-          <Copy />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Delete"
-          title={canWrite ? "Delete" : READ_ONLY_TIP}
-          className="text-destructive"
-          disabled={!canWrite}
-          onClick={() => onRequestDelete(rule)}
-        >
-          <Trash2 />
-        </Button>
-      </div>
+      {canWrite && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="icon" aria-label="Save" title="Save" onClick={() => void save()} disabled={!canSave}>
+            <Save />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Duplicate"
+            title={dirty ? "Save or discard your changes first" : "Duplicate"}
+            onClick={() => void copy()}
+            disabled={dirty || copying}
+          >
+            <Copy />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Delete"
+            title="Delete"
+            className="text-destructive"
+            onClick={() => onRequestDelete(rule)}
+          >
+            <Trash2 />
+          </Button>
+        </div>
+      )}
 
-      <QuickTest
-        draft={{ name: trimmedName || rule.name, kind, pattern: trimmedPattern, label }}
-        ready={draftReady}
-      />
+      {canWrite && (
+        <QuickTest
+          draft={{ name: trimmedName || rule.name, kind, pattern: trimmedPattern, label }}
+          ready={draftReady}
+        />
+      )}
     </div>
   );
 }

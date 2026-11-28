@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
-import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { RuleSetMatrix } from "@/components/rule-sets/RuleSetMatrix";
 import { useLeaveGuard } from "@/components/rule-sets/use-leave-guard";
 import {
@@ -300,7 +300,7 @@ export function RuleSetsInbox() {
           <Button
             onClick={() => void save()}
             disabled={!canSave}
-            title={canWrite ? (problem ?? undefined) : READ_ONLY_TIP}
+            title={problem ?? undefined}
           >
             {saving ? "Saving…" : "Save"}
           </Button>

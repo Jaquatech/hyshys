@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { DraftsAndTiming } from "@/components/tester/DraftsAndTiming";
 import { InputPane } from "@/components/tester/InputPane";
 import { MatchesTable } from "@/components/tester/MatchesTable";
@@ -13,6 +14,21 @@ import { byteLength, MAX_TEXT_BYTES, SAMPLE_TEXT, type DraftRule } from "@/lib/t
 // "Try a prompt": paste text and see what the provider would receive for a chosen rule set. Nothing typed here is
 // saved: the request only asks the engine to run the rules on the text.
 export function TesterPage() {
+  const canWrite = useCanWrite();
+  if (!canWrite) {
+    return (
+      <div data-testid="playground-root" className="flex flex-col gap-4">
+        <PageHeader title="Playground" purpose="Try a prompt against your rules." />
+        <p role="status" className="text-sm text-text-2">
+          The Playground is for admins.
+        </p>
+      </div>
+    );
+  }
+  return <PlaygroundBody />;
+}
+
+function PlaygroundBody() {
   const sets = usePlaygroundSets();
   const [text, setText] = useState(SAMPLE_TEXT);
   const [drafts, setDrafts] = useState<DraftRule[]>([]);

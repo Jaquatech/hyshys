@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
-import { READ_ONLY_TIP, useCanWrite } from "@/components/auth/auth-context";
+import { useCanWrite } from "@/components/auth/auth-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ClientKey, ClientOverview } from "@/lib/api-client-keys";
@@ -82,7 +82,6 @@ function ClientCard({ client, open, onToggle, onNewKey, onRevoke }: ClientCardPr
   const identity = identityOf(client);
   const active = activeKeys(client);
   const detailId = `client-keys-${client.name}`;
-  const writeTip = canWrite ? undefined : READ_ONLY_TIP;
 
   return (
     <article
@@ -156,27 +155,29 @@ function ClientCard({ client, open, onToggle, onNewKey, onRevoke }: ClientCardPr
           )}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant={identity === "header" ? "default" : "outline"}
-            disabled={!canWrite}
-            title={writeTip}
-            aria-label={identity === "header" ? `Create key for ${client.name}` : `New key for ${client.name}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onNewKey(client.name);
-            }}
-          >
-            <Plus className="size-4" aria-hidden />
-            {identity === "header" ? "Create key" : "New key"}
-          </Button>
-          <Link
-            to="/rule-sets"
-            className="rounded-md px-2 py-1 text-hush hover:underline"
-            onClick={(event) => event.stopPropagation()}
-          >
-            Change rule set
-          </Link>
+          {canWrite && (
+            <>
+              <Button
+                size="sm"
+                variant={identity === "header" ? "default" : "outline"}
+                aria-label={identity === "header" ? `Create key for ${client.name}` : `New key for ${client.name}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onNewKey(client.name);
+                }}
+              >
+                <Plus className="size-4" aria-hidden />
+                {identity === "header" ? "Create key" : "New key"}
+              </Button>
+              <Link
+                to="/rule-sets"
+                className="rounded-md px-2 py-1 text-hush hover:underline"
+                onClick={(event) => event.stopPropagation()}
+              >
+                Change rule set
+              </Link>
+            </>
+          )}
         </div>
       </div>
 
@@ -202,16 +203,12 @@ function KeysOf({ client, onNewKey, onRevoke }: KeysOfProps) {
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold">Keys for {client.name}</p>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onNewKey(client.name)}
-          disabled={!canWrite}
-          title={canWrite ? undefined : READ_ONLY_TIP}
-        >
-          <Plus className="size-4" aria-hidden />
-          New key
-        </Button>
+        {canWrite && (
+          <Button size="sm" variant="outline" onClick={() => onNewKey(client.name)}>
+            <Plus className="size-4" aria-hidden />
+            New key
+          </Button>
+        )}
       </div>
       {client.keys.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -236,14 +233,12 @@ function KeysOf({ client, onNewKey, onRevoke }: KeysOfProps) {
                 </span>
                 <span className="text-muted-foreground">used {lastUsedText(key.last_used_at)}</span>
                 <Badge variant={revoked ? "secondary" : "outline"}>{revoked ? "revoked" : "active"}</Badge>
-                {!revoked && (
+                {!revoked && canWrite && (
                   <Button
                     size="sm"
                     variant="destructive"
                     className="ml-auto"
                     aria-label={`Revoke key ${prefixText(key.prefix)}`}
-                    disabled={!canWrite}
-                    title={canWrite ? undefined : READ_ONLY_TIP}
                     onClick={() => onRevoke(key, client.name)}
                   >
                     Revoke

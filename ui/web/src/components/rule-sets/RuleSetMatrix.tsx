@@ -109,7 +109,6 @@ export function RuleSetMatrix({
                           aria-invalid={problem !== null}
                           placeholder="Name"
                           value={name}
-                          disabled={!canWrite}
                           onChange={(e) => onRename(column.key, e.target.value)}
                           onBlur={() => setRenaming(null)}
                           onKeyDown={(e) => {
@@ -132,7 +131,7 @@ export function RuleSetMatrix({
                         </Button>
                       )}
                       {locked && <Lock aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
-                      {!locked && column.base !== null && column.base.id !== null && (
+                      {canWrite && !locked && column.base !== null && column.base.id !== null && (
                         <div className="relative">
                           <Button
                             size="icon"
@@ -140,7 +139,6 @@ export function RuleSetMatrix({
                             aria-label={`Options for ${column.base.name}`}
                             aria-haspopup="menu"
                             aria-expanded={menu === column.key}
-                            disabled={!canWrite}
                             onClick={(e) => {
                               e.stopPropagation();
                               setMenu(menu === column.key ? null : column.key);
@@ -190,29 +188,33 @@ export function RuleSetMatrix({
                           className="flex min-w-0 max-w-full items-center gap-0.5 rounded-full border border-border bg-background py-0.5 pl-2 pr-0.5"
                         >
                           <span className="min-w-0 break-all font-mono text-xs">{client}</span>
-                          <button
-                            type="button"
-                            aria-label={`Remove ${client} from ${name || "the new rule set"}`}
-                            title={`Remove ${client}`}
-                            disabled={!canWrite}
-                            onClick={() => onRemoveClient(column.key, client)}
-                            className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-                          >
-                            <X className="size-3" />
-                          </button>
+                          {canWrite ? (
+                            <button
+                              type="button"
+                              aria-label={`Remove ${client} from ${name || "the new rule set"}`}
+                              title={`Remove ${client}`}
+                              onClick={() => onRemoveClient(column.key, client)}
+                              className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                            >
+                              <X className="size-3" />
+                            </button>
+                          ) : (
+                            <span className="w-1.5" />
+                          )}
                         </li>
                       ))}
                     </ul>
-                    <input
-                      list="known-clients"
-                      aria-label={`Add client to ${name || "the new rule set"}`}
-                      placeholder="+ client"
-                      value={inputs[column.key] ?? ""}
-                      disabled={!canWrite}
-                      onChange={(e) => onInput(column.key, e.target.value)}
-                      onKeyDown={onClientKey(column.key)}
-                      className="w-full min-w-0 rounded-md border border-input bg-background px-2 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    />
+                    {canWrite && (
+                      <input
+                        list="known-clients"
+                        aria-label={`Add client to ${name || "the new rule set"}`}
+                        placeholder="+ client"
+                        value={inputs[column.key] ?? ""}
+                        onChange={(e) => onInput(column.key, e.target.value)}
+                        onKeyDown={onClientKey(column.key)}
+                        className="w-full min-w-0 rounded-md border border-input bg-background px-2 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      />
+                    )}
                     {clientNote !== null && clientNote.key === column.key && (
                       <p role="alert" className="text-xs text-destructive">
                         {clientNote.text}
@@ -223,10 +225,12 @@ export function RuleSetMatrix({
               );
             })}
             <th scope="col" className="min-w-[8rem] border-l border-border p-3 text-left align-top">
-              <Button size="sm" variant="outline" onClick={onAddSet} disabled={!canWrite}>
-                <Plus />
-                New rule set
-              </Button>
+              {canWrite && (
+                <Button size="sm" variant="outline" onClick={onAddSet}>
+                  <Plus />
+                  New rule set
+                </Button>
+              )}
             </th>
           </tr>
         </thead>
@@ -254,14 +258,20 @@ export function RuleSetMatrix({
                     title={locked ? DEFAULT_LOCK_TIP : undefined}
                     className="border-l border-border p-3 text-center"
                   >
-                    <input
-                      type="checkbox"
-                      aria-label={label}
-                      checked={checked}
-                      disabled={locked || readOnly || !canWrite}
-                      onChange={() => onToggle(column.key, rule.id)}
-                      className="size-4 accent-primary"
-                    />
+                    {canWrite ? (
+                      <input
+                        type="checkbox"
+                        aria-label={label}
+                        checked={checked}
+                        disabled={locked || readOnly}
+                        onChange={() => onToggle(column.key, rule.id)}
+                        className="size-4 accent-primary"
+                      />
+                    ) : (
+                      <span role="img" aria-label={`${label}: ${checked ? "included" : "not included"}`} className="inline-block size-4 leading-4 text-muted-foreground">
+                        {checked ? "✓" : "–"}
+                      </span>
+                    )}
                   </td>
                 );
               })}

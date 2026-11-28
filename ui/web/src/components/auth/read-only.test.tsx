@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { READ_ONLY_TIP, AuthProvider } from "./auth-context";
+import { AuthProvider } from "./auth-context";
 import { ClientsPage } from "@/pages/ClientsPage";
 import { RulesInbox } from "@/components/rules/RulesInbox";
 import { stubApi, stubResizeObserver, type Reply } from "@/components/rules/test-helpers";
@@ -33,38 +33,48 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("viewer role", () => {
-  it("disables New client on the Clients page, with the read-only tooltip", async () => {
-    stubApi(viewerRoutes());
-    render(
-      <MemoryRouter initialEntries={["/clients"]}>
-        <AuthProvider>
-          <ClientsPage />
-        </AuthProvider>
-      </MemoryRouter>,
-    );
+const ADMIN = { id: 1, username: "ann", role: "admin" as const };
 
-    const button = await screen.findByRole("button", { name: "New client" }, { timeout: TIMEOUT });
-    // The role arrives with the status call, so wait for the button to turn read-only.
-    await waitFor(() => expect(button).toBeDisabled(), { timeout: TIMEOUT });
-    expect(button).toHaveAttribute("title", READ_ONLY_TIP);
+function renderPage(path: string, page: React.ReactElement) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthProvider>{page}</AuthProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe("viewer role", () => {
+  it("does not render New client on the Clients page", async () => {
+    stubApi(viewerRoutes());
+    renderPage("/clients", <ClientsPage />);
+
+    // The role arrives with the status call: the button shows first, then goes away.
+    await screen.findByRole("heading", { name: "Clients" }, { timeout: TIMEOUT });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "New client" })).toBeNull(), { timeout: TIMEOUT });
   });
 
-  it("disables New rule and the rule editor's Save", async () => {
+  it("does not render New rule, the bulk bar, row switches or the editor's Save", async () => {
     stubApi(viewerRoutes());
-    render(
-      <MemoryRouter initialEntries={["/rules?rule=8"]}>
-        <AuthProvider>
-          <RulesInbox />
-        </AuthProvider>
-      </MemoryRouter>,
-    );
+    renderPage("/rules?rule=8", <RulesInbox />);
 
-    const newRule = await screen.findByRole("button", { name: "New rule" }, { timeout: TIMEOUT });
-    const save = await screen.findByRole("button", { name: "Save" }, { timeout: TIMEOUT });
-    await waitFor(() => expect(newRule).toBeDisabled(), { timeout: TIMEOUT });
-    expect(newRule).toHaveAttribute("title", READ_ONLY_TIP);
-    expect(save).toBeDisabled();
-    expect(save).toHaveAttribute("title", READ_ONLY_TIP);
+    await screen.findByRole("heading", { name: "Acme" }, { timeout: TIMEOUT });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "New rule" })).toBeNull(), { timeout: TIMEOUT });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Bulk actions" })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getAllByText("On").length).toBeGreaterThan(0);
+  });
+
+  it("still shows the write controls to an admin", async () => {
+    stubApi(
+      viewerRoutes({ "GET /api/auth/status": () => ({ status: 200, body: { setup_required: false, user: ADMIN } }) }),
+    );
+    renderPage("/rules?rule=8", <RulesInbox />);
+
+    expect(await screen.findByRole("button", { name: "New rule" }, { timeout: TIMEOUT })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Save" }, { timeout: TIMEOUT })).toBeInTheDocument();
+    expect(screen.getByRole("toolbar", { name: "Bulk actions" })).toBeInTheDocument();
   });
 });
