@@ -88,10 +88,14 @@ type builtinRule struct {
 func (h *handler) rulesBuiltin(w http.ResponseWriter, r *http.Request) {
 	list := make([]builtinRule, 0)
 	for _, rule := range rules.Builtin() {
+		pattern := rule.Re.String()
+		if rule.Desc != "" {
+			pattern = rule.Desc // a word-list rule: its regex holds the whole name list
+		}
 		list = append(list, builtinRule{
 			Name:      rule.Name,
 			Label:     rule.Label,
-			Pattern:   rule.Re.String(),
+			Pattern:   pattern,
 			Validated: rule.Keep != nil,
 		})
 	}

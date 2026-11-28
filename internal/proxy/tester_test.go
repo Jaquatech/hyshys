@@ -104,12 +104,12 @@ func TestRulesBuiltinRoute(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
 		t.Fatalf("not JSON: %v", err)
 	}
-	wantNames := make([]string, 0, 12)
+	wantNames := make([]string, 0, 14)
 	for _, r := range rules.Builtin() {
 		wantNames = append(wantNames, r.Name)
 	}
-	if len(list) != 12 {
-		t.Fatalf("entries = %d, want 12", len(list))
+	if len(list) != 14 {
+		t.Fatalf("entries = %d, want 14", len(list))
 	}
 	for i, e := range list {
 		if e.Name != wantNames[i] {

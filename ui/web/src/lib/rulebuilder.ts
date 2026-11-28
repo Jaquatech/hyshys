@@ -8,6 +8,9 @@ export type Choice = "words" | "format" | "markers" | "prefix" | "advanced";
 export const LABEL_MAX = 24;
 export const NAME_MAX = 80;
 export const WORDS_MAX = 50;
+// A list kept as one rule (a deny list): at most this many phrases and this many characters in all.
+export const LIST_MAX = 5000;
+export const LIST_MAX_CHARS = 20000;
 export const PREFIX_LENGTH_MAX = 100;
 const KEYWORD_MAX_BYTES = 200;
 const LABEL_RE = /^[A-Z][A-Z0-9_]{0,23}$/;
@@ -127,7 +130,7 @@ export interface ParsedWords {
 }
 
 // Splits the textarea into words: trims each line, drops blank lines and repeats (ignoring case).
-export function parseWords(text: string): ParsedWords {
+export function parseWords(text: string, asOne = false): ParsedWords {
   const seen = new Set<string>();
   const words: string[] = [];
   for (const line of text.split("\n")) {
@@ -139,7 +142,14 @@ export function parseWords(text: string): ParsedWords {
     words.push(word);
   }
   if (words.length === 0) return { words, error: "Enter at least one word." };
-  if (words.length > WORDS_MAX) return { words, error: `Enter at most ${WORDS_MAX} words at a time.` };
+  if (asOne) {
+    if (words.length > LIST_MAX) return { words, error: `Enter at most ${LIST_MAX} phrases.` };
+    if (words.join("\n").length > LIST_MAX_CHARS) {
+      return { words, error: `The list must be at most ${LIST_MAX_CHARS} characters.` };
+    }
+  } else if (words.length > WORDS_MAX) {
+    return { words, error: `Enter at most ${WORDS_MAX} words at a time, or tick "Keep as one rule" for a longer list.` };
+  }
   const tooLong = words.find((w) => new TextEncoder().encode(w).length > KEYWORD_MAX_BYTES);
   if (tooLong !== undefined) return { words, error: `Each word must be at most ${KEYWORD_MAX_BYTES} bytes.` };
   return { words, error: null };
@@ -152,6 +162,8 @@ export interface BuilderInput {
   name: string;
   label: string;
   words: string;
+  // Words only: keep all lines as one keyword rule (a deny list) instead of one rule per word.
+  asOne?: boolean;
   regex: string;
   startMarker: string;
   endMarker: string;
@@ -166,7 +178,7 @@ export interface DraftResult {
 }
 
 // Builds the rules the answers describe. Words make one keyword rule per word, named after the word, all with
-// the same label. When editing, the one word is the rule itself and keeps the typed name. Every other choice
+// the same label; with asOne they make one keyword rule holding every line (a deny list) under the typed name. When editing, the one word is the rule itself and keeps the typed name. Every other choice
 // makes one regex rule. Returns the first problem as `error`, with no drafts.
 export function buildDrafts(input: BuilderInput): DraftResult {
   const fail = (error: string): DraftResult => ({ drafts: [], error });
@@ -174,11 +186,14 @@ export function buildDrafts(input: BuilderInput): DraftResult {
   if (!LABEL_RE.test(label)) return fail(LABEL_HINT);
 
   if (input.choice === "words") {
-    const { words, error } = parseWords(input.words);
+    const { words, error } = parseWords(input.words, input.asOne === true);
     if (error) return fail(error);
-    if (input.editing) {
-      if (words.length !== 1) return fail("Editing changes one word. Create a new rule to add more.");
-      return checkName(input.name, (name) => ({ drafts: [{ name, kind: "keyword", pattern: words[0], label }], error: null }));
+    if (input.editing || input.asOne) {
+      if (input.editing && words.length !== 1 && !input.asOne) {
+        return fail('Editing changes one word. Tick "Keep as one rule" to keep several lines, or create a new rule.');
+      }
+      const pattern = words.join("\n");
+      return checkName(input.name, (name) => ({ drafts: [{ name, kind: "keyword", pattern, label }], error: null }));
     }
     const drafts = words.map((word): TestRuleInput => ({
       name: word.slice(0, NAME_MAX),

@@ -13,3 +13,12 @@ export const getRequireKey = () => api<RequireKeyState>("GET", "/settings/requir
 
 export const setRequireKey = (enabled: boolean) =>
   api<RequireKeyState>("PUT", "/settings/require-key", { enabled });
+
+// The allow list: a match whose text equals an entry (any case, whole match) is not replaced, for every rule.
+export interface Allowlist {
+  entries: string[];
+}
+
+export const getAllowlist = () => api<Allowlist>("GET", "/settings/allowlist");
+
+export const setAllowlist = (entries: string[]) => api<Allowlist>("PUT", "/settings/allowlist", { entries });

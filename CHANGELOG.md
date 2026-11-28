@@ -5,6 +5,12 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- Built-in rules `name` (label `NAME`: a Finnish or English first name followed by one or two capitalised words, or a title such as Dr or Herra followed by a capitalised word) and `org` (label `ORG`: capitalised words followed by a legal-form suffix such as Oy or Ltd). Both are created disabled; turn them on on the Rules page. Priority is after the business ID and before phone.
+- Deny list: a `keyword` rule can hold many phrases, one per line ("Keep as one rule" in the New rule form), matched case-insensitively on word boundaries.
+- Allow list: setting `allowlist` with `GET`/`PUT /api/settings/allowlist` (viewers read, admins write) and a card on the Rules page. A match equal to an entry (any case) is not replaced, for every rule.
+
 ## [0.5.3] - 2026-11-28
 
 ### Changed

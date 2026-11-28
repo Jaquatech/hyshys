@@ -103,6 +103,21 @@ The built-in "Password / secret assignment" rule (`secret_assign`) finds `passwo
 JSON and dict forms (`{"password":"..."}`, `{'password': '...'}`, and the same inside tool call arguments), with
 prefixed key names such as `client_secret`, `db_password` and `x-api-key`. Only the value is replaced.
 
+Two built-in rules find names with word lists and patterns, and are **off until you enable them** on the Rules page:
+
+- `name` (label `NAME`): a Finnish or English first name from an embedded list followed by one or two capitalised words
+  (`Matti Meikäläinen`, `Anna-Liisa Virtanen`), or a title (Mr, Mrs, Ms, Dr, Prof, Herra, Rouva, Tohtori) followed by a
+  capitalised word (`Dr Smith`). A first name alone is not a match, and case must match.
+- `org` (label `ORG`): one to four capitalised words followed by a legal-form suffix such as Oy, Ab, Ltd, Inc or GmbH
+  (`Softico Oy`, `Acme Holdings Ltd`). The match includes the suffix.
+
+Deny list: a `keyword` rule may hold many phrases, one per line (tick "Keep as one rule" in the New rule form, so a
+customer list can be pasted). Each phrase matches case-insensitively on word boundaries.
+
+Allow list: the Rules page has a card (admins only) with one entry per line. A match whose whole text equals an entry
+(case-insensitive) is not replaced, for every rule. It is stored as the `allowlist` setting (a JSON array) and served at
+`GET`/`PUT /api/settings/allowlist` (viewers may read, admins write); the proxy applies a change within about a second.
+
 The Traffic page of the admin UI (`/traffic`) shows what the proxy is doing: a bar chart of requests by status over a chosen time range (1 h to 30 d, or custom), and the events newest first, updating about once a second, with status chips, a text search, and a side panel with the duration, hits and the reason for each failure. It shows metadata only, never prompt text or keys.
 
 ### Rule sets

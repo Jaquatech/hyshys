@@ -91,6 +91,26 @@ func TestRulesForSetByID(t *testing.T) {
 	}
 }
 
+func TestAllowlistDropsMatchesAndFollowsTheDatabase(t *testing.T) {
+	s, raw := openStore(t)
+	set := New(s)
+	// The word-list rules are seeded disabled; the owner turns the name rule on.
+	mustExec(t, raw, `UPDATE rules SET enabled = 1 WHERE pattern = 'name'`)
+	mustRefresh(t, set)
+
+	text := "Matti Meikäläinen mailed jan@example.com"
+	if got := rules.Find(text, set.Rules()); len(got) != 2 {
+		t.Fatalf("before the allow list: %d matches, want 2", len(got))
+	}
+
+	mustExec(t, raw, `INSERT INTO settings(key, value) VALUES ('allowlist', '["matti meikäläinen"]')`)
+	mustRefresh(t, set)
+	got := rules.Find(text, set.Rules())
+	if len(got) != 1 || got[0].Rule != "email" {
+		t.Fatalf("with the allow list: %+v, want only the email", got)
+	}
+}
+
 func TestRulesBeforeRefreshIsEmptyNotNil(t *testing.T) {
 	s, _ := openStore(t)
 	set := New(s)
@@ -123,6 +143,8 @@ func TestRefreshLoadsBuiltinsAndSkipsWhenUnchanged(t *testing.T) {
 func TestRefreshPriorityOrder(t *testing.T) {
 	s, raw := openStore(t)
 	set := New(s)
+	// name and org are seeded disabled; enable them so the whole builtin tail is checked.
+	mustExec(t, raw, `UPDATE rules SET enabled = 1 WHERE pattern IN ('name', 'org')`)
 	mustRefresh(t, set)
 
 	// Insert regex first, keyword second: keywords must still come first.
@@ -196,6 +218,7 @@ type fakeSource struct {
 	clients map[string]int64
 	keys    []store.ClientKeyRow
 	require bool
+	allow   []string
 	version int64
 	listErr error
 	versErr error
@@ -222,6 +245,10 @@ func (f *fakeSource) ListActiveClientKeys() ([]store.ClientKeyRow, error) {
 
 func (f *fakeSource) RequireAPIKey() (bool, error) {
 	return f.require, nil
+}
+
+func (f *fakeSource) Allowlist() ([]string, error) {
+	return f.allow, nil
 }
 
 func (f *fakeSource) DataVersion() (int64, error) {

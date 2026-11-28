@@ -31,6 +31,10 @@ var builtinRules = []RuleRow{
 	{Name: "Finnish personal ID (HETU)", Kind: "builtin", Pattern: "hetu", Label: "HETU", Enabled: true},
 	{Name: "Finnish business ID", Kind: "builtin", Pattern: "ytunnus", Label: "BUSINESS_ID", Enabled: true},
 	{Name: "Phone number", Kind: "builtin", Pattern: "phone", Label: "PHONE", Enabled: true},
+	// Word-list detectors: seeded disabled until the owner turns them on. Priority comes from rules.Builtin(),
+	// not from the row order here, so they still rank before phone.
+	{Name: "Person name", Kind: "builtin", Pattern: "name", Label: "NAME", Enabled: false},
+	{Name: "Organization name", Kind: "builtin", Pattern: "org", Label: "ORG", Enabled: false},
 }
 
 // seedBuiltins inserts the built-in rules that are missing from the rules table.
@@ -38,9 +42,9 @@ func seedBuiltins(conn *sql.DB) error {
 	for _, r := range builtinRules {
 		if _, err := conn.Exec(
 			`INSERT INTO rules(name, kind, pattern, label, enabled)
-			 SELECT ?, ?, ?, ?, 1
+			 SELECT ?, ?, ?, ?, ?
 			 WHERE NOT EXISTS (SELECT 1 FROM rules WHERE kind = 'builtin' AND pattern = ?)`,
-			r.Name, r.Kind, r.Pattern, r.Label, r.Pattern,
+			r.Name, r.Kind, r.Pattern, r.Label, r.Enabled, r.Pattern,
 		); err != nil {
 			return fmt.Errorf("seed rule %s: %w", r.Pattern, err)
 		}

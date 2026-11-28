@@ -18,6 +18,7 @@ import {
   buildDrafts,
   coerceLabel,
   LABEL_MAX,
+  LIST_MAX,
   markersPattern,
   NAME_MAX,
   PREFIX_LENGTH_MAX,
@@ -41,7 +42,7 @@ const CHOICES: { id: Choice; title: string; hint: string }[] = [
   {
     id: "words",
     title: "Specific words or names",
-    hint: "Exact words, one per line. Each word becomes its own keyword rule.",
+    hint: "Exact words, one per line. Each word becomes its own keyword rule, or keep a long list as one rule.",
   },
   {
     id: "format",
@@ -95,6 +96,7 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
   const [step, setStep] = useState<Step>(editing === null ? 1 : 2);
   const [choice, setChoice] = useState<Choice>(editing?.kind === "regex" ? "advanced" : "words");
   const [words, setWords] = useState(editing?.kind === "keyword" ? editing.pattern : "");
+  const [asOne, setAsOne] = useState(editing?.kind === "keyword" && editing.pattern.includes("\n"));
   const [example, setExample] = useState("");
   // Set when the user edits the generated regex. null means the generated one is used.
   const [regexOverride, setRegexOverride] = useState<string | null>(null);
@@ -116,7 +118,8 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
 
   const generated = regexFromExample(example);
   const regex = regexOverride ?? generated ?? "";
-  const name = nameInput ?? suggestName(choice, { example, startMarker, endMarker, prefix });
+  const name =
+    nameInput ?? (choice === "words" && asOne ? "Deny list" : suggestName(choice, { example, startMarker, endMarker, prefix }));
   const label = labelInput ?? suggestLabel(name);
 
   const input: BuilderInput = {
@@ -125,6 +128,7 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
     name,
     label,
     words,
+    asOne,
     regex,
     startMarker,
     endMarker,
@@ -219,7 +223,7 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
 
   // Shown on the details step: after Next, or straight away for an advanced regex the engine cannot use.
   const detailsError = attempted ? built.error : choice === "advanced" ? unsupportedSyntax(pattern.trim()) : null;
-  const showNameField = choice !== "words" || editing !== null;
+  const showNameField = choice !== "words" || editing !== null || asOne;
   const chosen = CHOICES.find((c) => c.id === choice);
 
   return (
@@ -253,7 +257,7 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
             <Field
               id="rb-words"
               label="Words or names, one per line"
-              hint={`${parseWords(words).words.length} of ${WORDS_MAX}. Matches in any case, as whole words.`}
+              hint={`${parseWords(words, asOne).words.length} of ${asOne ? LIST_MAX : WORDS_MAX}. Matches in any case, as whole words.`}
             >
               <Textarea
                 id="rb-words"
@@ -263,6 +267,23 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
                 onChange={(e) => setWords(e.target.value)}
               />
             </Field>
+          )}
+          {choice === "words" && (
+            <div className="flex items-start gap-2">
+              <input
+                id="rb-as-one"
+                type="checkbox"
+                className="mt-1"
+                checked={asOne}
+                onChange={(e) => setAsOne(e.target.checked)}
+              />
+              <Label htmlFor="rb-as-one" className="grid gap-0.5 font-normal">
+                <span>Keep as one rule (for a long list, such as customer names)</span>
+                <span className="text-xs text-muted-foreground">
+                  All lines go into a single rule, up to {LIST_MAX} lines.
+                </span>
+              </Label>
+            </div>
           )}
 
           {choice === "format" && (

@@ -23,6 +23,7 @@ type Source interface {
 	ListClientRuleSets() (map[string]int64, error)
 	ListActiveClientKeys() ([]store.ClientKeyRow, error)
 	RequireAPIKey() (bool, error)
+	Allowlist() ([]string, error)
 	DataVersion() (int64, error)
 }
 
@@ -98,6 +99,11 @@ func (s *Set) Refresh() (bool, error) {
 		return false, fmt.Errorf("ruleset: read require api key: %w", err)
 	}
 
+	allow, err := s.src.Allowlist()
+	if err != nil {
+		return false, fmt.Errorf("ruleset: read allowlist: %w", err)
+	}
+
 	// Each enabled row is compiled once. Rows that fail to build are reported and left out of every set.
 	var all []rules.Rule
 	var allIDs []int64
@@ -115,6 +121,8 @@ func (s *Set) Refresh() (bool, error) {
 	if all == nil {
 		all = []rules.Rule{}
 	}
+	// The allow list is part of every compiled rule, so every set, the tester and the proxy honour it.
+	all = rules.WithAllowlist(all, allow)
 
 	sets := make(map[int64][]rules.Rule, len(setRows))
 	var defaults []rules.Rule
