@@ -5,6 +5,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-11-28
+
 ### Changed
 
 - Viewer role: write buttons are hidden instead of disabled, and the Playground is admin only.
