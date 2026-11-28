@@ -8,6 +8,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ### Changed
 
 - Viewer role: write buttons are hidden instead of disabled, and the Playground is admin only.
+- Dev dependency vitest 3 to 5 in ui/web (clears three npm audit findings in dev-only packages).
 
 ## [0.5.2] - 2026-11-28
 
