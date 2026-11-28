@@ -95,12 +95,12 @@ func (h *handler) streamChat(w http.ResponseWriter, r *http.Request, who identit
 			return clientClosedStatus, "", clientGoneDetail
 		}
 		class, detail := streamFailure(err, r.Context(), iw)
-		return writeUnreachable(w), class, detail
+		return writeUnreachable(w, openAIWire), class, detail
 	}
 	resp.Body = idleBody{ReadCloser: resp.Body, iw: iw}
 
 	if resp.StatusCode/100 != 2 || !isEventStream(resp) {
-		status, class, detail := relay(w, resp, sess)
+		status, class, detail := relay(w, resp, sess, openAIWire)
 		if class != "" && (r.Context().Err() != nil || iw.fired.Load()) {
 			class, detail = streamFailure(nil, r.Context(), iw)
 		}

@@ -32,6 +32,7 @@ const (
 	maxResponseBytes = 32 << 20
 	maxSessionID     = 128
 	chatPath         = "/v1/chat/completions"
+	messagesPath     = "/v1/messages"
 	modelsPath       = "/v1/models"
 	rulesStatusPath  = "/rules/status"
 	rulesBuiltinPath = "/rules/builtin"
@@ -48,7 +49,54 @@ const PlaceholderHint = "Placeholders such as <EMAIL_1> stand for redacted value
 // forwardedHeaders are the only client headers copied to the upstream.
 var forwardedHeaders = []string{"Authorization", "Content-Type", "Accept", "OpenAI-Organization", "OpenAI-Project"}
 
-var errTooLarge = errors.New("upstream response too large")
+// anthropicHeaders are copied in addition on /v1/messages. A proxy key sent as X-Api-Key is never copied.
+var anthropicHeaders = []string{"X-Api-Key", "Anthropic-Version", "Anthropic-Beta"}
+
+var (
+	errTooLarge  = errors.New("upstream response too large")
+	errNotObject = errors.New("reply is not a JSON object")
+)
+
+// wire is what differs between the request formats of the live and debug handlers: the path, the extractor, the
+// top-level fields that are cleaned, the reply restore, the error shape and the stored debug payload.
+type wire struct {
+	path    string
+	streams bool // a "stream": true request is forwarded; false -> answered with rejectStream
+	open    func(h *handler, req *chatRequest) Extractor
+	top     func(sc *scrubber, fields map[string]json.RawMessage) error
+	restore func(body []byte, sess *session.Session) (json.RawMessage, error)
+	fail    func(w http.ResponseWriter, status int, message, typ string)
+	// original and cleaned give the debug payloads. original is called before anything is cleaned.
+	original func(req *chatRequest) string
+	cleaned  func(req *chatRequest, messages json.RawMessage) string
+}
+
+var openAIWire = wire{
+	path:     chatPath,
+	streams:  true,
+	open:     func(h *handler, _ *chatRequest) Extractor { return h.extract },
+	top:      func(sc *scrubber, fields map[string]json.RawMessage) error { return sc.scrubUser(fields) },
+	restore:  restoreReply,
+	fail:     writeError,
+	original: func(req *chatRequest) string { return string(req.raw) },
+	cleaned:  func(_ *chatRequest, messages json.RawMessage) string { return string(messages) },
+}
+
+var anthropicWire = wire{
+	path:    messagesPath,
+	open:    func(_ *handler, req *chatRequest) Extractor { return anthropicMessages{fields: req.fields} },
+	top:     func(sc *scrubber, fields map[string]json.RawMessage) error { return sc.scrubMetadata(fields) },
+	restore: restoreAnthropicReply,
+	fail:    writeAnthropicError,
+	original: func(req *chatRequest) string {
+		enc, _ := encodeJSON(debugPayload{System: req.fields["system"], Messages: req.raw})
+		return string(enc)
+	},
+	cleaned: func(req *chatRequest, messages json.RawMessage) string {
+		enc, _ := encodeJSON(debugPayload{System: req.fields["system"], Messages: messages})
+		return string(enc)
+	},
+}
 
 // rejectNoKey answers a chat or model list request without a valid proxy key while the "Require API key" switch is on.
 // The event carries no client name: an unidentified request has none.
@@ -173,6 +221,7 @@ func NewLive(o Options) http.Handler {
 	h := newHandler(o)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+chatPath, h.liveChat)
+	mux.HandleFunc("POST "+messagesPath, h.liveMessages)
 	mux.HandleFunc("GET "+modelsPath, h.models)
 	return mux
 }
@@ -182,6 +231,7 @@ func NewDebug(o Options) http.Handler {
 	h := newHandler(o)
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+chatPath, h.debugChat)
+	mux.HandleFunc("POST "+messagesPath, h.debugMessages)
 	mux.HandleFunc("GET "+rulesStatusPath, h.rulesStatus)
 	mux.HandleFunc("GET "+rulesBuiltinPath, h.rulesBuiltin)
 	mux.HandleFunc("POST "+rulesTestPath, h.rulesTest)
@@ -206,15 +256,19 @@ func (h *handler) keyRefused(who identity) bool {
 	return h.o.RequireKey != nil && h.o.RequireKey() && !who.KeyMatched
 }
 
-func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
+func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) { h.live(w, r, openAIWire) }
+
+func (h *handler) liveMessages(w http.ResponseWriter, r *http.Request) { h.live(w, r, anthropicWire) }
+
+func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 	start := h.o.Now()
 	who := h.resolve(r)
 	if h.keyRefused(who) {
-		h.reject(w, start, identity{}, "", rejectNoKey)
+		h.rejectWith(w, wr, start, identity{}, "", rejectNoKey)
 		return
 	}
 	if h.o.RulesBroken != nil && h.o.RulesBroken() {
-		h.reject(w, start, who, "", rejectRulesError)
+		h.rejectWith(w, wr, start, who, "", rejectRulesError)
 		return
 	}
 	req, rej := parseChat(w, r)
@@ -225,23 +279,26 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	if rej == nil && len(req.messages) == 0 {
 		rej = &rejectNoMessages
 	}
+	if rej == nil && req.stream && !wr.streams {
+		rej = &rejectStream
+	}
 	if rej != nil {
-		h.reject(w, start, who, model, *rej)
+		h.rejectWith(w, wr, start, who, model, *rej)
 		return
 	}
 	id := sessionID(r)
 
 	sess := h.o.Sessions.Get(sessionKey(who, r))
 	sc := newScrubber(h.rulesFor(who.Client), sess)
-	doc, err := h.extract.Open(req.messages)
+	doc, err := wr.open(h, req).Open(req.messages)
 	if err == nil {
 		err = sc.scrub(doc)
 	}
 	if err == nil {
-		err = sc.scrubUser(req.fields)
+		err = wr.top(sc, req.fields)
 	}
 	if err != nil {
-		h.reject(w, start, who, model, rejectProcessing)
+		h.rejectWith(w, wr, start, who, model, rejectProcessing)
 		return
 	}
 	if hintEnabled(r, h.o.Hint) && sc.hits > 0 {
@@ -249,13 +306,13 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	}
 	messages, err := doc.Encode()
 	if err != nil {
-		h.reject(w, start, who, model, rejectProcessing)
+		h.rejectWith(w, wr, start, who, model, rejectProcessing)
 		return
 	}
 	req.fields["messages"] = messages
 	body, err := encodeJSON(req.fields)
 	if err != nil {
-		h.reject(w, start, who, model, rejectProcessing)
+		h.rejectWith(w, wr, start, who, model, rejectProcessing)
 		return
 	}
 
@@ -264,12 +321,12 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 	if req.stream {
 		status, class, detail = h.streamChat(w, r, who, sess, body)
 	} else {
-		resp, err := h.forward(h.o.Client, r, who, http.MethodPost, chatPath, body)
+		resp, err := h.forward(h.o.Client, r, who, http.MethodPost, wr.path, body)
 		if err != nil {
-			status = writeUnreachable(w)
+			status = writeUnreachable(w, wr)
 			class, detail = transportFailure(err)
 		} else {
-			status, class, detail = relay(w, resp, sess)
+			status, class, detail = relay(w, resp, sess, wr)
 		}
 	}
 	h.logEvent(store.Event{
@@ -289,10 +346,15 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) {
 // reject answers a refused live request and logs it as an event. Nothing was forwarded, so there is
 // no upstream, no session and no hits.
 func (h *handler) reject(w http.ResponseWriter, start time.Time, who identity, model string, rej rejection) {
+	h.rejectWith(w, openAIWire, start, who, model, rej)
+}
+
+// rejectWith is reject with the error shape of the request format wr.
+func (h *handler) rejectWith(w http.ResponseWriter, wr wire, start time.Time, who identity, model string, rej rejection) {
 	if rej.status == http.StatusUnauthorized {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 	}
-	writeError(w, rej.status, rej.message, rej.typ)
+	wr.fail(w, rej.status, rej.message, rej.typ)
 	h.logEvent(store.Event{
 		Client:      who.Client,
 		Model:       model,
@@ -312,10 +374,10 @@ func (h *handler) models(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := h.forward(h.o.Client, r, who, http.MethodGet, modelsPath, nil)
 	if err != nil {
-		writeUnreachable(w)
+		writeUnreachable(w, openAIWire)
 		return
 	}
-	relay(w, resp, nil)
+	relay(w, resp, nil, openAIWire)
 }
 
 // transportFailure classifies a failed forward: upstream_timeout for a timeout, else upstream_unreachable.
@@ -376,48 +438,54 @@ func statusError(status int) string {
 	return ""
 }
 
-func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) {
+func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) { h.debug(w, r, openAIWire) }
+
+func (h *handler) debugMessages(w http.ResponseWriter, r *http.Request) { h.debug(w, r, anthropicWire) }
+
+func (h *handler) debug(w http.ResponseWriter, r *http.Request, wr wire) {
 	start := h.o.Now()
 	who := h.resolve(r)
 	if h.keyRefused(who) {
-		h.reject(w, start, identity{}, "", rejectNoKey)
+		h.rejectWith(w, wr, start, identity{}, "", rejectNoKey)
 		return
 	}
-	req, ok := readChat(w, r)
-	if !ok {
+	req, rej := parseChat(w, r)
+	if rej != nil {
+		wr.fail(w, rej.status, rej.message, rej.typ)
 		return
 	}
+	original := wr.original(req)
 	// A throw-away session: placeholders always start at 1 and live sessions are untouched.
 	sc := newScrubber(h.rulesFor(who.Client), h.o.Sessions.Detached())
-	doc, err := h.extract.Open(req.messages)
+	doc, err := wr.open(h, req).Open(req.messages)
 	if err == nil {
 		err = sc.scrub(doc)
 	}
 	if err == nil {
-		err = sc.scrubUser(req.fields)
+		err = wr.top(sc, req.fields)
 	}
 	if err != nil {
-		writeInvalid(w)
+		wr.fail(w, http.StatusBadRequest, "invalid request", "invalid_request_error")
 		return
 	}
 	cleaned, err := doc.Encode()
 	if err != nil {
-		writeInvalid(w)
+		wr.fail(w, http.StatusBadRequest, "invalid request", "invalid_request_error")
 		return
 	}
 	matches, err := encodeJSON(sc.records)
 	if err != nil {
-		writeInvalid(w)
+		wr.fail(w, http.StatusBadRequest, "invalid request", "invalid_request_error")
 		return
 	}
 	if h.o.Log == nil || h.o.Log.LogDebug(store.DebugEvent{
 		Client:   who.Client,
 		Model:    req.model,
-		Original: string(req.raw),
-		Cleaned:  string(cleaned),
+		Original: original,
+		Cleaned:  wr.cleaned(req, cleaned),
 		Matches:  string(matches),
 	}) != nil {
-		writeError(w, http.StatusInternalServerError, "could not store debug event", "internal_error")
+		wr.fail(w, http.StatusInternalServerError, "could not store debug event", "internal_error")
 		return
 	}
 	writeBody(w, http.StatusOK, "application/json", []byte(`{"status":"ok"}`))
@@ -435,8 +503,12 @@ func (h *handler) forward(client *http.Client, r *http.Request, who identity, me
 	if err != nil {
 		return nil, err
 	}
-	for _, name := range forwardedHeaders {
-		if name == "Authorization" && who.KeyMatched {
+	names := forwardedHeaders
+	if path == messagesPath {
+		names = append(append([]string{}, forwardedHeaders...), anthropicHeaders...)
+	}
+	for _, name := range names {
+		if (name == "Authorization" || name == "X-Api-Key") && who.KeyMatched {
 			continue
 		}
 		for _, v := range r.Header.Values(name) {
@@ -444,7 +516,11 @@ func (h *handler) forward(client *http.Client, r *http.Request, who identity, me
 		}
 	}
 	if who.KeyMatched && h.o.UpstreamKey != "" {
-		req.Header.Set("Authorization", "Bearer "+h.o.UpstreamKey)
+		if path == messagesPath {
+			req.Header.Set("X-Api-Key", h.o.UpstreamKey)
+		} else {
+			req.Header.Set("Authorization", "Bearer "+h.o.UpstreamKey)
+		}
 	}
 	if method == http.MethodPost && req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -463,19 +539,19 @@ func (h *handler) logEvent(e store.Event) {
 // It returns the status sent to the client, the event error class (see statusError and transportFailure)
 // and the event error detail (see upstreamDetail). An oversized upstream reply is answered with 502, so it
 // is classed as upstream_5xx.
-func relay(w http.ResponseWriter, resp *http.Response, sess *session.Session) (int, string, string) {
+func relay(w http.ResponseWriter, resp *http.Response, sess *session.Session, wr wire) (int, string, string) {
 	defer resp.Body.Close()
 	data, err := readUpstream(resp.Body)
 	if errors.Is(err, errTooLarge) {
-		writeError(w, http.StatusBadGateway, "upstream response too large", "upstream_error")
+		wr.fail(w, http.StatusBadGateway, "upstream response too large", "upstream_error")
 		return http.StatusBadGateway, statusError(http.StatusBadGateway), "upstream response too large"
 	}
 	if err != nil {
 		class, detail := transportFailure(err)
-		return writeUnreachable(w), class, detail
+		return writeUnreachable(w, wr), class, detail
 	}
 	if sess != nil && resp.StatusCode/100 == 2 {
-		if out, err := restoreReply(data, sess); err == nil {
+		if out, err := wr.restore(data, sess); err == nil {
 			writeBody(w, resp.StatusCode, "application/json", out)
 			return resp.StatusCode, statusError(resp.StatusCode), ""
 		}
@@ -526,7 +602,13 @@ func sessionKey(who identity, r *http.Request) string {
 // a configured proxy key (compared in constant time); otherwise the X-HysHys-Client header, otherwise the
 // client is unnamed. A revoked database key is not in the lookup, so it falls through like an unknown key.
 func (h *handler) resolve(r *http.Request) identity {
-	if token, ok := bearerToken(r.Header.Get("Authorization")); ok {
+	token, ok := bearerToken(r.Header.Get("Authorization"))
+	if !ok && r.URL.Path == messagesPath {
+		// The Anthropic SDKs send the key as X-Api-Key.
+		token = strings.TrimSpace(r.Header.Get("X-Api-Key"))
+		ok = token != ""
+	}
+	if ok {
 		if id, ok := h.databaseKey(token); ok {
 			return id
 		}
@@ -627,8 +709,8 @@ func writeInvalid(w http.ResponseWriter) {
 	writeError(w, http.StatusBadRequest, "invalid request", "invalid_request_error")
 }
 
-func writeUnreachable(w http.ResponseWriter) int {
-	writeError(w, http.StatusBadGateway, "upstream unreachable", "upstream_error")
+func writeUnreachable(w http.ResponseWriter, wr wire) int {
+	wr.fail(w, http.StatusBadGateway, "upstream unreachable", "upstream_error")
 	return http.StatusBadGateway
 }
 

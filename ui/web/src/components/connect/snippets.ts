@@ -3,12 +3,13 @@
 export const DEFAULT_LIVE_ADDR = "127.0.0.1:8787";
 export const DEFAULT_DEBUG_ADDR = "127.0.0.1:8790";
 
-export type SnippetTab = "python" | "node" | "curl" | "env";
+export type SnippetTab = "python" | "node" | "curl" | "anthropic" | "env";
 
 export const SNIPPET_TABS: { id: SnippetTab; label: string }[] = [
   { id: "python", label: "Python" },
   { id: "node", label: "Node" },
   { id: "curl", label: "curl" },
+  { id: "anthropic", label: "Anthropic" },
   { id: "env", label: "Env vars" },
 ];
 
@@ -51,6 +52,16 @@ export function buildSnippet(tab: SnippetTab, base: string, key: string): string
         `  -H "Authorization: Bearer ${key}" \\`,
         '  -H "Content-Type: application/json" \\',
         `  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"Hello"}]}'`,
+      ].join("\n");
+    case "anthropic":
+      // The Anthropic SDKs take the address without /v1 and add /v1/messages themselves. Not streaming yet.
+      return [
+        `# SDK base URL: ${base.replace(/\/v1$/, "")}`,
+        `curl ${base}/messages \\`,
+        `  -H "x-api-key: ${key}" \\`,
+        '  -H "anthropic-version: 2023-06-01" \\',
+        '  -H "Content-Type: application/json" \\',
+        `  -d '{"model":"claude-sonnet-4-5","max_tokens":256,"messages":[{"role":"user","content":"Hello"}]}'`,
       ].join("\n");
     case "env":
       return [`OPENAI_BASE_URL=${base}`, `OPENAI_API_KEY=${key}`].join("\n");
