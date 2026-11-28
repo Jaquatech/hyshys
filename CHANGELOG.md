@@ -5,6 +5,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-11-28
+
 ### Security
 
 - A client that has proxy keys (database or `HYSHYS_CLIENT_KEYS`) can no longer be named with the `X-HysHys-Client` header alone: without its key the request is treated as unnamed (the `default` rule set, the anonymous session, an empty client in the event). Before, anyone could send the header and get that client's smaller rule set.
@@ -18,6 +20,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ### Changed
 
 - Rule engine is about 4 times faster on large texts (1 MB, sparse PII: 258 ms to 59 ms): from 32 KiB each rule's candidates are searched concurrently, and the email and IPv4 rules scan only the windows around `@` and digit-dot-digit. Matches are unchanged.
+- Admin UI pages load on demand (smaller first download).
+- Doc fixes: README names the health route `/healthz`; AGENTS.md names react-router-dom v7.
 
 ### Fixed
 
@@ -25,6 +29,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Rules page: hit counts, sparklines and group totals for built-in rules were always 0 (hits are stored under the engine name, not the display name).
 - Rules page: the rule list no longer clips on the right; the enabled switch, sparkline and the group's "hits in 24 h" text stay visible.
 - The built-in secret rule now also finds JSON and dict forms (`{"password":"..."}`, `{\"password\":\"...\"}`, single quotes) and prefixed keys (`client_secret`, `db_password`, `x-api-key`); only the value is replaced.
+- Inspector: the matches table says where a match sits in words (`user field`, `message 2 name`, `message 1 tool call 2 arguments`, `message 1 function call arguments`); a `user` match no longer shows as "message 0".
 
 ## [0.5.1] - 2026-11-26
 
@@ -36,7 +41,6 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Fixed
 
-- Inspector: the matches table says where a match sits in words (`user field`, `message 2 name`, `message 1 tool call 2 arguments`, `message 1 function call arguments`); a `user` match no longer shows as "message 0".
 - Replies: a placeholder in tool call arguments is also restored when `<`, `>`, `&` or non-ASCII characters of it are written as `\uXXXX` (what Go's `json.Marshal` produces for `<` and `>`), streamed too, also when split inside an escape; `\\u003c` stays literal text.
 - Requests: values in tool call arguments written with escapes (`\uXXXX`, `\/`, `\"`, `\\`) are now found by the rules as if written literally, and restore exactly; arguments without a match are forwarded byte for byte.
 - Replies now get their placeholders restored in tool call arguments (`tool_calls[].function.arguments`, legacy `function_call.arguments`), `refusal` and the text parts of array `content`, so an agent runs its tool with the real value. Values are escaped for the inner JSON, so arguments that parsed before still parse. Streamed replies restore the same fields in `delta`, also when a placeholder is split across events; held argument text is written before the event with `finish_reason`.
@@ -80,8 +84,6 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Top bar: the search field is wide and centred; the time window switch moved from the top bar into the Overview page header.
 - Overview: the panels in each row are now equal width (6 + 6 columns) and equal height.
 - Copyright holder in `LICENSE` is now Jan Romppanen.
-- Admin UI pages load on demand (smaller first download).
-- Doc fixes: README names the health route `/healthz`; AGENTS.md names react-router-dom v7.
 
 - The admin UI's build date falls back to the commit date of HEAD when `HYSHYS_BUILT` is not set (`GET /api/version` reports `builtSource`).
 - Updated `@fastify/static` to 10.x and `react-router-dom` to 7.x to fix reported security advisories.
