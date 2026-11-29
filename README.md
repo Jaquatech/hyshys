@@ -5,7 +5,7 @@ before they leave your machine and restores the original values in responses.
 
 > *hys hys* (Finnish): hush-hush.
 
-Status: 0.5.4, early development. The proxy (including streaming), the admin UI, client keys and admin sign-in are
+Status: 0.5.5, early development. The proxy (including streaming), the admin UI, client keys and admin sign-in are
 in place. Request formats are OpenAI-style chat completions and Anthropic Messages (`/v1/messages`, non-streaming);
 see "Supported request formats". Detection of names is off until enabled.
 
