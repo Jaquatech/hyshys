@@ -1,0 +1,138 @@
+package spec
+
+import (
+	"strings"
+	"testing"
+)
+
+const goodPack = `{
+  "schema": 1, "pack": "country-es", "version": "1.0.0", "title": {"en": "Spain"},
+  "kind": "country", "countries": ["ES"], "languages": ["es", "en"], "requires": ["eu-core"],
+  "specs": [
+    {
+      "schema": 1, "id": "es.dni", "country": "ES", "category": "NATIONAL_ID", "label": "NATIONAL_ID",
+      "title": {"en": "Spanish DNI"},
+      "pattern": "\\b\\d{8}[- ]?[A-Z]\\b", "normalize": "alnum_upper",
+      "validator": {"name": "luhn", "params": {"length": [9, 9]}},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"es": ["dni"], "en": ["national id"]}},
+      "languages": ["es", "en"], "default_action": "placeholder",
+      "vectors": {
+        "valid": ["a", "b"], "invalid": ["c", "d", "e"], "synthetic": true,
+        "text": [
+          {"in": "Mi DNI es X, gracias", "out": "Mi DNI es <NATIONAL_ID_1>, gracias"},
+          {"in": "Referencia X del pedido", "out": null},
+          {"in": "Pedido Y", "out": null}
+        ]
+      }
+    },
+    {
+      "schema": 1, "id": "eu.iban_like", "country": "EU", "category": "BANK",
+      "pattern": "\\bX{4}\\b", "confidence": "low",
+      "context": {"keywords": {"en": ["iban"], "fr": ["iban"]}},
+      "vectors": {"valid": ["a", "b"], "invalid": ["c", "d", "e"],
+        "text": [{"in": "a", "out": null}, {"in": "b", "out": null}]}
+    }
+  ]
+}`
+
+func load(t *testing.T, js string) Pack {
+	t.Helper()
+	p, err := LoadPack(strings.NewReader(js))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// mutated loads goodPack after replacing old with new once.
+func mutated(t *testing.T, old, repl string) Pack {
+	t.Helper()
+	if !strings.Contains(goodPack, old) {
+		t.Fatalf("test bug: %q not in goodPack", old)
+	}
+	return load(t, strings.Replace(goodPack, old, repl, 1))
+}
+
+func TestGoodPack(t *testing.T) {
+	p := load(t, goodPack)
+	if p.Pack != "country-es" || len(p.Specs) != 2 {
+		t.Fatalf("unexpected pack %q with %d specs", p.Pack, len(p.Specs))
+	}
+	s := p.Specs[0]
+	if s.Validator == nil || s.Validator.Name != "luhn" || !s.Validator.Params.Has("length") {
+		t.Fatal("validator not loaded")
+	}
+	if s.Vectors.Text[1].Out != nil || s.Vectors.Text[0].Out == nil || !s.Vectors.Synthetic {
+		t.Fatal("vectors not loaded")
+	}
+	if errs := Validate(p); len(errs) != 0 {
+		t.Fatalf("good pack rejected: %v", errs)
+	}
+}
+
+func TestLoadStrict(t *testing.T) {
+	for name, js := range map[string]string{
+		"unknown pack field": `{"schema":1,"pack":"x","version":"1","specs":[],"bogus":1}`,
+		"unknown spec field": strings.Replace(goodPack, `"notes"`, `"x"`, 1) + "",
+		"trailing data":      goodPack + ` {}`,
+		"not json":           `nope`,
+	} {
+		if name == "unknown spec field" {
+			js = strings.Replace(goodPack, `"label": "NATIONAL_ID",`, `"label": "NATIONAL_ID", "colour": "red",`, 1)
+		}
+		if _, err := LoadPack(strings.NewReader(js)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+func TestValidate(t *testing.T) {
+	tests := []struct {
+		name, old, repl, want string
+	}{
+		{"pack schema", `"schema": 1, "pack"`, `"schema": 2, "pack"`, "pack: schema"},
+		{"pack kind", `"kind": "country"`, `"kind": "weird"`, "unknown kind"},
+		{"spec schema", `"schema": 1, "id": "es.dni"`, `"schema": 3, "id": "es.dni"`, "es.dni: schema"},
+		{"duplicate id", `"id": "eu.iban_like"`, `"id": "es.dni"`, "duplicate id"},
+		{"bad id", `"id": "es.dni"`, `"id": "ES-dni"`, "id must look like"},
+		{"id country mismatch", `"id": "es.dni"`, `"id": "fr.dni"`, "does not match country"},
+		{"bad country", `"country": "ES"`, `"country": "Spain"`, "country must be"},
+		{"bad category", `"category": "NATIONAL_ID"`, `"category": "NOPE"`, "unknown category"},
+		{"bad label", `"label": "NATIONAL_ID"`, `"label": "national id"`, "label"},
+		{"bad regex", `\\b\\d{8}[- ]?[A-Z]\\b`, `(?=x)\\d`, "RE2"},
+		{"empty pattern", `"pattern": "\\bX{4}\\b"`, `"pattern": ""`, "pattern is required"},
+		{"bad normalize", `"alnum_upper"`, `"upper"`, "unknown normalize"},
+		{"bad confidence", `"confidence": "medium"`, `"confidence": "sure"`, "confidence must be"},
+		{"bad action", `"placeholder"`, `"shred"`, "default_action"},
+		{"no validator with medium", `"validator": {"name": "luhn", "params": {"length": [9, 9]}},`, ``, "needs a validator"},
+		{"validator without name", `"validator": {"name": "luhn"`, `"validator": {"name": ""`, "validator needs a name"},
+		{"missing en keywords", `"es": ["dni"], "en": ["national id"]`, `"es": ["dni"]`, "en list"},
+		{"missing second language", `"es": ["dni"], "en": ["national id"]`, `"en": ["national id"]`, "besides en"},
+		{"no context", `"context": {"window": 48, "keywords": {"es": ["dni"], "en": ["national id"]}},`, ``, "needs context keywords"},
+		{"too few valid", `"valid": ["a", "b"], "invalid": ["c", "d", "e"], "synthetic"`, `"valid": ["a"], "invalid": ["c", "d", "e"], "synthetic"`, "valid vectors"},
+		{"too few invalid", `"invalid": ["c", "d", "e"], "synthetic"`, `"invalid": ["c", "d"], "synthetic"`, "invalid vectors"},
+		{"too few hard negatives", `{"in": "Pedido Y", "out": null}`, `{"in": "Pedido Y", "out": "z"}`, "hard negatives"},
+	}
+	for _, tc := range tests {
+		errs := Validate(mutated(t, tc.old, tc.repl))
+		found := false
+		for _, e := range errs {
+			if strings.Contains(e.Error(), tc.want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s: want an error containing %q, got %v", tc.name, tc.want, errs)
+		}
+	}
+}
+
+func TestHighNeedsNoContextOrNegatives(t *testing.T) {
+	p := load(t, `{"schema":1,"pack":"p","version":"1","specs":[{"schema":1,"id":"it.cf","country":"IT",
+	  "category":"TAX_ID_PERSON","pattern":"x","confidence":"high","validator":{"name":"luhn"},
+	  "vectors":{"valid":["a","b"],"invalid":["c","d","e"]}}]}`)
+	if errs := Validate(p); len(errs) != 0 {
+		t.Fatalf("high spec rejected: %v", errs)
+	}
+}

@@ -5,6 +5,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- Rule spec format (`internal/rules/spec`): a detector as a JSON spec in a pack, with a strict loader and validation, and a validator registry (`internal/rules/validators`) with `luhn` and `weighted_mod`. Not used by the engine yet; built-in rules and `Find` are unchanged.
+
 ## [0.5.6] - 2026-11-29
 
 ### Added
