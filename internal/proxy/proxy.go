@@ -61,7 +61,7 @@ var (
 // top-level fields that are cleaned, the reply restore, the error shape and the stored debug payload.
 type wire struct {
 	path    string
-	streams bool // a "stream": true request is forwarded; false -> answered with rejectStream
+	events  func(w http.ResponseWriter, sess *session.Session) streamRelay // the relay of a streamed reply
 	open    func(h *handler, req *chatRequest) Extractor
 	top     func(sc *scrubber, fields map[string]json.RawMessage) error
 	restore func(body []byte, sess *session.Session) (json.RawMessage, error)
@@ -73,7 +73,7 @@ type wire struct {
 
 var openAIWire = wire{
 	path:     chatPath,
-	streams:  true,
+	events:   newEventRelay,
 	open:     func(h *handler, _ *chatRequest) Extractor { return h.extract },
 	top:      func(sc *scrubber, fields map[string]json.RawMessage) error { return sc.scrubUser(fields) },
 	restore:  restoreReply,
@@ -87,6 +87,7 @@ var anthropicWire = wire{
 	open:    func(_ *handler, req *chatRequest) Extractor { return anthropicMessages{fields: req.fields} },
 	top:     func(sc *scrubber, fields map[string]json.RawMessage) error { return sc.scrubMetadata(fields) },
 	restore: restoreAnthropicReply,
+	events:  newAnthropicRelay,
 	fail:    writeAnthropicError,
 	original: func(req *chatRequest) string {
 		enc, _ := encodeJSON(debugPayload{System: req.fields["system"], Messages: req.raw})
@@ -279,9 +280,6 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 	if rej == nil && len(req.messages) == 0 {
 		rej = &rejectNoMessages
 	}
-	if rej == nil && req.stream && !wr.streams {
-		rej = &rejectStream
-	}
 	if rej != nil {
 		h.rejectWith(w, wr, start, who, model, *rej)
 		return
@@ -319,7 +317,7 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 	var status int
 	var class, detail string
 	if req.stream {
-		status, class, detail = h.streamChat(w, r, who, sess, body)
+		status, class, detail = h.streamChat(w, r, wr, who, sess, body)
 	} else {
 		resp, err := h.forward(h.o.Client, r, who, http.MethodPost, wr.path, body)
 		if err != nil {

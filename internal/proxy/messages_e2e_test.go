@@ -85,34 +85,29 @@ func TestMessagesLiveCleansAndRestores(t *testing.T) {
 	}
 }
 
-func TestMessagesStreamIs501AndNotForwarded(t *testing.T) {
-	up, url := startUpstream(t, 200, echoReply)
+// TestMessagesStreamIsForwarded: a streaming request on /v1/messages is cleaned like any other and forwarded to
+// /v1/messages with its headers (the reply relay is tested in anthropic_stream_test.go).
+func TestMessagesStreamIsForwarded(t *testing.T) {
+	up, url := startUpstream(t, 200, "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
 	logs := &fakeLog{}
 	h := proxy.NewLive(options(url, logs))
 	rec := do(t, h, http.MethodPost, messagesPath,
-		`{"model":"m","stream":true,"messages":[{"role":"user","content":"mail a@example.fi"}]}`, nil)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("status = %d", rec.Code)
+		`{"model":"m","stream":true,"messages":[{"role":"user","content":"mail a@example.fi"}]}`,
+		map[string]string{"X-Api-Key": "sk-ant-client", "Anthropic-Version": "2023-06-01"})
+	if rec.Code != 200 {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
-	const want = `{"type":"error","error":{"message":"streaming is not supported on /v1/messages yet","type":"invalid_request_error"}}`
-	var a, b any
-	_ = json.Unmarshal(rec.Body.Bytes(), &a)
-	_ = json.Unmarshal([]byte(want), &b)
-	if !jsonEqual(a, b) {
-		t.Errorf("body = %s", rec.Body)
+	got := up.requests()
+	if len(got) != 1 || got[0].path != messagesPath || got[0].header.Get("X-Api-Key") != "sk-ant-client" ||
+		got[0].header.Get("Anthropic-Version") != "2023-06-01" {
+		t.Fatalf("upstream requests = %+v", got)
 	}
-	if n := len(up.requests()); n != 0 {
-		t.Errorf("upstream got %d requests", n)
+	if strings.Contains(got[0].body, "a@example.fi") || !strings.Contains(got[0].body, `"stream":true`) {
+		t.Errorf("upstream body = %s", got[0].body)
 	}
-	if events, _ := logs.snapshot(); len(events) != 1 || events[0].Error != "not_implemented" {
+	if events, _ := logs.snapshot(); len(events) != 1 || events[0].Error != "" || events[0].Hits != 1 {
 		t.Errorf("events = %+v", events)
 	}
-}
-
-func jsonEqual(a, b any) bool {
-	x, _ := json.Marshal(a)
-	y, _ := json.Marshal(b)
-	return string(x) == string(y)
 }
 
 func TestMessagesAuth(t *testing.T) {
