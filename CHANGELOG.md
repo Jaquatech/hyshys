@@ -5,9 +5,14 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-11-29
+
 ### Added
 
 - Streaming on `POST /v1/messages` (`"stream": true`): forwarded like any other request and relayed event by event with placeholders restored in `text` blocks and in the `input` of `tool_use` blocks, even when one is split across events; held text is written before the block's `content_block_stop`, or before `message_stop` / `error` when the stream breaks off. `thinking`, signatures, citations, `server_tool_use` and unknown blocks and events pass through byte for byte. An `error` event inside a 200 stream is passed on unchanged and recorded as `upstream_5xx` with its message as the event detail. The 501 answer is gone.
+
+### Changed
+
 - Rules page: the Allow list card sits in the right column under the rule detail panel instead of across the bottom.
 
 ## [0.5.5] - 2026-11-29
