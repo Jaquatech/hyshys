@@ -130,3 +130,23 @@ run `go test -race ./internal/rules` where one is available.
 The p6b change does not change any output: the reference test in `internal/rules` checks the new engine against
 the old algorithm on 200 random texts, and the session tests cover the cache invalidation and concurrent use.
 The next steps are to profile the live path's allocations and to reuse the per-rule buffer.
+
+## Spec rules (eu01b)
+
+`BenchmarkFindWithSpecs` (`internal/rules/spec/bench_test.go`) runs `Find` with the built-in rules alone (`builtin`) and
+with 50 copies of the `es.dni` spec inserted before `name` (`specs50`), on 4 KB and 1 MB of prose, clean and with PII
+(4 KB: one PII line per 1 KB; 1 MB: one per 10 KB). The PII line holds a valid DNI, so the spec prefilter passes there.
+Run: `go test ./internal/rules/spec -run xxx -bench BenchmarkFindWithSpecs -benchtime 200ms`.
+
+| Text | builtin | specs50 | Allocations (builtin / specs50) |
+|---|---|---|---|
+| 4 KB clean | 144 µs | 279 µs | 93 / 93 |
+| 4 KB with PII | 1.02 ms | 5.3 ms | 213 / 867 |
+| 1 MB clean | 37.4 ms | 40.7 ms | 21,480 / 21,499 |
+| 1 MB with PII | 44.2 ms | 168 ms | 24,252 / 35,180 |
+
+Single short run on a desktop machine, so read the ratios, not the digits. The prefilter derived from `\b\d{8}[- ]?...`
+is "at least 8 digits in the text"; on clean prose it skips all 50 copies, and 1 MB costs about 9% more. When the
+text has digits, each copy runs its regex: 50 copies make 1 MB with PII about 3.8 times slower, which is the cost
+a pack of that size would have. The 4 KB clean case shows 2x because the whole run is only 144 µs, so the 50 prefilter calls
+(each scans the text for digits) are a visible share of it. I did not profile this further.

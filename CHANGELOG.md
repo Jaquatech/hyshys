@@ -8,6 +8,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ### Added
 
 - Rule spec format (`internal/rules/spec`): a detector as a JSON spec in a pack, with a strict loader and validation, and a validator registry (`internal/rules/validators`) with `luhn` and `weighted_mod`. Not used by the engine yet; built-in rules and `Find` are unchanged.
+- Spec engine (eu01b): `spec.Compile` turns a spec into an ordinary rule (normalise, validator, prefilter derived from the pattern; medium rules match only in the strict profile and low rules never, until context matching arrives), `spec.RunVectors` runs the test vectors, `packs.Embedded()` loads the embedded example pack (`nl.bsn`, `es.dni`, `fi.alv`, pipeline test only), the new `check_letter_table` validator, `rules.InsertBefore`, and `go run ./cmd/hyshys-packcheck <packs>` (also a CI step). Nothing is loaded into the proxy yet; built-in behaviour is unchanged.
 
 ## [0.5.6] - 2026-11-29
 

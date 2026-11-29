@@ -1,7 +1,8 @@
 // Package spec defines a detector as data: the JSON types of a rule spec and a
 // pack of specs, a strict loader and the validation rules from
-// research/europe/01-concept.md sections 2 to 7. Compiling specs into
-// rules.Rule values is a separate step; this package imports no engine code.
+// research/europe/01-concept.md sections 2 to 7. compile.go turns specs into
+// rules.Rule values and vectors.go runs their test vectors; spec.go itself
+// (types, loader, Validate) uses no engine code.
 package spec
 
 import (

@@ -8,6 +8,62 @@ import (
 func init() {
 	Register("luhn", newLuhn)
 	Register("weighted_mod", newWeightedMod)
+	Register("check_letter_table", newCheckLetterTable)
+}
+
+// newCheckLetterTable: the digits before the last character are read as a
+// number n and the last character must be table[n mod modulus] (ES DNI:
+// modulus 23, table "TRWAGMYFPDXBNJZSQVHLCKE"). Parameters: modulus, table (one
+// ASCII character per remainder), length (optional total length including the
+// letter). An all-zero number is rejected, as is a single repeated character.
+func newCheckLetterTable(p Params) (Func, error) {
+	if err := p.Unknown("modulus", "table", "length"); err != nil {
+		return nil, err
+	}
+	mod, err := p.Int("modulus", 0)
+	if err != nil {
+		return nil, err
+	}
+	table, err := p.String("table", "")
+	if err != nil {
+		return nil, err
+	}
+	length, err := p.Int("length", 0)
+	if err != nil {
+		return nil, err
+	}
+	if mod < 2 {
+		return nil, fmt.Errorf("param \"modulus\" must be at least 2")
+	}
+	if len(table) != mod {
+		return nil, fmt.Errorf("param \"table\" must have exactly %d characters", mod)
+	}
+	for i := 0; i < len(table); i++ {
+		if table[i] >= 0x80 {
+			return nil, fmt.Errorf("param \"table\" must be ASCII")
+		}
+	}
+	if p.Has("length") && length < 2 {
+		return nil, fmt.Errorf("param \"length\" must be at least 2")
+	}
+	return func(s string) bool {
+		n := len(s)
+		if n < 2 || (length > 0 && n != length) || repeated(s) {
+			return false
+		}
+		r, zero := 0, true
+		for i := 0; i < n-1; i++ {
+			c := s[i]
+			if c < '0' || c > '9' {
+				return false
+			}
+			if c != '0' {
+				zero = false
+			}
+			r = (r*10 + int(c-'0')) % mod
+		}
+		return !zero && s[n-1] == table[r]
+	}, nil
 }
 
 // newLuhn: {"length":[min,max]} (or one number for an exact length; omitted =

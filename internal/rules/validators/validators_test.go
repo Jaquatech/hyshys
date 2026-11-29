@@ -19,7 +19,7 @@ func params(t *testing.T, js string) Params {
 }
 
 func TestRegistry(t *testing.T) {
-	for _, n := range []string{"luhn", "weighted_mod"} {
+	for _, n := range []string{"luhn", "weighted_mod", "check_letter_table"} {
 		if !Has(n) {
 			t.Errorf("%s not registered", n)
 		}
@@ -27,7 +27,7 @@ func TestRegistry(t *testing.T) {
 	if _, err := Get("nope", nil); err == nil {
 		t.Error("unknown validator accepted")
 	}
-	if got := strings.Join(Names(), ","); got != "luhn,weighted_mod" {
+	if got := strings.Join(Names(), ","); got != "check_letter_table,luhn,weighted_mod" {
 		t.Errorf("Names = %s", got)
 	}
 	defer func() {

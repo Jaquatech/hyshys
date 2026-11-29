@@ -51,6 +51,8 @@ type Set struct {
 	src Source
 	mu  sync.Mutex // serialises Refresh; readers never take it
 	cur atomic.Pointer[state]
+
+	spec []rules.Rule // compiled spec rules added by AddSpecRules (guarded by mu)
 }
 
 // New returns an empty Set. Call Refresh or Run to load rules.
@@ -63,12 +65,32 @@ func New(src Source) *Set {
 func (s *Set) Refresh() (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.refresh(false)
+}
 
+// specAnchors are the built-in rules that spec rules go in front of, in order. The first one present in
+// the list is used: name and org are disabled by default, so phone is often the one.
+var specAnchors = []string{"name", "org", "phone"}
+
+// AddSpecRules adds compiled spec rules (see internal/rules/spec) to every rule set, before name, org and
+// phone, and publishes a new snapshot at once. They stay through later refreshes. It is for tests only:
+// production wiring is task eu05a. The rules are not rows in the database, so a rule set does not
+// list them and they are in every set.
+func (s *Set) AddSpecRules(extra ...rules.Rule) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.spec = append(s.spec, extra...)
+	_, err := s.refresh(true)
+	return err
+}
+
+// refresh does the work of Refresh with s.mu held; force reloads even when the data version is unchanged.
+func (s *Set) refresh(force bool) (bool, error) {
 	version, err := s.src.DataVersion()
 	if err != nil {
 		return false, fmt.Errorf("ruleset: data version: %w", err)
 	}
-	if cur := s.cur.Load(); cur != nil && cur.version == version {
+	if cur := s.cur.Load(); !force && cur != nil && cur.version == version {
 		return false, nil
 	}
 
@@ -121,6 +143,9 @@ func (s *Set) Refresh() (bool, error) {
 	if all == nil {
 		all = []rules.Rule{}
 	}
+	if len(s.spec) > 0 {
+		all, allIDs = insertSpecRules(all, allIDs, s.spec)
+	}
 	// The allow list is part of every compiled rule, so every set, the tester and the proxy honour it.
 	all = rules.WithAllowlist(all, allow)
 
@@ -134,7 +159,7 @@ func (s *Set) Refresh() (bool, error) {
 		}
 		picked := make([]rules.Rule, 0, len(all))
 		for i, r := range all {
-			if set.AllRules || members[allIDs[i]] {
+			if set.AllRules || allIDs[i] == specRuleID || members[allIDs[i]] {
 				picked = append(picked, r)
 			}
 		}
@@ -162,6 +187,38 @@ func (s *Set) Refresh() (bool, error) {
 		version:  version,
 	})
 	return true, nil
+}
+
+// specRuleID stands in for the database id of a spec rule, which has none; such a rule is in every set.
+const specRuleID = -1
+
+// insertSpecRules puts extra into all before the first anchor rule present (at the end when none is),
+// keeping ids aligned with the rules.
+func insertSpecRules(all []rules.Rule, ids []int64, extra []rules.Rule) ([]rules.Rule, []int64) {
+	anchor := ""
+	for _, name := range specAnchors {
+		for _, r := range all {
+			if r.Name == name {
+				anchor = name
+				break
+			}
+		}
+		if anchor != "" {
+			break
+		}
+	}
+	merged := rules.InsertBefore(all, anchor, extra...)
+	mergedIDs := make([]int64, 0, len(merged))
+	next := 0
+	for _, r := range merged {
+		if r.Spec != nil {
+			mergedIDs = append(mergedIDs, specRuleID)
+		} else {
+			mergedIDs = append(mergedIDs, ids[next])
+			next++
+		}
+	}
+	return merged, mergedIDs
 }
 
 // Rules returns the default rule set's rules in priority order. It never returns nil, and the slice must
