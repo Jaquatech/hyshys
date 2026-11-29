@@ -21,7 +21,7 @@ func TestHandler(t *testing.T) {
 			name:      "default",
 			override:  nil,
 			buildInfo: func() (*debug.BuildInfo, bool) { return nil, false },
-			want:      "0.5.3",
+			want:      "0.5.4",
 			wantSHA:   "unknown",
 			wantBuilt: "unknown",
 		},
@@ -44,7 +44,7 @@ func TestHandler(t *testing.T) {
 			buildInfo: func() (*debug.BuildInfo, bool) {
 				return &debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "GOOS", Value: "windows"}}}, true
 			},
-			want:      "0.5.3",
+			want:      "0.5.4",
 			wantSHA:   "unknown",
 			wantBuilt: "unknown",
 		},
@@ -57,7 +57,7 @@ func TestHandler(t *testing.T) {
 					{Key: "vcs.time", Value: ""},
 				}}, true
 			},
-			want:      "0.5.3",
+			want:      "0.5.4",
 			wantSHA:   "unknown",
 			wantBuilt: "unknown",
 		},

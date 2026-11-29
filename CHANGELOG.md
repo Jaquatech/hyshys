@@ -5,6 +5,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-11-28
+
 ### Added
 
 - Anthropic Messages format: `POST /v1/messages` on the live and debug listeners (non-streaming). Cleans `system`, text, `tool_use` input values, `tool_result` content and `metadata.user_id`; restores `text` blocks and `tool_use` inputs in the reply; the key may come as `x-api-key`; errors use the Anthropic shape. `"stream": true` answers 501 and is never forwarded (streaming comes later). The Connect page has an Anthropic snippet.

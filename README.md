@@ -5,21 +5,8 @@ before they leave your machine and restores the original values in responses.
 
 > *hys hys* (Finnish): hush-hush.
 
-Status: 0.5.3, early development. The proxy (including streaming), the admin UI, client keys and admin sign-in are
-in place. Request formats other than OpenAI-style chat completions and Anthropic Messages (non-streaming) are not
-supported yet.
-
-## Supported request formats
-
-- `POST /v1/chat/completions` (OpenAI chat, streaming included).
-- `POST /v1/messages` (Anthropic Messages, **not streaming yet**). Cleaned: `system` (string or text blocks),
-  message `content` (string or blocks: `text`, the string values of `tool_use` `input`, `tool_result` `content`)
-  and `metadata.user_id`; every other block is forwarded as received. The reply's `text` blocks and `tool_use`
-  inputs are restored. Send the key as `x-api-key` (it identifies the client like a Bearer key does;
-  `HYSHYS_UPSTREAM_KEY` is sent upstream as `x-api-key` on this path); `anthropic-version` and `anthropic-beta`
-  are passed on. The placeholder hint goes into `system`. A request with `"stream": true` is answered with
-  `501` and never forwarded. Errors use the Anthropic shape (`{"type":"error","error":{...}}`).
-  Point an Anthropic SDK at `http://127.0.0.1:8787`.
+Status: 0.5.4, early development. The proxy (including streaming), the admin UI, client keys and admin sign-in are
+in place. Request formats other than OpenAI-style chat completions and detection of names are not supported yet.
 
 ## Layout
 
