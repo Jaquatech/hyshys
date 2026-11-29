@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useCanWrite } from "@/components/auth/auth-context";
 import { BuiltinRuleEditor } from "@/components/rules/BuiltinRuleEditor";
+import { AllowlistCard } from "@/components/rules/AllowlistCard";
 import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
 import { CustomRuleEditor } from "@/components/rules/CustomRuleEditor";
 import { RuleBuilder } from "@/components/rules/RuleBuilder";
@@ -354,14 +355,18 @@ export function RulesInbox() {
           }
         />
 
-        {!narrow && (
-          <section
-            aria-label="Rule editor"
-            className="min-w-0 overflow-hidden rounded-lg border border-border bg-card p-5"
-          >
-            {editorPane}
-          </section>
-        )}
+        {/* Right column: editor, then the allow list. Mounted once, so the card keeps its text. */}
+        <div className="grid min-w-0 gap-4 empty:hidden" data-testid="rules-right-column">
+          {!narrow && (
+            <section
+              aria-label="Rule editor"
+              className="min-w-0 overflow-hidden rounded-lg border border-border bg-card p-5"
+            >
+              {editorPane}
+            </section>
+          )}
+          <AllowlistCard />
+        </div>
       </div>
 
       {narrow && (

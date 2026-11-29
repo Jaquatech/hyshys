@@ -5,6 +5,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Changed
+
+- Rules page: the Allow list card sits in the right column under the rule detail panel instead of across the bottom.
+
 ## [0.5.5] - 2026-11-29
 
 ### Added

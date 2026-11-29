@@ -568,3 +568,32 @@ describe("RulesInbox quick test", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("invalid regular expression");
   });
 });
+
+describe("RulesInbox allow list placement", () => {
+  const allow = { "GET /api/settings/allowlist": () => ({ status: 200, body: { entries: ["Acme Oy"] } }) };
+
+  it("puts the allow list in the right column after the rule editor", async () => {
+    stubApi(routes(allow));
+    renderInbox("/rules?rule=9");
+    const column = await screen.findByTestId("rules-right-column");
+    const editor = within(column).getByRole("region", { name: "Rule editor" });
+    const box = await within(column).findByLabelText("Allow list entries");
+    expect(editor.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps unsaved allow list text when another rule is selected", async () => {
+    stubApi(routes(allow));
+    renderInbox("/rules?rule=9");
+    const box = await screen.findByLabelText("Allow list entries");
+    fireEvent.change(box, { target: { value: "Acme Oy\nNew entry" } });
+    fireEvent.click(within(await list()).getByText("Email"));
+    await heading("Email");
+    expect(screen.getByLabelText("Allow list entries")).toHaveValue("Acme Oy\nNew entry");
+  });
+
+  it("shows the allow list when loading the rules fails", async () => {
+    stubApi(routes({ ...allow, "GET /api/rules": () => ({ status: 500, body: { error: "boom" } }) }));
+    renderInbox();
+    expect(await screen.findByLabelText("Allow list entries")).toBeInTheDocument();
+  });
+});
