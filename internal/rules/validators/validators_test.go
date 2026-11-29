@@ -27,7 +27,8 @@ func TestRegistry(t *testing.T) {
 	if _, err := Get("nope", nil); err == nil {
 		t.Error("unknown validator accepted")
 	}
-	if got := strings.Join(Names(), ","); got != "check_letter_table,luhn,weighted_mod" {
+	const all = "bic,check_letter_table,date_in_id,eori,iban,iso7064_mod11_10,lei,luhn,mod97,rf_reference,sepa_creditor_id,weighted_mod"
+	if got := strings.Join(Names(), ","); got != all {
 		t.Errorf("Names = %s", got)
 	}
 	defer func() {
