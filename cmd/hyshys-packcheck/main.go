@@ -2,6 +2,8 @@
 //
 //	go run ./cmd/hyshys-packcheck [-sensitivity strict|balanced|quiet] internal/rules/packs/*.json
 //
+// With -dump NAME it is the oracle side of scripts/cross-check-validators.py instead (see dump.go).
+//
 // It prints one line per spec and exits 1 on any load, validation, compile or vector failure.
 // The default sensitivity is strict, so text vectors of medium specs can be checked before context
 // matching (eu04) exists.
@@ -24,11 +26,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("hyshys-packcheck", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	sens := fs.String("sensitivity", spec.SensitivityStrict, "profile for text vectors: strict, balanced or quiet")
+	dump := fs.String("dump", "", "validator name: read candidates on stdin and print the verdicts (cross-check script)")
+	params := fs.String("params", "", "with -dump: the validator parameters as JSON")
+	gen := fs.Int("gen", 0, "with -dump: print this many generated valid numbers instead")
+	seed := fs.Int64("seed", 1, "with -gen: random seed")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	if *dump != "" {
+		return dumpMode(*dump, *params, *gen, *seed, stdout, stderr)
+	}
 	if fs.NArg() == 0 {
 		fmt.Fprintln(stderr, "usage: hyshys-packcheck [-sensitivity strict|balanced|quiet] pack.json...")
+		fmt.Fprintln(stderr, "       hyshys-packcheck -dump NAME [-params JSON] [-gen N] [-seed S]")
 		return 2
 	}
 	opts := spec.CompileOptions{Sensitivity: *sens}
