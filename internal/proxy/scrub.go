@@ -66,16 +66,6 @@ var (
 	rejectProcessing = rejection{http.StatusBadRequest, "invalid_request_error", "invalid request", "rejected", "could not process the request"}
 )
 
-// readChat is parseChat for the debug listener: a refused request is answered and nothing else happens.
-func readChat(w http.ResponseWriter, r *http.Request) (*chatRequest, bool) {
-	req, rej := parseChat(w, r)
-	if rej != nil {
-		writeError(w, rej.status, rej.message, rej.typ)
-		return nil, false
-	}
-	return req, true
-}
-
 // parseChat reads and validates a chat request body. It writes nothing; a refused request comes back as a
 // rejection for the caller to answer. An empty messages list is accepted here (the debug listener keeps that).
 func parseChat(w http.ResponseWriter, r *http.Request) (*chatRequest, *rejection) {
@@ -230,6 +220,9 @@ func nameSafe(placeholder string) string {
 // In a name field a value becomes its placeholder without the characters a name may not hold; that form is
 // registered as an alias, so it restores to the same original.
 func (s *scrubber) field(text string, seg Segment) string {
+	if seg.Field == FieldToolInput {
+		return s.toolInput(text, seg)
+	}
 	if isArgumentsField(seg.Field) && strings.Contains(text, `\`) && json.Valid([]byte(text)) {
 		return s.escapedArguments(text, seg)
 	}
