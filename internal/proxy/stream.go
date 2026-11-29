@@ -83,30 +83,30 @@ func streamFailure(err error, client context.Context, iw *idleWatch) (class, det
 // streamChat forwards a request with "stream": true and relays the reply as it arrives. A reply that is not a 2xx
 // event stream goes through relay, as a non-streamed reply does. It returns the status sent to the client, the event
 // error class and the event error detail.
-func (h *handler) streamChat(w http.ResponseWriter, r *http.Request, who identity, sess *session.Session, body []byte) (int, string, string) {
+func (h *handler) streamChat(w http.ResponseWriter, r *http.Request, wr wire, who identity, sess *session.Session, body []byte) (int, string, string) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	iw := newIdleWatch(streamIdleTimeout, cancel)
 	defer iw.stop()
 
-	resp, err := h.forward(h.streamClient, r.WithContext(ctx), who, http.MethodPost, chatPath, body)
+	resp, err := h.forward(h.streamClient, r.WithContext(ctx), who, http.MethodPost, wr.path, body)
 	if err != nil {
 		if r.Context().Err() != nil {
 			return clientClosedStatus, "", clientGoneDetail
 		}
 		class, detail := streamFailure(err, r.Context(), iw)
-		return writeUnreachable(w, openAIWire), class, detail
+		return writeUnreachable(w, wr), class, detail
 	}
 	resp.Body = idleBody{ReadCloser: resp.Body, iw: iw}
 
 	if resp.StatusCode/100 != 2 || !isEventStream(resp) {
-		status, class, detail := relay(w, resp, sess, openAIWire)
+		status, class, detail := relay(w, resp, sess, wr)
 		if class != "" && (r.Context().Err() != nil || iw.fired.Load()) {
 			class, detail = streamFailure(nil, r.Context(), iw)
 		}
 		return status, class, detail
 	}
-	return relayEvents(w, resp, sess, r.Context(), iw)
+	return relayEvents(w, resp, wr.events(w, sess), r.Context(), iw)
 }
 
 // isEventStream reports whether the upstream answered with an event stream.
@@ -115,36 +115,56 @@ func isEventStream(resp *http.Response) bool {
 	return err == nil && mt == "text/event-stream"
 }
 
+// streamRelay writes a reply stream to the client line by line. handle gets each line without its line break; end
+// runs once when the stream is over (broken is true when it broke off) and writes the text still held back;
+// outcome gives the event error class and detail of a failure the stream itself reported, else empty.
+type streamRelay interface {
+	handle(line string) error
+	end(broken bool) error
+	outcome() (class, detail string)
+}
+
 // relayEvents copies a 2xx event stream to the client. The status and headers go out at once; then every line is
 // written and flushed as it arrives, so the client sees each token live.
-func relayEvents(w http.ResponseWriter, resp *http.Response, sess *session.Session, client context.Context, iw *idleWatch) (int, string, string) {
+func relayEvents(w http.ResponseWriter, resp *http.Response, rel streamRelay, client context.Context, iw *idleWatch) (int, string, string) {
 	defer resp.Body.Close()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(resp.StatusCode)
 
-	e := &eventRelay{w: w, sess: sess, choices: make(map[int]*choiceStream), meta: make(map[string]json.RawMessage)}
-	e.flush() // the headers reach the client before the first event
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush() // the headers reach the client before the first event
+	}
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 0, 64<<10), maxStreamLine)
 	for sc.Scan() {
-		if err := e.handle(sc.Text()); err != nil {
+		if err := rel.handle(sc.Text()); err != nil {
 			return resp.StatusCode, "", clientGoneDetail
 		}
 	}
 	if err := sc.Err(); err != nil {
 		if client.Err() == nil && !iw.fired.Load() {
 			// The upstream broke off: the held text is still the reply's, so the client gets it before the failure.
-			_ = e.finish()
+			_ = rel.end(true)
 		}
 		class, detail := streamFailure(err, client, iw)
 		return resp.StatusCode, class, detail
 	}
-	if err := e.finish(); err != nil {
+	if err := rel.end(false); err != nil {
 		return resp.StatusCode, "", clientGoneDetail
 	}
-	return resp.StatusCode, "", ""
+	class, detail := rel.outcome()
+	return resp.StatusCode, class, detail
 }
+
+// newEventRelay is the event relay of the OpenAI chat format.
+func newEventRelay(w http.ResponseWriter, sess *session.Session) streamRelay {
+	return &eventRelay{w: w, sess: sess, choices: make(map[int]*choiceStream), meta: make(map[string]json.RawMessage)}
+}
+
+func (e *eventRelay) end(bool) error { return e.finish() }
+
+func (e *eventRelay) outcome() (string, string) { return "", "" }
 
 // eventRelay writes a reply stream to the client and restores the text of each choice as it passes.
 type eventRelay struct {

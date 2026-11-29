@@ -10,7 +10,8 @@ import (
 	"hyshys/internal/session"
 )
 
-// The Anthropic Messages format (POST /v1/messages), non-streaming.
+// The Anthropic Messages format (POST /v1/messages), streaming or not. The
+// reply event relay for "stream": true is in anthropic_stream.go.
 //
 // Request texts: the top-level "system" (a string, or blocks), and per message the content (a string, or
 // blocks): "text" blocks, the "input" of "tool_use" blocks and the "content" of "tool_result" blocks (a string,
@@ -463,9 +464,6 @@ func writeAnthropicError(w http.ResponseWriter, status int, message, typ string)
 	body, _ := json.Marshal(map[string]any{"type": "error", "error": map[string]string{"type": typ, "message": message}})
 	writeBody(w, status, "application/json", body)
 }
-
-// rejectStream answers a streaming request on /v1/messages: not supported yet, and never forwarded.
-var rejectStream = rejection{http.StatusNotImplemented, "invalid_request_error", "streaming is not supported on /v1/messages yet", "not_implemented", "streaming not supported on /v1/messages"}
 
 // debugPayload is the stored original or cleaned payload of a /v1/messages debug request.
 type debugPayload struct {
