@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useCanWrite } from "@/components/auth/auth-context";
 import { BuiltinRuleEditor } from "@/components/rules/BuiltinRuleEditor";
+import { AllowlistCard } from "@/components/rules/AllowlistCard";
 import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
 import { CustomRuleEditor } from "@/components/rules/CustomRuleEditor";
 import { RuleBuilder } from "@/components/rules/RuleBuilder";
@@ -250,8 +251,9 @@ export function RulesInbox() {
     setNotice(note);
   };
 
-  if (rules === null) {
-    return loadError === null ? (
+  // Shown in place of the list and the editor while the rules load or failed to load; the allow list stays mounted.
+  const rulesStatus =
+    rules !== null ? null : loadError === null ? (
       <p className="text-sm text-muted-foreground">Loading rules…</p>
     ) : (
       <div role="alert" className="grid justify-items-start gap-3 text-sm">
@@ -261,7 +263,6 @@ export function RulesInbox() {
         </Button>
       </div>
     );
-  }
 
   const editor =
     selected === null ? (
@@ -306,7 +307,7 @@ export function RulesInbox() {
         </p>
       </div>
 
-      {loadError !== null && (
+      {rules !== null && loadError !== null && (
         <p role="alert" className="text-sm text-destructive">
           Could not refresh rules: {loadError}
         </p>
@@ -319,6 +320,9 @@ export function RulesInbox() {
 
       {/* One column (list, then editor) below xl; the two columns from xl up. */}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[380px_minmax(0,1fr)]">
+        {rulesStatus !== null ? (
+          <div className="min-w-0">{rulesStatus}</div>
+        ) : (
         <RuleListPane
           rules={visible}
           selectedId={selected?.id ?? null}
@@ -353,15 +357,20 @@ export function RulesInbox() {
             ) : undefined
           }
         />
-
-        {!narrow && (
-          <section
-            aria-label="Rule editor"
-            className="min-w-0 overflow-hidden rounded-lg border border-border bg-card p-5"
-          >
-            {editorPane}
-          </section>
         )}
+
+        {/* Right column: editor, then the allow list. Mounted once, so the card keeps its text. */}
+        <div className="grid min-w-0 gap-4 empty:hidden" data-testid="rules-right-column">
+          {!narrow && rules !== null && (
+            <section
+              aria-label="Rule editor"
+              className="min-w-0 overflow-hidden rounded-lg border border-border bg-card p-5"
+            >
+              {editorPane}
+            </section>
+          )}
+          <AllowlistCard />
+        </div>
       </div>
 
       {narrow && (

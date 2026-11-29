@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "./auth-context";
@@ -74,7 +74,8 @@ describe("viewer role", () => {
     renderPage("/rules?rule=8", <RulesInbox />);
 
     expect(await screen.findByRole("button", { name: "New rule" }, { timeout: TIMEOUT })).toBeEnabled();
-    expect(await screen.findByRole("button", { name: "Save" }, { timeout: TIMEOUT })).toBeInTheDocument();
+    const editor = await screen.findByRole("region", { name: "Rule editor" }, { timeout: TIMEOUT });
+    expect(await within(editor).findByRole("button", { name: "Save" }, { timeout: TIMEOUT })).toBeInTheDocument();
     expect(screen.getByRole("toolbar", { name: "Bulk actions" })).toBeInTheDocument();
   });
 });
