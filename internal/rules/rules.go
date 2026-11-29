@@ -4,6 +4,8 @@ package rules
 
 import (
 	"regexp"
+	"regexp/syntax"
+	"strings"
 )
 
 // Rule is one detector. Keep is an optional extra filter; nil keeps every match.
@@ -33,6 +35,154 @@ type Rule struct {
 	Anchor   byte
 	Class    func(c byte) bool
 	AnchorOK func(text string, i int) bool
+
+	// Spec is set on rules compiled from a rule spec (internal/rules/spec); nil for built-in and database rules.
+	Spec *SpecInfo
+}
+
+// SpecInfo is what a compiled spec rule carries besides the matching code.
+type SpecInfo struct {
+	ID         string // spec id, e.g. "es.dni" (also the rule's Name)
+	Country    string
+	Category   string
+	Confidence string       // high | medium | low
+	Context    *SpecContext // nil when the spec has no context
+}
+
+// SpecContext holds the context words of a spec. Matching them is task eu04; until then they are only carried.
+type SpecContext struct {
+	Window   int
+	Keywords map[string][]string
+}
+
+// InsertBefore returns list with extra inserted just before the first rule named name, or at the end when
+// there is none. The input slice is not modified.
+func InsertBefore(list []Rule, name string, extra ...Rule) []Rule {
+	at := len(list)
+	for i, r := range list {
+		if r.Name == name {
+			at = i
+			break
+		}
+	}
+	out := make([]Rule, 0, len(list)+len(extra))
+	out = append(out, list[:at]...)
+	out = append(out, extra...)
+	return append(out, list[at:]...)
+}
+
+// PrefilterFromPattern derives a prefilter from an RE2 pattern: every match must contain a literal the
+// pattern requires, or enough bytes of a required ASCII character class. It returns nil when the pattern
+// has none (alternations, case-folded literals, non-ASCII classes) or does not parse. The check is
+// conservative: it returns false only when the pattern cannot match.
+func PrefilterFromPattern(pattern string) func(text string) bool {
+	re, err := syntax.Parse(pattern, syntax.Perl)
+	if err != nil {
+		return nil
+	}
+	var lits []string
+	var classes []requiredClass
+	collectRequired(re, &lits, &classes)
+
+	best := ""
+	for _, l := range lits {
+		if len(l) > len(best) {
+			best = l
+		}
+	}
+	var cls *requiredClass
+	for i := range classes {
+		c := &classes[i]
+		if cls == nil || c.min > cls.min || (c.min == cls.min && c.size < cls.size) {
+			cls = c
+		}
+	}
+	switch {
+	case len(best) >= 2:
+		return func(text string) bool { return strings.Contains(text, best) }
+	case cls != nil && (best == "" || cls.min >= 3):
+		return cls.check()
+	case best != "":
+		return func(text string) bool { return strings.Contains(text, best) }
+	}
+	return nil
+}
+
+// requiredClass: a match contains at least min bytes from the set.
+type requiredClass struct {
+	set  [128]bool
+	size int
+	min  int
+}
+
+func (c *requiredClass) check() func(string) bool {
+	if c.size == 10 && c.set['0'] && c.set['9'] {
+		n := c.min
+		return func(text string) bool { return hasDigits(text, n) }
+	}
+	set, n := c.set, c.min
+	return func(text string) bool {
+		count := 0
+		for i := 0; i < len(text); i++ {
+			if text[i] < 128 && set[text[i]] {
+				count++
+				if count >= n {
+					return true
+				}
+			}
+		}
+		return false
+	}
+}
+
+// classOf converts a character class to a byte set; ok is false for non-ASCII or very wide classes.
+func classOf(re *syntax.Regexp, min int) (requiredClass, bool) {
+	var c requiredClass
+	c.min = min
+	for i := 0; i+1 < len(re.Rune); i += 2 {
+		lo, hi := re.Rune[i], re.Rune[i+1]
+		if hi >= 128 {
+			return c, false
+		}
+		for r := lo; r <= hi; r++ {
+			if !c.set[r] {
+				c.set[r] = true
+				c.size++
+			}
+		}
+	}
+	return c, c.size > 0 && c.size <= 64
+}
+
+// collectRequired gathers the literals and classes that every match of re must contain.
+func collectRequired(re *syntax.Regexp, lits *[]string, classes *[]requiredClass) {
+	switch re.Op {
+	case syntax.OpLiteral:
+		if re.Flags&syntax.FoldCase == 0 {
+			*lits = append(*lits, string(re.Rune))
+		}
+	case syntax.OpCharClass:
+		if c, ok := classOf(re, 1); ok {
+			*classes = append(*classes, c)
+		}
+	case syntax.OpCapture, syntax.OpPlus:
+		collectRequired(re.Sub[0], lits, classes)
+	case syntax.OpRepeat:
+		if re.Min < 1 {
+			return
+		}
+		if sub := re.Sub[0]; sub.Op == syntax.OpCharClass {
+			if c, ok := classOf(sub, re.Min); ok {
+				*classes = append(*classes, c)
+			}
+			return
+		}
+		collectRequired(re.Sub[0], lits, classes)
+	case syntax.OpConcat:
+		for _, s := range re.Sub {
+			collectRequired(s, lits, classes)
+		}
+	}
 }
 
 // mayMatch reports whether the rule's regex needs to run on text.

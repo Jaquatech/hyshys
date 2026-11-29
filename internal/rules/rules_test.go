@@ -133,3 +133,66 @@ func TestFindGroupKeepAndOverlapUseGroupSpan(t *testing.T) {
 		t.Fatalf("Find() = %v, want %v", names, want)
 	}
 }
+
+func TestInsertBefore(t *testing.T) {
+	list := []Rule{{Name: "a"}, {Name: "name"}, {Name: "phone"}}
+	extra := []Rule{{Name: "x"}, {Name: "y"}}
+	join := func(rs []Rule) string {
+		s := ""
+		for _, r := range rs {
+			s += r.Name + ","
+		}
+		return s
+	}
+	for _, tc := range []struct{ before, want string }{
+		{"name", "a,x,y,name,phone,"},
+		{"a", "x,y,a,name,phone,"},
+		{"missing", "a,name,phone,x,y,"},
+	} {
+		if got := join(InsertBefore(list, tc.before, extra...)); got != tc.want {
+			t.Errorf("InsertBefore(%q) = %s, want %s", tc.before, got, tc.want)
+		}
+	}
+	if join(list) != "a,name,phone," {
+		t.Error("InsertBefore changed its input")
+	}
+}
+
+func TestPrefilterFromPattern(t *testing.T) {
+	tests := []struct {
+		pattern string
+		nilWant bool
+		yes, no string // a text the prefilter keeps, a text it skips
+	}{
+		{pattern: `\bFI ?\d{8}\b`, yes: "VAT FI12345671", no: "F1 12345671"},
+		{pattern: `\d{3}[. ]?\d{3}`, yes: "x 123456", no: "12"},
+		{pattern: `\b[A-Z]{2}\d{4}`, yes: "x AB1234", no: "ab123"},
+		{pattern: `abc\d+`, yes: "zabc1", no: "ab1 c1"},
+		{pattern: `@\w+`, yes: "a@b", no: "ab"},
+		{pattern: `(?:foo|bar)`, nilWant: true},
+		{pattern: `(?i)foo`, nilWant: true},
+		{pattern: `[^a]+`, nilWant: true},
+		{pattern: `x*`, nilWant: true},
+		{pattern: `(`, nilWant: true},
+	}
+	for _, tc := range tests {
+		pf := PrefilterFromPattern(tc.pattern)
+		if tc.nilWant {
+			if pf != nil {
+				t.Errorf("%q: want no prefilter", tc.pattern)
+			}
+			continue
+		}
+		if pf == nil {
+			t.Errorf("%q: no prefilter", tc.pattern)
+			continue
+		}
+		if !pf(tc.yes) || pf(tc.no) {
+			t.Errorf("%q: yes=%v no=%v", tc.pattern, pf(tc.yes), pf(tc.no))
+		}
+		// Soundness: a text the pattern matches is never skipped.
+		if re := regexp.MustCompile(tc.pattern); re.MatchString(tc.yes) && !pf(tc.yes) {
+			t.Errorf("%q: prefilter skipped a matching text", tc.pattern)
+		}
+	}
+}
