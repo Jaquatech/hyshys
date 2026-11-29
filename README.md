@@ -6,7 +6,7 @@ before they leave your machine and restores the original values in responses.
 > *hys hys* (Finnish): hush-hush.
 
 Status: 0.5.5, early development. The proxy (including streaming), the admin UI, client keys and admin sign-in are
-in place. Request formats are OpenAI-style chat completions and Anthropic Messages (`/v1/messages`, non-streaming);
+in place. Request formats are OpenAI-style chat completions and Anthropic Messages (`/v1/messages`, streaming too);
 see "Supported request formats". Detection of names is off until enabled.
 
 ## Layout
@@ -58,7 +58,7 @@ see "Supported request formats". Detection of names is off until enabled.
    Streaming (`"stream": true`) works on the live listener. The request is cleaned the same way and the reply is relayed
    event by event, with placeholders restored, even when one is split across events. To do that the proxy holds back
    only the end of the text while it could still become a placeholder (for example `<EMA`), so a short delay is possible
-   there; text such as `a < b` is not held. Held text is written as a last event before `[DONE]`. A stream has no total
+   there; text such as `a < b` is not held. Held text is written as a last event before `[DONE]`. On `/v1/messages` (Anthropic events) the held text of a block is written as an extra `content_block_delta` before that block's `content_block_stop`, or before `message_stop` or `error` when the stream ends without one. A stream has no total
    time limit; the proxy gives up after 5 minutes without any bytes from the upstream. The debug listener answers a
    streamed request with `{"status":"ok"}`, as it does for any other.
 
@@ -124,14 +124,16 @@ The Traffic page of the admin UI (`/traffic`) shows what the proxy is doing: a b
 ### Supported request formats
 
 - OpenAI-style chat completions: `POST /v1/chat/completions` on the live and debug listeners (streaming works on the live listener, see above).
-- Anthropic Messages: `POST /v1/messages` on the live and debug listeners, non-streaming only.
+- Anthropic Messages: `POST /v1/messages` on the live and debug listeners (streaming works on the live listener).
   - Cleaned: the top-level `system` (text or text blocks), `text` blocks in `messages`, every string value in the
     `input` of `tool_use` blocks, the content of `tool_result` blocks (a string or its text blocks), and
     `metadata.user_id`. Other blocks, such as `thinking` and images, are kept as they are. The placeholder hint goes into `system`.
   - Restored in the reply: `text` blocks and the `input` of `tool_use` blocks. `thinking` blocks are kept.
   - The client's proxy key goes in `x-api-key`. `anthropic-version` and `anthropic-beta` are forwarded upstream. A matched
     proxy key is never sent upstream; `HYSHYS_UPSTREAM_KEY`, if set, goes out as `x-api-key`.
-  - `"stream": true` is answered with `501` and is never forwarded upstream; the event is logged as `not_implemented`.
+  - `"stream": true` is forwarded and the reply relayed as it arrives, with placeholders restored in `text` blocks and
+    in `tool_use` input. `thinking` blocks, signatures, citations, `server_tool_use` and unknown blocks and events pass
+    through unchanged. An `error` event in a 200 stream reaches the client unchanged and is logged as `upstream_5xx`.
   - Errors use the Anthropic shape: `{"type":"error","error":{"type":...,"message":...}}`.
 
 ### Rule sets
