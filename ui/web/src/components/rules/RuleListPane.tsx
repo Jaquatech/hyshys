@@ -187,10 +187,10 @@ export function RuleListPane({
           aria-label="Rule list"
           tabIndex={0}
           onKeyDown={onKeyDown}
-          className="grid max-h-[70vh] min-w-0 content-start gap-0.5 overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-card p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid max-h-[70vh] min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-0.5 overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-card p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {groupRules(rules, hits).map(({ group, rules: members, hits: groupHits }) => (
-            <div key={group.id} role="group" aria-label={group.name} className="grid min-w-0 content-start gap-0.5">
+            <div key={group.id} role="group" aria-label={group.name} className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-0.5">
               <div className="flex min-w-0 items-center gap-2 px-2.5 pb-1 pt-2.5 text-xs text-muted-foreground">
                 <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: group.color }} />
                 <span className="min-w-0 truncate font-semibold uppercase tracking-wide">{group.name}</span>
@@ -207,7 +207,7 @@ export function RuleListPane({
                     aria-selected={selected}
                     onClick={() => onSelect(rule.id)}
                     className={cn(
-                      "flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-accent",
+                      "flex min-w-0 cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-accent",
                       selected && "bg-accent",
                       !rule.enabled && "opacity-60",
                     )}
@@ -224,7 +224,9 @@ export function RuleListPane({
                       </span>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{rule.name}</p>
+                      <p className="truncate text-sm font-medium" title={rule.name}>
+                        {rule.name}
+                      </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <Token>{placeholderExample(rule.label)}</Token>
                         <Badge variant={KIND_VARIANT[rule.kind]}>{KIND_TEXT[rule.kind]}</Badge>

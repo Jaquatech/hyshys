@@ -115,6 +115,24 @@ describe("RulesInbox list", () => {
     expect(within(screen.getByRole("group", { name: "Your rules" })).getByText("1 hit in 24 h")).toBeInTheDocument();
   });
 
+  it("keeps a very long rule name inside the list: one shrinkable column, truncated name with a title", async () => {
+    const longName = "A very long rule name that would otherwise push the switch and the hit count out of the list ".repeat(3).trim();
+    const withLong: Rule[] = [...rules, { id: 20, name: longName, kind: "regex", pattern: "x", label: "LONG", enabled: true }];
+    stubApi(routes({ "GET /api/rules": () => ({ status: 200, body: withLong }) }));
+    renderInbox();
+    const box = await list();
+
+    expect(box).toHaveClass("grid-cols-[minmax(0,1fr)]");
+    const groups = within(box).getAllByRole("group");
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) expect(group).toHaveClass("grid-cols-[minmax(0,1fr)]");
+    const options = within(box).getAllByRole("option");
+    for (const option of options) expect(option).toHaveClass("min-w-0");
+    const name = within(box).getByText(longName);
+    expect(name).toHaveClass("truncate");
+    expect(name).toHaveAttribute("title", longName);
+  });
+
   it("still lists the rules when the hits cannot be loaded", async () => {
     stubApi(routes({ [HITS_ROUTE]: () => ({ status: 500, body: { error: "boom" } }) }));
     renderInbox();
