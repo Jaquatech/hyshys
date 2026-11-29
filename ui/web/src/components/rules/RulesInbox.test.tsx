@@ -357,7 +357,7 @@ describe("RulesInbox custom editor", () => {
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Project IDs" } });
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Rule editor" })).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(callsOf(calls, "PUT")).toHaveLength(1));
     expect(callsOf(calls, "PUT")[0]).toEqual(expect.objectContaining({ path: "/api/rules/9", body: { name: "Project IDs" } }));
@@ -371,7 +371,7 @@ describe("RulesInbox custom editor", () => {
     fireEvent.change(screen.getByLabelText("Pattern"), { target: { value: "(?=A)PROJ" } });
 
     expect(screen.getByText(/Lookahead and lookbehind/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(within(screen.getByRole("region", { name: "Rule editor" })).getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("disables Save when the label is empty", async () => {
@@ -382,7 +382,7 @@ describe("RulesInbox custom editor", () => {
     fireEvent.change(screen.getByLabelText("Label"), { target: { value: "" } });
 
     expect(screen.getByText(/Label must start with/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(within(screen.getByRole("region", { name: "Rule editor" })).getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("asks before deleting and then removes the rule", async () => {
