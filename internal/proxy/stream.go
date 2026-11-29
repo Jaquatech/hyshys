@@ -16,10 +16,11 @@ import (
 	"hyshys/internal/session"
 )
 
+// streamIdleTimeout is how long a streamed reply may go without a byte from the upstream before it is cut.
+// A stream has no total timeout, so a healthy long reply is never cut. A variable only so tests can shorten it.
+var streamIdleTimeout = 5 * time.Minute
+
 const (
-	// streamIdleTimeout is how long a streamed reply may go without a byte from the upstream before it is cut.
-	// A stream has no total timeout, so a healthy long reply is never cut.
-	streamIdleTimeout = 5 * time.Minute
 	// maxStreamLine is the longest line of a streamed reply. A longer line fails the stream.
 	maxStreamLine = 1 << 20
 	// clientGoneDetail is the event detail when the client leaves before the reply ends. It is not an upstream error.

@@ -335,6 +335,45 @@ func TestMessagesStreamClientDisconnect(t *testing.T) {
 	}
 }
 
+func TestMessagesStreamCleanEndWritesHeldTextOnce(t *testing.T) {
+	// The upstream closes the body after the text delta: no content_block_stop, no message_stop.
+	body, events := antRun(t, nil, antStart(0, antTextStart), antText(0, "hi <EMA"))
+	if strings.Count(body, "<EMA") != 1 || strings.Contains(body, "event: content_block_stop") {
+		t.Errorf("held text not written exactly once at a clean end:\n%s", body)
+	}
+	if len(events) != 1 || events[0].Error != "" || events[0].ErrorDetail != "" {
+		t.Errorf("events = %+v", events)
+	}
+}
+
+func TestMessagesStreamIdleTimeoutWritesNoHeldText(t *testing.T) {
+	restore := proxy.SetStreamIdleTimeout(300 * time.Millisecond)
+	t.Cleanup(restore)
+	// The upstream sends "hi <EMA", then stalls until the idle watch cancels its request.
+	up := &sseUpstream{status: 200, contentType: "text/event-stream",
+		chunks: []string{antStart(0, antTextStart), antText(0, "hi <EMA"), ""},
+		before: func(i int, ctx context.Context) {
+			if i == 2 {
+				select {
+				case <-ctx.Done():
+				case <-time.After(lineWait):
+				}
+			}
+		}}
+	log := &fakeLog{}
+	srv := httptest.NewServer(proxy.NewLive(options(startSSE(t, up), log)))
+	t.Cleanup(srv.Close)
+
+	data, _ := io.ReadAll(postMessages(t, context.Background(), srv.URL, antRequest).Body)
+	if strings.Contains(string(data), "<EMA") {
+		t.Errorf("held text written after the idle timeout:\n%s", data)
+	}
+	events := waitEvents(log, 1)
+	if len(events) != 1 || events[0].Status != 200 || events[0].Error != "upstream_timeout" || events[0].ErrorDetail != "timeout waiting for upstream" {
+		t.Errorf("events = %+v", events)
+	}
+}
+
 func TestMessagesStreamFlushesEventAtOnce(t *testing.T) {
 	gate := make(chan struct{})
 	up := &sseUpstream{status: 200, contentType: "text/event-stream",
