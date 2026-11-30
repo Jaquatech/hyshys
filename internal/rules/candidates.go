@@ -10,21 +10,27 @@ import (
 // largeTextSize is the text size from which Find searches rules concurrently and uses anchor windows.
 const largeTextSize = 32 << 10
 
-// candidate is one regex match that passed Keep.
-type candidate struct{ start, end int }
-
-// ruleResult is the phase (a) output for one rule: its candidates and the time it took.
-type ruleResult struct {
-	cands []candidate
-	took  time.Duration
+// candidate is one regex match that passed Keep (and Context, when the rule has one).
+type candidate struct {
+	start, end int
+	why        *Why // nil: no context was needed
 }
 
-// candidates returns the rule's candidates in text (regex plus Keep), ascending and non-overlapping.
+// ruleResult is the phase (a) output for one rule: its candidates, those Context rejected, and the time it took.
+type ruleResult struct {
+	cands    []candidate
+	rejected int      // candidates that Rule.Context rejected
+	needs    [][2]int // spans of the first maxNeeds of them
+	took     time.Duration
+}
+
+// candidates returns the rule's candidates in text (regex, Keep, then Context), ascending and non-overlapping,
+// with the number of candidates Context rejected and the spans of the first maxNeeds of them.
 // It is the same set a full scan gives; for a large text and a rule with an Anchor it only searches
 // the windows around the anchors.
-func (r Rule) candidates(text string) []candidate {
+func (r Rule) candidates(text string) ruleResult {
 	if !r.mayMatch(text) {
-		return nil
+		return ruleResult{}
 	}
 	var spans [][]int
 	if r.Anchor != 0 && r.Group == 0 && r.Class != nil && len(text) >= largeTextSize {
@@ -32,14 +38,28 @@ func (r Rule) candidates(text string) []candidate {
 	} else {
 		spans = r.spans(text)
 	}
-	out := make([]candidate, 0, len(spans))
+	res := ruleResult{cands: make([]candidate, 0, len(spans))}
 	for _, loc := range spans {
 		if r.Keep != nil && !r.Keep(text[loc[0]:loc[1]]) {
 			continue
 		}
-		out = append(out, candidate{loc[0], loc[1]})
+		c := candidate{start: loc[0], end: loc[1]}
+		if r.Context != nil {
+			ok, why := r.Context(text, loc[0], loc[1])
+			if !ok {
+				res.rejected++
+				if len(res.needs) < maxNeeds {
+					res.needs = append(res.needs, [2]int{loc[0], loc[1]})
+				}
+				continue
+			}
+			if why.Tier != "" {
+				c.why = &why
+			}
+		}
+		res.cands = append(res.cands, c)
 	}
-	return out
+	return res
 }
 
 // windowSpans gives the same spans as spans (Group 0) but runs the regex only around the anchors.
@@ -115,7 +135,7 @@ func findCandidates(text string, rs []Rule) []ruleResult {
 	res := make([]ruleResult, len(rs))
 	run := func(i int) {
 		began := time.Now()
-		res[i].cands = rs[i].candidates(text)
+		res[i] = rs[i].candidates(text)
 		res[i].took = time.Since(began)
 	}
 	workers := runtime.GOMAXPROCS(0)

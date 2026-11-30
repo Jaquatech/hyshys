@@ -56,24 +56,48 @@ type testMatch struct {
 	Start       int    `json:"start"`
 	End         int    `json:"end"`
 	Value       string `json:"value"`
+	// Why says what made the match acceptable: tier T0 (no context needed: built-in and database rules, high
+	// confidence), T1 (a keyword near the value) or T2 (a field name). Keyword and distance only for T1 and T2.
+	Why testWhy `json:"why"`
 }
+
+type testWhy struct {
+	Tier     string `json:"tier"`
+	Keyword  string `json:"keyword,omitempty"`
+	Distance *int   `json:"distance,omitempty"` // bytes between the keyword and the value; 0 for a field name
+}
+
+// testNeed is a candidate that a rule's context step rejected: where it is and the keywords that would have
+// accepted it. It never carries the value.
+type testNeed struct {
+	RuleName string   `json:"rule_name"`
+	Start    int      `json:"start"`
+	End      int      `json:"end"`
+	Keywords []string `json:"keywords"`
+}
+
+// maxNeedsContext caps the needs_context list of one response.
+const maxNeedsContext = 20
 
 type testRuleStat struct {
 	Name       string `json:"name"`
 	Label      string `json:"label"`
 	Candidates int    `json:"candidates"`
 	Matches    int    `json:"matches"`
-	Nanos      int64  `json:"nanos"` // average time per run of this rule alone
-	Micros     int64  `json:"micros"`
+	// ContextRejected counts the candidates the rule's context step rejected (0 for rules without one).
+	ContextRejected int   `json:"context_rejected"`
+	Nanos           int64 `json:"nanos"` // average time per run of this rule alone
+	Micros          int64 `json:"micros"`
 }
 
 type testResponse struct {
-	Cleaned     string         `json:"cleaned"`
-	Matches     []testMatch    `json:"matches"`
-	Rules       []testRuleStat `json:"rules"`
-	Errors      []string       `json:"errors"`
-	TotalNanos  int64          `json:"total_nanos"` // average time per run of the whole rule set
-	TotalMicros int64          `json:"total_micros"`
+	Cleaned      string         `json:"cleaned"`
+	Matches      []testMatch    `json:"matches"`
+	NeedsContext []testNeed     `json:"needs_context"`
+	Rules        []testRuleStat `json:"rules"`
+	Errors       []string       `json:"errors"`
+	TotalNanos   int64          `json:"total_nanos"` // average time per run of the whole rule set
+	TotalMicros  int64          `json:"total_micros"`
 }
 
 // builtinRule describes one built-in detector for GET /rules/builtin.
@@ -200,14 +224,20 @@ func (h *handler) rulesTest(w http.ResponseWriter, r *http.Request) {
 	cleaned := applyMatches(text, matches, sess)
 
 	resp := testResponse{
-		Cleaned:     cleaned,
-		Matches:     make([]testMatch, 0, len(matches)),
-		Rules:       make([]testRuleStat, 0, len(stats)),
-		Errors:      errs,
-		TotalNanos:  totalNanos,
-		TotalMicros: roundMicros(totalNanos),
+		Cleaned:      cleaned,
+		Matches:      make([]testMatch, 0, len(matches)),
+		NeedsContext: make([]testNeed, 0),
+		Rules:        make([]testRuleStat, 0, len(stats)),
+		Errors:       errs,
+		TotalNanos:   totalNanos,
+		TotalMicros:  roundMicros(totalNanos),
 	}
 	for _, m := range matches {
+		why := testWhy{Tier: "T0"}
+		if m.Why != nil {
+			d := m.Why.Distance
+			why = testWhy{Tier: m.Why.Tier, Keyword: m.Why.Keyword, Distance: &d}
+		}
 		resp.Matches = append(resp.Matches, testMatch{
 			RuleName:    m.Rule,
 			Label:       m.Label,
@@ -215,17 +245,24 @@ func (h *handler) rulesTest(w http.ResponseWriter, r *http.Request) {
 			Start:       m.Start,
 			End:         m.End,
 			Value:       m.Value,
+			Why:         why,
 		})
 	}
 	for i, st := range stats { // one stat per rule, in rule order
 		resp.Rules = append(resp.Rules, testRuleStat{
-			Name:       st.Name,
-			Label:      st.Label,
-			Candidates: st.Candidates,
-			Matches:    st.Accepted,
-			Nanos:      ruleNanos[i],
-			Micros:     roundMicros(ruleNanos[i]),
+			Name:            st.Name,
+			Label:           st.Label,
+			Candidates:      st.Candidates,
+			Matches:         st.Accepted,
+			ContextRejected: st.ContextRejected,
+			Nanos:           ruleNanos[i],
+			Micros:          roundMicros(ruleNanos[i]),
 		})
+		for _, n := range st.Needs {
+			if len(resp.NeedsContext) < maxNeedsContext {
+				resp.NeedsContext = append(resp.NeedsContext, testNeed{RuleName: st.Name, Start: n.Start, End: n.End, Keywords: n.Keywords})
+			}
+		}
 	}
 
 	out, err := encodeJSON(resp)
