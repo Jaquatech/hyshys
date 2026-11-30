@@ -68,7 +68,11 @@ see "Supported request formats". Detection of names is off until enabled.
    go build -o bin/hyshys.exe ./cmd/hyshys
    ```
 
-5. Show the commit and build time on `/version`. `go run` leaves them out unless VCS info is requested, so use the
+5. The first log line shows the running version and commit, for example
+   `hyshys 0.5.7 (commit 3633b78, 2026-11-30T11:35:13Z)`, and `/version` returns the same. The commit comes from the
+   Go build info; with plain `go run` there is none, so the proxy reads `HEAD` of the source checkout (the folder with
+   `go.mod` and `.git`, found from the working directory upwards; the commit time is then left out). It is read once at
+   start, so a later `git pull` does not change it until you restart. To get time and `modified` too, use the
    script (from any folder), which runs `go run -buildvcs=true ./cmd/hyshys` from the repository root and passes extra
    arguments on:
 

@@ -7,6 +7,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Added
 
+- Startup version (fx14): the first log line is `hyshys <version> (commit <hash>, <time>[, modified])`; without build info (plain `go run`) the commit is read from the source checkout's `.git` (also worktrees), once at start, and `/version` reports the same cached value.
 - EU core pack (eu02b): `internal/rules/packs/eu-core.json` with 33 specs: `eu.vat.<cc>` for the 27 member states and XI (VIES prefixes, so Greece is `eu.vat.el`), `eu.eori`, `eu.lei`, `eu.sepa_creditor_id`, `eu.rf_reference` and `eu.bic`; the `vat_<cc>` validators with generators; `eu.vat.<cc>` ids in the spec format. Not loaded into the proxy yet; the built-in rules are unchanged except the IBAN check below.
 - Phone lengths per country (eu02b): `rules.PhoneRule(countries)` and `spec.PhoneRule(CompileOptions{Countries})`: with ISO country codes the phone rule also needs the E.164 calling code and a national number length that fits one of them (data in `validators/phone_data.go`); with none it is the built-in rule (8 to 15 digits).
 

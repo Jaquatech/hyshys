@@ -41,6 +41,8 @@ func main() {
 }
 
 func run() error {
+	// First log line; also fixes the commit for /version for the life of the process.
+	log.Print(version.StartupLine())
 	file, err := envfile.Load(".env")
 	if err != nil {
 		return err
