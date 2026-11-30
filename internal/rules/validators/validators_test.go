@@ -28,8 +28,8 @@ func TestRegistry(t *testing.T) {
 	if _, err := Get("nope", nil); err == nil {
 		t.Error("unknown validator accepted")
 	}
-	want := []string{"bic", "check_letter_table", "date_in_id", "de_idnr", "eori", "fr_nir", "iban", "iso7064_mod11_10",
-		"lei", "luhn", "mod97", "rf_reference", "sepa_creditor_id", "weighted_mod"}
+	want := []string{"bic", "check_letter_table", "date_in_id", "de_idnr", "eori", "fi_hetu", "fr_nir", "iban", "iso7064_mod11_10",
+		"lei", "luhn", "mod97", "pl_pesel", "rf_reference", "se_personnummer", "sepa_creditor_id", "weighted_mod"}
 	for _, cc := range VATCountries() {
 		want = append(want, "vat_"+cc)
 	}

@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "pack": "country-fi",
+  "version": "0.3.0",
+  "title": {"en": "Finland", "fi": "Suomi"},
+  "kind": "country",
+  "countries": ["FI"],
+  "languages": ["fi", "en"],
+  "reviewed": false,
+  "sources": [
+    {"url": "https://taxation-customs.ec.europa.eu/online-services/online-services-and-databases-taxation/taxpayer-identification-number-tin_en"},
+    {"url": "https://www.douane.gouv.fr/sites/default/files/2021-02/02/VIES_Structure_des_identifiants_TVA_DEB_2021.pdf"}
+  ],
+  "specs": [
+    {
+      "schema": 1,
+      "id": "fi.hetu",
+      "country": "FI",
+      "category": "NATIONAL_ID",
+      "label": "HETU",
+      "title": {"en": "Finnish personal identity code (HETU)", "fi": "Henkilötunnus"},
+      "pattern": "\\b\\d{6}[-+A-FU-Y]\\d{3}[0-9A-FHJ-NPR-Y]\\b",
+      "normalize": "none",
+      "validator": {"name": "fi_hetu"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"fi": ["henkilötunnus", "hetu", "syntymäaika", "sosiaaliturvatunnus"], "en": ["personal identity code", "national id", "date of birth"]}},
+      "languages": ["fi", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "builtin_alias": "hetu",
+      "notes": "DDMMYY + century sign (+, -, A to F, U to Y) + 3 digits + check character '0123456789ABCDEFHJKLMNPRSTUVWXY'[n mod 31] (02 section 2, example 131052-308T). Same pattern and check as the built-in hetu rule, which stays; CompilePack leaves this spec out while the built-in is enabled.",
+      "vectors": {
+        "valid": ["131052-308T", "070661-179V", "170720A484C"],
+        "invalid": ["131052-308U", "310452-308T", "131052Z308T", "131052-3081"],
+        "text": [
+          {"in": "Henkilötunnukseni on 131052-308T, kiitos", "out": "Henkilötunnukseni on <HETU_1>, kiitos"},
+          {"in": "Tilausnumero 131052-308U lähetetty", "out": null},
+          {"in": "Päivämäärä 28.11.2026 ja 2026-11-28", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "fi.ytunnus",
+      "country": "FI",
+      "category": "COMPANY_ID",
+      "label": "BUSINESS_ID",
+      "title": {"en": "Finnish business ID (Y-tunnus)", "fi": "Y-tunnus"},
+      "pattern": "\\b\\d{7}-\\d\\b",
+      "normalize": "digits",
+      "validator": {"name": "weighted_mod", "params": {"weights": [7, 9, 10, 5, 8, 4, 2], "mod": 11, "check_at": -1, "result": "11-mod", "map": {"11": "0"}}},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"fi": ["y-tunnus", "ytunnus", "yritys- ja yhteisötunnus", "y-tunnuksen"], "en": ["business id", "company id"]}},
+      "languages": ["fi", "en"],
+      "tags": ["company", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "builtin_alias": "ytunnus",
+      "notes": "7 digits, a hyphen and a check digit: 11 - (weights 7,9,10,5,8,4,2 sum mod 11), 11 becomes 0, 10 is invalid (example 2077474-0). Same pattern and check as the built-in ytunnus rule, which stays; CompilePack leaves this spec out while the built-in is enabled. One edge differs: the generic validator rejects 0000000-0 (all one digit), the built-in accepts it.",
+      "vectors": {
+        "valid": ["2077474-0", "0112038-9", "1234567-1"],
+        "invalid": ["2077474-1", "207747-4", "1234567-2"],
+        "text": [
+          {"in": "Y-tunnus 2077474-0 laskulla", "out": "Y-tunnus <BUSINESS_ID_1> laskulla"},
+          {"in": "Tilaus 2077474-1 lähetetty", "out": null},
+          {"in": "Versio 2077474 ja päivämäärä 2026-11-28", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "fi.alv",
+      "country": "FI",
+      "category": "VAT",
+      "title": {"en": "Finnish VAT number (ALV)", "fi": "ALV-tunnus"},
+      "pattern": "\\bFI ?\\d{8}\\b",
+      "normalize": "digits",
+      "validator": {"name": "weighted_mod", "params": {"weights": [7, 9, 10, 5, 8, 4, 2], "mod": 11, "check_at": -1, "result": "11-mod", "map": {"11": "0"}}},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"fi": ["alv", "alv-tunnus", "arvonlisäveronumero", "alv nro"], "en": ["vat", "vat number"]}},
+      "languages": ["fi", "en"],
+      "tags": ["company"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "FI + 8 digits (VIES structure); check digit = 11 - (weighted sum mod 11), 11 becomes 0, 10 is invalid (02 example 'FI 20774740').",
+      "vectors": {
+        "valid": ["FI12345671", "FI 23456780", "FI 20774740"],
+        "invalid": ["FI12345672", "FI1234567", "FI00000000"],
+        "text": [
+          {"in": "ALV-tunnus FI12345671 laskulla", "out": "ALV-tunnus <VAT_1> laskulla"},
+          {"in": "Viite FI12345672 on virheellinen", "out": null},
+          {"in": "Tilaus FI1234567 lähetetty", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "fi.veronumero",
+      "country": "FI",
+      "category": "TAX_ID_PERSON",
+      "title": {"en": "Finnish individual tax number (veronumero)", "fi": "Veronumero"},
+      "pattern": "\\b\\d{12}\\b",
+      "normalize": "digits",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"fi": ["veronumero", "verotunnus", "verokortti", "verohallinto"], "en": ["tax number", "individual tax number", "tax id"]}},
+      "languages": ["fi", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 6 lists the veronumero with the example 123456789123 (12 digits). No check is described, so format only and low: context is required.",
+      "vectors": {
+        "valid": ["123456789123", "987654321098", "100000000001"],
+        "invalid": ["12345678912", "1234567891234", "12345678912A"],
+        "text": [
+          {"in": "Tilaus 123456789123 lähetetty", "out": null},
+          {"in": "Versio 2.11.2026 ja koodi 20261128", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}

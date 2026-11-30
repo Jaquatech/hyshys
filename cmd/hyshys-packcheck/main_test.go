@@ -10,14 +10,14 @@ import (
 
 func TestEmbeddedPacksPass(t *testing.T) {
 	var out, errOut bytes.Buffer
-	paths := []string{"example-core", "eu-core", "country-de", "country-fr", "country-nl", "country-es"}
+	paths := []string{"eu-core", "country-de", "country-fr", "country-nl", "country-es", "country-it", "country-pl", "country-se", "country-fi"}
 	for i, p := range paths {
 		paths[i] = "../../internal/rules/packs/" + p + ".json"
 	}
 	if code := run(paths, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d\n%s%s", code, out.String(), errOut.String())
 	}
-	for _, id := range []string{"es.dni", "nl.bsn", "de.idnr", "fr.nir"} {
+	for _, id := range []string{"es.dni", "nl.bsn", "de.idnr", "fr.nir", "it.iva", "pl.pesel", "se.personnummer", "fi.hetu"} {
 		if !strings.Contains(out.String(), id) {
 			t.Errorf("table lacks %s:\n%s", id, out.String())
 		}

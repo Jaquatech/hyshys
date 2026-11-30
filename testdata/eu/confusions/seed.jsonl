@@ -1,0 +1,5 @@
+{"name":"nip-orgnr, PL first","packs":["country-pl","country-se"],"in":"Numer 1000000271 w nagłówku","out":"Numer <VAT_1> w nagłówku"}
+{"name":"nip-orgnr, SE first","packs":["country-se","country-pl"],"in":"Numer 1000000271 w nagłówku","out":"Numer <COMPANY_ID_1> w nagłówku"}
+{"name":"nip-personnummer, PL first","packs":["country-pl","country-se"],"in":"Nummer 1001010030 i rubriken","out":"Nummer <VAT_1> i rubriken"}
+{"name":"pesel-codice fiscale of an entity, PL first","packs":["country-pl","country-it"],"in":"Numero 44010100095 in testa","out":"Numero <NATIONAL_ID_1> in testa"}
+{"name":"pesel-Steuer-ID, DE first","packs":["country-de","country-pl"],"in":"Nummer 44012345896 oben","out":"Nummer <TAX_ID_PERSON_1> oben"}

@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "pack": "country-se",
+  "version": "0.1.0",
+  "title": {"en": "Sweden", "sv": "Sverige"},
+  "kind": "country",
+  "countries": ["SE"],
+  "languages": ["sv", "en"],
+  "reviewed": false,
+  "sources": [
+    {"url": "https://taxation-customs.ec.europa.eu/online-services/online-services-and-databases-taxation/taxpayer-identification-number-tin_en"},
+    {"url": "https://www.douane.gouv.fr/sites/default/files/2021-02/02/VIES_Structure_des_identifiants_TVA_DEB_2021.pdf"}
+  ],
+  "specs": [
+    {
+      "schema": 1,
+      "id": "se.personnummer",
+      "country": "SE",
+      "category": "NATIONAL_ID",
+      "title": {"en": "Swedish personal identity number (personnummer)", "sv": "Personnummer"},
+      "pattern": "\\b(?:\\d{2})?\\d{6}[-+]?\\d{4}\\b",
+      "normalize": "digits",
+      "validator": {"name": "se_personnummer"},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"sv": ["personnummer", "samordningsnummer", "person-nr", "födelsedatum", "pnr"], "en": ["personal identity number", "national id", "social security number"]}},
+      "languages": ["sv", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 2: YYMMDD-NNNC or YYYYMMDD-NNNC (10 or 12 digits), Luhn over the last 10 digits; a coordination number (samordningsnummer) adds 60 to the day; the date must exist (se_personnummer). A + instead of - marks a person over 100. Medium: any 10 digit number passes Luhn one time in ten. Listed before se.orgnr so a number that fits both is a personnummer.",
+      "vectors": {
+        "valid": ["880320-0016", "198803200016", "19880320-0016", "6106677963"],
+        "invalid": ["880320-0017", "881320-0012", "88032-0016", "8803200016123"],
+        "text": [
+          {"in": "Mitt personnummer är 880320-0016, tack", "out": "Mitt personnummer är <NATIONAL_ID_1>, tack"},
+          {"in": "Ordernummer 8803200017 skickad", "out": null},
+          {"in": "Datum 2026-11-28 och 28.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "se.orgnr",
+      "country": "SE",
+      "category": "COMPANY_ID",
+      "title": {"en": "Swedish organisation number", "sv": "Organisationsnummer"},
+      "pattern": "\\b\\d{6}-?\\d{4}\\b",
+      "normalize": "digits",
+      "validator": {"name": "luhn", "params": {"length": 10}},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"sv": ["organisationsnummer", "org.nr", "orgnr", "org nr", "bolagsverket"], "en": ["organisation number", "organization number", "company number"]}},
+      "languages": ["sv", "en"],
+      "tags": ["company", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 2: 10 digits written NNNNNN-NNNN, Luhn check (example 123456-7897). Medium: any 10 digit number passes Luhn one time in ten.",
+      "vectors": {
+        "valid": ["123456-7897", "1234567897", "7607967473", "4176348425"],
+        "invalid": ["123456-7898", "123456-789", "12345678970"],
+        "text": [
+          {"in": "Organisationsnummer 123456-7897 på fakturan", "out": "Organisationsnummer <COMPANY_ID_1> på fakturan"},
+          {"in": "Ordernummer 1234567898 skickad", "out": null},
+          {"in": "Version 2.11.2026 och byggnummer 20261128", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "se.vat",
+      "country": "SE",
+      "category": "VAT",
+      "title": {"en": "Swedish VAT number", "sv": "Momsregistreringsnummer"},
+      "pattern": "\\bSE[ -]?\\d{12}\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_se"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"sv": ["moms", "momsnummer", "momsregistreringsnummer", "mervärdesskatt"], "en": ["vat", "vat number"]}},
+      "languages": ["sv", "en"],
+      "tags": ["company", "vat"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "SE + 12 digits (VIES structure): the 10 digit organisation number (Luhn) and the fixed ending 01; example 'SE 123456789701'. The check is vat_se, shared with eu.vat.se.",
+      "vectors": {
+        "valid": ["SE123456789701", "SE 123456789701", "SE796530394901"],
+        "invalid": ["SE123456789801", "SE123456789702", "SE12345678970"],
+        "text": [
+          {"in": "Momsnummer SE 123456789701 på fakturan", "out": "Momsnummer <VAT_1> på fakturan"},
+          {"in": "Faktura SE123456789702 makulerad", "out": null},
+          {"in": "Ref SE-2026 och datum 2026-11-28", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "se.postnummer",
+      "country": "SE",
+      "category": "POSTAL",
+      "title": {"en": "Swedish postal code", "sv": "Postnummer"},
+      "pattern": "\\b\\d{3} ?\\d{2}\\b",
+      "normalize": "digits",
+      "confidence": "low",
+      "context": {"window": 32, "keywords": {"sv": ["postnummer", "postadress", "adress", "postort"], "en": ["postal code", "zip code", "address"]}},
+      "languages": ["sv", "en"],
+      "tags": ["address"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "default_off": true,
+      "notes": "02 section 4 (eu.postal): 5 digits written NNN NN. Never default on; addresses are better found by the NER tier. Format only and low.",
+      "vectors": {
+        "valid": ["114 55", "11455", "411 01"],
+        "invalid": ["1145", "114 5", "114555"],
+        "text": [
+          {"in": "Order 11455 skickad", "out": null},
+          {"in": "Version 2.11 och kod 41101", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}

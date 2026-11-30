@@ -15,7 +15,7 @@ func exampleRules(t *testing.T) []rules.Rule {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// nl.bsn, es.dni and fi.alv, in this order (they moved from example-core to the country packs in eu03a).
+	// nl.bsn, es.dni and fi.alv, in this order (country packs).
 	var out []rules.Rule
 	for _, id := range []string{"nl.bsn", "es.dni", "fi.alv"} {
 		for _, p := range ps {

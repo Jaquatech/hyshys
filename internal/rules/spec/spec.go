@@ -40,9 +40,12 @@ type Spec struct {
 	// Reviewed is false (or absent) until the spec has been checked by a native speaker and against the
 	// official documents. DefaultOff marks a spec that a profile should leave off unless asked. Both are only
 	// kept: the compiler and the engine do not read them (eu05a decides what profiles do).
-	Reviewed   bool    `json:"reviewed,omitempty"`
-	DefaultOff bool    `json:"default_off,omitempty"`
-	Vectors    Vectors `json:"vectors"`
+	Reviewed   bool `json:"reviewed,omitempty"`
+	DefaultOff bool `json:"default_off,omitempty"`
+	// BuiltinAlias names the built-in rule that detects the same identifier (fi.hetu: "hetu"). CompilePack
+	// leaves the spec out when that built-in is enabled (CompileOptions.Builtins), so nothing is found twice.
+	BuiltinAlias string  `json:"builtin_alias,omitempty"`
+	Vectors      Vectors `json:"vectors"`
 }
 
 // ValidatorRef names a registered validator and its parameters.
@@ -240,6 +243,9 @@ func validateSpec(s *Spec) []error {
 		if !languageRe.MatchString(l) {
 			add("bad language code %q", l)
 		}
+	}
+	if s.BuiltinAlias != "" && !isBuiltinName(s.BuiltinAlias) {
+		add("builtin_alias %q is not a built-in rule", s.BuiltinAlias)
 	}
 	if s.Validator != nil && s.Validator.Name == "" {
 		add("validator needs a name")

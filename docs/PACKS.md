@@ -23,6 +23,16 @@ yet**: the built-in rules are unchanged whatever the packs say. Check them with
 Both are validated as booleans by the strict loader and kept on the loaded pack. The compiler and the engine do not
 read them, and existing packs without them stay valid.
 
+## Built-in aliases (eu03b)
+| Field | Meaning |
+|---|---|
+| `builtin_alias` | Optional string on a spec: the name of the built-in rule that detects the same identifier (`fi.hetu` has `hetu`, `fi.ytunnus` has `ytunnus`). `Validate` rejects a name that is not a built-in rule. |
+
+`spec.CompileOptions.Builtins` lists the enabled built-in rules. `CompilePack` leaves out a spec whose `builtin_alias` is in
+that list, so nothing is found twice; with an empty list every spec compiles. The built-ins are never removed.
+The pack spec and the built-in accept the same numbers (a test compares them on random candidates); the one known
+difference is the all-one-digit business ID `0000000-0`, which the generic validator rejects and the built-in accepts.
+
 ## Rules of the format worth remembering
 - A spec id is `<cc>.<name>` and no id may exist in two packs (a test checks it): a rule's name is its spec id.
 - No validator means `low`. `medium` and `low` need context keywords in `en` and one more language, and at least two
@@ -44,6 +54,27 @@ BSN (11-proof), DNI and NIE (letter table). VAT specs reuse the `vat_<cc>` valid
 company branch of `vat_es`. Format only (`low`, `reviewed: false`): `de.stnr`, `de.rvnr`, `de.leitweg`, `de.handelsregister`,
 `de.id_card`, `de.passport`, `fr.nif`, `nl.kvk`, `nl.passport`, `nl.postcode`, `es.nuss`, `es.ccc`, `es.passport`.
 `de.stnr` and `de.handelsregister` were asked for as `medium`; the format rules do not allow `medium` without a validator.
+
+## Country packs IT, PL, SE, FI (eu03b, all `reviewed: false`)
+| Pack | Specs |
+|---|---|
+| `country-it` | `it.codicefiscale` (16 characters, `low`), `it.iva`, `it.codicefiscale_company` (the 11 digit form, Luhn, `medium`) |
+| `country-pl` | `pl.pesel` (`pl_pesel`), `pl.nip` (`vat_pl`), `pl.regon` (9 and 14 digits, `low`), `pl.krs` (`low`), `pl.id_card` (`low`), `pl.passport` (`low`) |
+| `country-se` | `se.personnummer` (`se_personnummer`: 10 and 12 digits, coordination numbers), `se.orgnr` (Luhn), `se.vat` (`vat_se`), `se.postnummer` (`low`, `default_off`) |
+| `country-fi` | `fi.hetu` (`fi_hetu`, alias `hetu`), `fi.ytunnus` (alias `ytunnus`), `fi.alv`, `fi.veronumero` (`low`) |
+
+`example-core.json` is gone: `fi.alv` moved into `country-fi.json` unchanged, and `Embedded()` now sorts the packs by name.
+
+Verified checks (described in 02 section 2): PESEL (weights, century in the month, real date), NIP, Swedish personnummer
+(Luhn over the last 10 digits, day + 60, real date), organisation number (Luhn), partita IVA (Luhn), HETU, Y-tunnus, ALV.
+New validators with generators: `pl_pesel`, `se_personnummer`, `fi_hetu`.
+Format only (`low`, listed in 02 as not verified or not described): `it.codicefiscale` (the odd/even tables and check
+letter are named "not yet verified" in 02 section 2), `pl.regon`, `pl.krs`, `pl.id_card`, `pl.passport`, `fi.veronumero`,
+`se.postnummer`. The tessera sanitaria carries the codice fiscale, so it has no spec of its own.
+Rules inside a pack run in file order, so `it.iva` is listed before `it.codicefiscale_company` and `se.personnummer`
+before `se.orgnr`: a number that fits two specs is the first one. Across packs the order the packs are enabled in
+decides. `testdata/eu/confusions/seed.jsonl` holds 5 numbers that are valid in two countries; the test expects one
+placeholder, the same every time.
 
 Each country pack lists the two official pages named in `research/europe/02-identifier-catalog.md` (the Commission's TIN
 page and the VIES structure document) without an access date, because neither was opened for this work.

@@ -28,7 +28,7 @@ func TestEmbeddedPacksLoadAndPassTheirVectors(t *testing.T) {
 	}
 	for _, want := range []string{"nl.bsn", "es.dni", "fi.alv"} {
 		if !ids[want] {
-			t.Errorf("example pack lacks %s", want)
+			t.Errorf("embedded packs lack %s", want)
 		}
 	}
 	// No spec duplicates a built-in rule name.
