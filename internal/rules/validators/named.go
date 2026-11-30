@@ -80,8 +80,9 @@ func ibanCountries(p Params) ([]string, error) {
 }
 
 // newIBAN accepts a number whose country is in the IBAN registry table, whose
-// length is the registry length for that country (Finland 18, Germany 22, ...)
-// and whose mod 97 check is 1. Parameter "countries" narrows the accepted
+// length is the registry length for that country (Finland 18, Germany 22, ...),
+// whose BBAN has the registry structure (digits, letters, letters or digits in
+// the given counts) and whose mod 97 check is 1. Parameter "countries" narrows the accepted
 // countries.
 func newIBAN(p Params) (Func, error) {
 	list, err := ibanCountries(p)
@@ -103,7 +104,7 @@ func newIBAN(p Params) (Func, error) {
 		if !ok || spec.length != len(s) || (only != nil && !only[s[:2]]) {
 			return false
 		}
-		if s[2] < '0' || s[2] > '9' || s[3] < '0' || s[3] > '9' || repeated(s[4:]) {
+		if s[2] < '0' || s[2] > '9' || s[3] < '0' || s[3] > '9' || repeated(s[4:]) || !spec.bbanOK(s[4:]) {
 			return false
 		}
 		r, ok := mod97Fold(0, s[4:], true)
@@ -267,6 +268,10 @@ var countryList = func() []string {
 	return out
 }()
 
+// bicCountry: a BIC country is an ISO 3166 code or XK (Kosovo, used by banks);
+// XI (Northern Ireland) exists only in EORI and VAT numbers.
+func bicCountry(cc string) bool { return countrySet[cc] && cc != "XI" }
+
 // newBIC: ISO 9362, 8 or 11 characters: 4 letters (bank), a country code, 2
 // letters or digits (location) and optionally 3 letters or digits (branch).
 func newBIC(p Params) (Func, error) {
@@ -274,7 +279,7 @@ func newBIC(p Params) (Func, error) {
 		return nil, err
 	}
 	return func(s string) bool {
-		if (len(s) != 8 && len(s) != 11) || !isUpper(s[:4]) || !countrySet[s[4:6]] {
+		if (len(s) != 8 && len(s) != 11) || !isUpper(s[:4]) || !bicCountry(s[4:6]) {
 			return false
 		}
 		return isUpperAlnum(s[6:])
@@ -286,7 +291,11 @@ func genBIC(p Params) (GenFunc, error) {
 		return nil, err
 	}
 	return func(rng *rand.Rand) string {
-		s := randFrom(rng, upperSet, 4) + countryList[rng.Intn(len(countryList))] + randFrom(rng, alnumSet, 2)
+		cc := countryList[rng.Intn(len(countryList))]
+		for !bicCountry(cc) {
+			cc = countryList[rng.Intn(len(countryList))]
+		}
+		s := randFrom(rng, upperSet, 4) + cc + randFrom(rng, alnumSet, 2)
 		if rng.Intn(2) == 0 {
 			s += randFrom(rng, alnumSet, 3)
 		}

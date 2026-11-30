@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"hyshys/internal/rules/validators"
 )
 
 // Built-in detectors for secrets, payment cards, bank accounts and Finnish IDs.
@@ -70,36 +72,54 @@ func ytunnusRule() Rule {
 	return Rule{Name: "ytunnus", Label: "BUSINESS_ID", Re: ytunnusRe, Prefilter: prefilterYTunnus, Keep: keepBusinessID}
 }
 
+// PhoneRule returns the built-in phone rule. With no countries it is exactly Builtin()'s rule (8 to 15 digits).
+// With ISO country codes (those of validators.PhoneCountries) its Keep also requires that the number fits the
+// calling code and national length range of one of them (E.164 data in the validators package); an unknown
+// country is an error.
+func PhoneRule(countries []string) (Rule, error) {
+	var r Rule
+	for _, b := range Builtin() {
+		if b.Name == "phone" {
+			r = b
+		}
+	}
+	if len(countries) == 0 {
+		return r, nil
+	}
+	plans, err := validators.PhonePlansFor(countries)
+	if err != nil {
+		return Rule{}, err
+	}
+	base := r.Keep
+	r.Keep = func(match string) bool {
+		if !base(match) {
+			return false
+		}
+		digits := digitsOnly(match)
+		return validators.PhoneFits(plans, digits, match[0] == '+')
+	}
+	return r, nil
+}
+
 // keepSecret keeps a secret value (the password=... value, without the key) of at least 8 characters
 // that has a digit or a symbol, so "token: required" is not a secret.
 func keepSecret(value string) bool {
 	return utf8.RuneCountInString(value) >= 8 && strings.ContainsAny(value, "0123456789"+secretSymbols)
 }
 
-// keepIBAN checks the length and the ISO 7064 mod-97 check (the result must be 1).
+// ibanCheck is the registry validator: the country is in the IBAN table, the length and the BBAN structure are
+// the registry's for that country, and the ISO 7064 mod-97 result is 1.
+var ibanCheck = func() validators.Func {
+	f, err := validators.Get("iban", nil)
+	if err != nil {
+		panic("rules: iban validator: " + err.Error())
+	}
+	return f
+}()
+
+// keepIBAN removes the spaces of a match and runs the iban validator.
 func keepIBAN(match string) bool {
-	iban := strings.ReplaceAll(match, " ", "")
-	if len(iban) < 15 || len(iban) > 34 {
-		return false
-	}
-	if strings.HasPrefix(iban, "FI") && len(iban) != 18 {
-		return false
-	}
-	// Move the first 4 characters to the end, then compute the number mod 97 digit by digit.
-	rearranged := iban[4:] + iban[:4]
-	rem := 0
-	for i := 0; i < len(rearranged); i++ {
-		c := rearranged[i]
-		switch {
-		case c >= '0' && c <= '9':
-			rem = (rem*10 + int(c-'0')) % 97
-		case c >= 'A' && c <= 'Z':
-			rem = (rem*100 + int(c-'A') + 10) % 97
-		default:
-			return false
-		}
-	}
-	return rem == 1
+	return ibanCheck(strings.ReplaceAll(match, " ", ""))
 }
 
 // keepCard keeps 13 to 19 digit numbers that pass the Luhn check.

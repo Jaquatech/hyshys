@@ -61,6 +61,44 @@ var ibanTable = map[string]ibanSpec{
 	"XK": {20, "4!n10!n2!n"},
 }
 
+// bbanOK reports whether bban (the IBAN without country and check digits) has
+// the structure of s: every group "N!n" is N digits, "N!a" N capital letters and
+// "N!c" N capital letters or digits. It does not allocate.
+func (s ibanSpec) bbanOK(bban string) bool {
+	pos := 0
+	st := s.structure
+	for i := 0; i < len(st); {
+		n := 0
+		for st[i] != '!' {
+			n = n*10 + int(st[i]-'0')
+			i++
+		}
+		kind := st[i+1]
+		i += 2
+		if pos+n > len(bban) {
+			return false
+		}
+		for _, c := range []byte(bban[pos : pos+n]) {
+			switch kind {
+			case 'n':
+				if c < '0' || c > '9' {
+					return false
+				}
+			case 'a':
+				if c < 'A' || c > 'Z' {
+					return false
+				}
+			default:
+				if (c < '0' || c > '9') && (c < 'A' || c > 'Z') {
+					return false
+				}
+			}
+		}
+		pos += n
+	}
+	return pos == len(bban)
+}
+
 // IBANLength gives the IBAN length of a country code (two capital letters).
 func IBANLength(country string) (int, bool) {
 	s, ok := ibanTable[country]

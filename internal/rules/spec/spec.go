@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strings"
 
 	"hyshys/internal/rules/validators"
 )
@@ -105,7 +106,7 @@ func LoadPack(r io.Reader) (Pack, error) {
 }
 
 var (
-	idRe       = regexp.MustCompile(`^(?:eu|[a-z]{2})\.[a-z0-9][a-z0-9_]*$`)
+	idRe       = regexp.MustCompile(`^(?:eu|[a-z]{2})\.[a-z0-9][a-z0-9_]*(?:\.[a-z]{2})?$`)
 	countryRe  = regexp.MustCompile(`^(?:[A-Z]{2}|EU)$`)
 	labelRe    = regexp.MustCompile(`^[A-Z0-9_]+$`)
 	languageRe = regexp.MustCompile(`^[a-z]{2,3}$`)
@@ -173,11 +174,18 @@ func validateSpec(s *Spec) []error {
 	}
 	switch {
 	case !idRe.MatchString(s.ID):
-		add("id must look like <cc>.<name> or eu.<name> (lower case)")
+		add("id must look like <cc>.<name>, eu.<name> or eu.<name>.<cc> (lower case)")
 	case !countryRe.MatchString(s.Country):
 		add("country must be an ISO 3166-1 alpha-2 code or EU")
 	default:
-		if want := lower(s.Country); s.ID[:2] != want {
+		if parts := strings.Split(s.ID, "."); len(parts) == 3 {
+			// eu.vat.<cc>: the country is the one named after the last dot (VIES code EL is GR).
+			if parts[0] != "eu" {
+				add("only eu.<name>.<cc> ids have a country suffix")
+			} else if want := countryOfSuffix(parts[2]); s.Country != want {
+				add("id suffix %q does not match country %q", parts[2], s.Country)
+			}
+		} else if want := lower(s.Country); s.ID[:2] != want {
 			add("id prefix %q does not match country %q", s.ID[:2], s.Country)
 		}
 	}
@@ -282,3 +290,12 @@ func vectorErrors(s *Spec) []error {
 }
 
 func lower(s string) string { return string(bytes.ToLower([]byte(s))) }
+
+// countryOfSuffix maps the country suffix of an eu.<name>.<cc> id to the spec's country: the VIES code
+// "el" is Greece (GR); every other suffix is the upper-case code.
+func countryOfSuffix(cc string) string {
+	if cc == "el" {
+		return "GR"
+	}
+	return strings.ToUpper(cc)
+}

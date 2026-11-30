@@ -5,6 +5,16 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- EU core pack (eu02b): `internal/rules/packs/eu-core.json` with 33 specs: `eu.vat.<cc>` for the 27 member states and XI (VIES prefixes, so Greece is `eu.vat.el`), `eu.eori`, `eu.lei`, `eu.sepa_creditor_id`, `eu.rf_reference` and `eu.bic`; the `vat_<cc>` validators with generators; `eu.vat.<cc>` ids in the spec format. Not loaded into the proxy yet; the built-in rules are unchanged except the IBAN check below.
+- Phone lengths per country (eu02b): `rules.PhoneRule(countries)` and `spec.PhoneRule(CompileOptions{Countries})`: with ISO country codes the phone rule also needs the E.164 calling code and a national number length that fits one of them (data in `validators/phone_data.go`); with none it is the built-in rule (8 to 15 digits).
+
+### Changed
+
+- The built-in IBAN rule now uses the registry `iban` validator: unknown country codes are rejected (before, any code passed mod 97 apart from Finland's length), and every country's length and BBAN structure (digits, letters, letters or digits) is checked. The `iban` validator checks the same structure.
+- `bic` no longer accepts the country code `XI` (not an ISO 3166 code); `XK` stays, and `eori` and the VAT validators keep `XI`.
+
 ## [0.5.7] - 2026-11-30
 
 ### Added

@@ -1,10 +1,12 @@
 package packs
 
 import (
+	"strings"
 	"testing"
 
 	"hyshys/internal/rules"
 	"hyshys/internal/rules/spec"
+	"hyshys/internal/rules/validators"
 )
 
 func TestEmbeddedPacksLoadAndPassTheirVectors(t *testing.T) {
@@ -33,6 +35,58 @@ func TestEmbeddedPacksLoadAndPassTheirVectors(t *testing.T) {
 	for _, b := range rules.Builtin() {
 		if ids[b.Name] {
 			t.Errorf("spec id %s clashes with a built-in rule", b.Name)
+		}
+	}
+}
+
+// TestEUCorePack: the specs of eu-core, no eu.iban (it stays a built-in), and the vector minimums for every
+// spec, hard negatives included (eu02b).
+func TestEUCorePack(t *testing.T) {
+	ps, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pack *spec.Pack
+	for i := range ps {
+		if ps[i].Pack == "eu-core" {
+			pack = &ps[i]
+		}
+	}
+	if pack == nil {
+		t.Fatal("no eu-core pack")
+	}
+	ids := map[string]bool{}
+	vat := 0
+	for _, s := range pack.Specs {
+		ids[s.ID] = true
+		if strings.HasPrefix(s.ID, "eu.vat.") {
+			vat++
+		}
+		neg := 0
+		for _, tv := range s.Vectors.Text {
+			if tv.Out == nil {
+				neg++
+			}
+		}
+		if len(s.Vectors.Valid) < 2 || len(s.Vectors.Invalid) < 3 || neg < 2 {
+			t.Errorf("%s: %d valid, %d invalid, %d hard negatives; want 2, 3, 2", s.ID, len(s.Vectors.Valid), len(s.Vectors.Invalid), neg)
+		}
+	}
+	if vat != 28 || len(pack.Specs) != 33 {
+		t.Errorf("eu-core has %d VAT specs and %d specs, want 28 and 33", vat, len(pack.Specs))
+	}
+	for _, want := range []string{"eu.bic", "eu.lei", "eu.eori", "eu.sepa_creditor_id", "eu.rf_reference", "eu.vat.el", "eu.vat.xi"} {
+		if !ids[want] {
+			t.Errorf("eu-core lacks %s", want)
+		}
+	}
+	if ids["eu.iban"] {
+		t.Error("eu.iban must stay a built-in rule, not a spec")
+	}
+	// Every VAT validator has a spec.
+	for _, cc := range validators.VATCountries() {
+		if !ids["eu.vat."+cc] {
+			t.Errorf("no spec for validator vat_%s", cc)
 		}
 	}
 }

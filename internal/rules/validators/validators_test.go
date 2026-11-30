@@ -2,6 +2,7 @@ package validators
 
 import (
 	"encoding/json"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -27,9 +28,17 @@ func TestRegistry(t *testing.T) {
 	if _, err := Get("nope", nil); err == nil {
 		t.Error("unknown validator accepted")
 	}
-	const all = "bic,check_letter_table,date_in_id,eori,iban,iso7064_mod11_10,lei,luhn,mod97,rf_reference,sepa_creditor_id,weighted_mod"
-	if got := strings.Join(Names(), ","); got != all {
-		t.Errorf("Names = %s", got)
+	want := []string{"bic", "check_letter_table", "date_in_id", "eori", "iban", "iso7064_mod11_10", "lei", "luhn",
+		"mod97", "rf_reference", "sepa_creditor_id", "weighted_mod"}
+	for _, cc := range VATCountries() {
+		want = append(want, "vat_"+cc)
+	}
+	sort.Strings(want)
+	if len(VATCountries()) != 28 {
+		t.Errorf("VATCountries = %v, want 27 member states and XI", VATCountries())
+	}
+	if got := strings.Join(Names(), ","); got != strings.Join(want, ",") {
+		t.Errorf("Names = %s, want %s", got, strings.Join(want, ","))
 	}
 	defer func() {
 		if recover() == nil {

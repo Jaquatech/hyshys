@@ -87,6 +87,18 @@ func TestLoadStrict(t *testing.T) {
 	}
 }
 
+// TestSuffixIDs: eu.vat.<cc> takes the country of its suffix (el is Greece).
+func TestSuffixIDs(t *testing.T) {
+	for _, c := range [][2]string{{"eu.vat.de", "DE"}, {"eu.vat.el", "GR"}, {"eu.vat.xi", "XI"}} {
+		p := mutated(t, `"id": "eu.iban_like", "country": "EU"`, `"id": "`+c[0]+`", "country": "`+c[1]+`"`)
+		for _, e := range Validate(p) {
+			if strings.Contains(e.Error(), "id ") || strings.Contains(e.Error(), "country") {
+				t.Errorf("%s with country %s: %v", c[0], c[1], e)
+			}
+		}
+	}
+}
+
 func TestValidate(t *testing.T) {
 	tests := []struct {
 		name, old, repl, want string
@@ -97,6 +109,8 @@ func TestValidate(t *testing.T) {
 		{"duplicate id", `"id": "eu.iban_like"`, `"id": "es.dni"`, "duplicate id"},
 		{"bad id", `"id": "es.dni"`, `"id": "ES-dni"`, "id must look like"},
 		{"id country mismatch", `"id": "es.dni"`, `"id": "fr.dni"`, "does not match country"},
+		{"suffix country mismatch", `"id": "eu.iban_like"`, `"id": "eu.vat.de"`, "does not match country"},
+		{"suffix on a country id", `"id": "es.dni"`, `"id": "es.dni.es"`, "country suffix"},
 		{"bad country", `"country": "ES"`, `"country": "Spain"`, "country must be"},
 		{"bad category", `"category": "NATIONAL_ID"`, `"category": "NOPE"`, "unknown category"},
 		{"bad label", `"label": "NATIONAL_ID"`, `"label": "national id"`, "label"},

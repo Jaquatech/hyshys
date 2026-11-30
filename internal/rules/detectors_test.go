@@ -157,3 +157,106 @@ func TestDetectorLabels(t *testing.T) {
 		t.Fatalf("Find() = %+v, want %+v", got, want)
 	}
 }
+
+// BenchmarkIBANRule measures the iban rule alone on 1 MB texts (docs/PERFORMANCE.md, eu02b).
+func BenchmarkIBANRule(b *testing.B) {
+	rs := []Rule{ibanRule()}
+	cases := []struct {
+		name  string
+		every int
+	}{
+		{"1MB/sparse", 10 << 10},
+		{"1MB/dense", 200},
+	}
+	for _, tc := range cases {
+		b.Run(tc.name, func(b *testing.B) {
+			text, _ := largeText(1<<20, tc.every)
+			b.SetBytes(int64(len(text)))
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				Find(text, rs)
+			}
+		})
+	}
+}
+
+// BenchmarkKeepIBAN measures the check on one candidate with spaces.
+func BenchmarkKeepIBAN(b *testing.B) {
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		keepIBAN("FI21 1234 5600 0007 85")
+	}
+}
+
+// TestPhoneRuleCountries: no country keeps the default 8 to 15 digit rule; with countries the number must fit
+// a selected country's calling code and national length.
+func TestPhoneRuleCountries(t *testing.T) {
+	def, err := PhoneRule(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var builtin Rule
+	for _, r := range Builtin() {
+		if r.Name == "phone" {
+			builtin = r
+		}
+	}
+	tests := []struct {
+		text      string
+		countries []string
+		want      bool
+	}{
+		{"+358 40 123 4567", nil, true},
+		{"+358 40 123 4567", []string{"FI"}, true},
+		{"+358 40 123 4567", []string{"SE"}, false},
+		{"+358 40 123 4567", []string{"SE", "FI"}, true},
+		{"040 123 4567", []string{"FI"}, true},  // trunk 0, 9 digits
+		{"040 123 4567", []string{"NL"}, true},  // 9 digits without the trunk 0
+		{"040 123 4567", []string{"FR"}, true},  // 9 digits without the trunk 0
+		{"040 123 4567", []string{"DK"}, false}, // Denmark has 8, no trunk prefix
+		{"0031 20 123 4567", []string{"NL"}, true},
+		{"+31 20 123 456789", []string{"NL"}, false}, // too long for NL
+		{"+49 30 1234567", []string{"NL"}, false},
+		{"12345678", nil, true},
+		{"1234567", nil, false},
+	}
+	for _, tt := range tests {
+		r, err := PhoneRule(tt.countries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := r.Re.FindString(tt.text)
+		if got := m != "" && r.Keep(m); got != tt.want {
+			t.Errorf("%q with %v: keep = %v, want %v", tt.text, tt.countries, got, tt.want)
+		}
+	}
+	for _, s := range []string{"+358 40 123 4567", "12345678", "1234567", "2026-11-23 12:00", "1234 5678 9012 3456 7890"} {
+		m := def.Re.FindString(s)
+		if m != "" && def.Keep(m) != builtin.Keep(m) {
+			t.Errorf("default PhoneRule differs from the built-in on %q", s)
+		}
+	}
+	if _, err := PhoneRule([]string{"ZZ"}); err == nil {
+		t.Error("unknown country accepted")
+	}
+}
+
+// TestIBANCountriesAndStructure: the rule uses the registry table (country, length, BBAN structure).
+func TestIBANCountriesAndStructure(t *testing.T) {
+	tests := []struct {
+		name, text string
+		want       bool
+	}{
+		{"FI", "FI21 1234 5600 0007 85", true},
+		{"NL", "NL91 ABNA 0417 1643 00", true},
+		{"unknown country passes mod 97 only", "XX1234567890123456", false},
+		{"letter in digit position", "FI21 1234 5600 0007 8A", false},
+		{"wrong length for country", "DE89 3704 0044 0532 0130 0", false},
+	}
+	for _, tt := range tests {
+		if got := len(Find(tt.text, []Rule{ibanRule()})) == 1; got != tt.want {
+			t.Errorf("%s: found = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

@@ -19,6 +19,16 @@ const (
 // CompileOptions are the settings that change how a spec is compiled.
 type CompileOptions struct {
 	Sensitivity string // strict | balanced | quiet | "" (balanced)
+	// Countries are the selected ISO country codes. Only PhoneRule uses them for now: with none, the phone
+	// rule keeps its default 8 to 15 digit check.
+	Countries []string
+}
+
+// PhoneRule returns the built-in phone rule for the compile options: the default rule when no country is
+// selected, else the rule that also checks the number against the selected countries' E.164 calling codes
+// and number lengths (rules.PhoneRule).
+func PhoneRule(opts CompileOptions) (rules.Rule, error) {
+	return rules.PhoneRule(opts.Countries)
 }
 
 // Compile turns a spec into an ordinary rule: Name is the spec id, Label is the spec's label or its category,
