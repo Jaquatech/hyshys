@@ -1,0 +1,55 @@
+{
+  "note": "Checks that miss their 07-evaluation target today, with the measured value. A miss that is not listed, or a listed one that got worse, fails go test ./internal/rules/eval/. Regenerate with: go run ./cmd/hyshys-eval -write-baseline",
+  "profile": "default",
+  "sensitivity": "balanced",
+  "misses": [
+    {
+      "key": "noise_fp_per_10000_words",
+      "value": 96.5219,
+      "target": 1,
+      "op": "\u003c"
+    },
+    {
+      "key": "recall/fr.siret",
+      "value": 0,
+      "target": 0.95,
+      "op": "\u003e="
+    },
+    {
+      "key": "seed_confusions_passed",
+      "value": 0.2,
+      "target": 1,
+      "op": "\u003e="
+    },
+    {
+      "key": "recall/eu.vat.es",
+      "value": 0.875,
+      "target": 0.99,
+      "op": "\u003e="
+    },
+    {
+      "key": "precision/es.nie",
+      "value": 0.8889,
+      "target": 0.999,
+      "op": "\u003e="
+    },
+    {
+      "key": "precision/es.dni",
+      "value": 0.9231,
+      "target": 0.999,
+      "op": "\u003e="
+    },
+    {
+      "key": "recall/es.nif",
+      "value": 0.9167,
+      "target": 0.99,
+      "op": "\u003e="
+    },
+    {
+      "key": "recall/fr.nir",
+      "value": 0.9583,
+      "target": 0.99,
+      "op": "\u003e="
+    }
+  ]
+}

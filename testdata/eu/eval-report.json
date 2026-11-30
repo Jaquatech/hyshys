@@ -1,0 +1,5103 @@
+{
+  "result": {
+    "profile": "default",
+    "sensitivity": "balanced",
+    "builtin_rules": true,
+    "corpus": {
+      "positives": 1824,
+      "digits": 387,
+      "noise_words": 12018,
+      "confusions": 156,
+      "seed_cases": 5
+    },
+    "rules": [
+      {
+        "rule": "email",
+        "label": "EMAIL",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "ipv4",
+        "label": "IPV4",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 2,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 0
+      },
+      {
+        "rule": "private_key",
+        "label": "PRIVATE_KEY",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "jwt",
+        "label": "JWT",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "api_key",
+        "label": "API_KEY",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "aws_key",
+        "label": "AWS_KEY",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "secret_assign",
+        "label": "SECRET",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "iban",
+        "label": "IBAN",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "card",
+        "label": "CARD",
+        "matches": 25,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 7,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 0,
+        "precision_relaxed": 0,
+        "precision_hard_neg": 0
+      },
+      {
+        "rule": "hetu",
+        "label": "HETU",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "ytunnus",
+        "label": "BUSINESS_ID",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "de.vat",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 48,
+        "tp_exact": 48,
+        "tp_relaxed": 48,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "de.idnr",
+        "label": "TAX_ID_PERSON",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "de.rvnr",
+        "label": "SOCIAL_SECURITY",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "de.handelsregister",
+        "label": "COMPANY_ID",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "de.stnr",
+        "label": "TAX_ID_PERSON",
+        "confidence": "low",
+        "matches": 26,
+        "tp_exact": 26,
+        "tp_relaxed": 26,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 34,
+        "context_rejected_positives": 14,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "de.leitweg",
+        "label": "LEITWEG_ID",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 403,
+        "context_rejected_positives": 24,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "de.id_card",
+        "label": "DOCUMENT",
+        "confidence": "low",
+        "matches": 25,
+        "tp_exact": 25,
+        "tp_relaxed": 25,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 410,
+        "context_rejected_positives": 321,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "de.passport",
+        "label": "DOCUMENT",
+        "confidence": "low",
+        "matches": 27,
+        "tp_exact": 27,
+        "tp_relaxed": 27,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 224,
+        "context_rejected_positives": 204,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "es.dni",
+        "label": "NATIONAL_ID",
+        "confidence": "high",
+        "matches": 26,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 0.9230769230769231,
+        "precision_relaxed": 0.9230769230769231,
+        "precision_hard_neg": 0.9230769230769231
+      },
+      {
+        "rule": "es.nie",
+        "label": "NATIONAL_ID",
+        "confidence": "high",
+        "matches": 27,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 0.8888888888888888,
+        "precision_relaxed": 0.8888888888888888,
+        "precision_hard_neg": 0.8888888888888888
+      },
+      {
+        "rule": "es.nif",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 43,
+        "tp_exact": 43,
+        "tp_relaxed": 43,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "es.cif",
+        "label": "COMPANY_ID",
+        "confidence": "medium",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 7,
+        "context_rejected_positives": 7,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "es.nuss",
+        "label": "SOCIAL_SECURITY",
+        "confidence": "low",
+        "matches": 25,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 70,
+        "context_rejected_positives": 64,
+        "precision_exact": 0.96,
+        "precision_relaxed": 0.96,
+        "precision_hard_neg": 0.96
+      },
+      {
+        "rule": "es.ccc",
+        "label": "BANK",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 4,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "es.passport",
+        "label": "DOCUMENT",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 12,
+        "context_rejected_positives": 8,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "fi.alv",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 48,
+        "tp_exact": 48,
+        "tp_relaxed": 48,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "fi.veronumero",
+        "label": "TAX_ID_PERSON",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 39,
+        "context_rejected_positives": 33,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "fr.nir",
+        "label": "NATIONAL_ID",
+        "confidence": "high",
+        "matches": 23,
+        "tp_exact": 23,
+        "tp_relaxed": 23,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "fr.tva",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 48,
+        "tp_exact": 48,
+        "tp_relaxed": 48,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "fr.rcs",
+        "label": "COMPANY_ID",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "fr.siret",
+        "label": "COMPANY_ID",
+        "confidence": "medium",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "fr.siren",
+        "label": "COMPANY_ID",
+        "confidence": "medium",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 37,
+        "context_rejected_positives": 31,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "fr.nif",
+        "label": "TAX_ID_PERSON",
+        "confidence": "low",
+        "matches": 22,
+        "tp_exact": 22,
+        "tp_relaxed": 22,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 25,
+        "context_rejected_positives": 5,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "it.codicefiscale",
+        "label": "NATIONAL_ID",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 1,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "it.iva",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 48,
+        "tp_exact": 48,
+        "tp_relaxed": 48,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "it.codicefiscale_company",
+        "label": "TAX_ID_COMPANY",
+        "confidence": "medium",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 24,
+        "context_rejected_positives": 18,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "nl.bsn",
+        "label": "NATIONAL_ID",
+        "confidence": "medium",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 29,
+        "context_rejected_positives": 26,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "nl.btw",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 48,
+        "tp_exact": 48,
+        "tp_relaxed": 48,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "nl.kvk",
+        "label": "COMPANY_ID",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 185,
+        "context_rejected_positives": 130,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "nl.passport",
+        "label": "DOCUMENT",
+        "confidence": "low",
+        "matches": 25,
+        "tp_exact": 25,
+        "tp_relaxed": 25,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 61,
+        "context_rejected_positives": 52,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "nl.postcode",
+        "label": "POSTAL",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "pl.pesel",
+        "label": "NATIONAL_ID",
+        "confidence": "medium",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 6,
+        "context_rejected_positives": 2,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "pl.nip",
+        "label": "VAT",
+        "confidence": "medium",
+        "matches": 36,
+        "tp_exact": 36,
+        "tp_relaxed": 36,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 23,
+        "context_rejected_positives": 12,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "pl.regon",
+        "label": "COMPANY_ID",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 171,
+        "context_rejected_positives": 139,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "pl.krs",
+        "label": "COMPANY_ID",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 121,
+        "context_rejected_positives": 60,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "pl.id_card",
+        "label": "DOCUMENT",
+        "confidence": "low",
+        "matches": 23,
+        "tp_exact": 23,
+        "tp_relaxed": 23,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 36,
+        "context_rejected_positives": 32,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "pl.passport",
+        "label": "DOCUMENT",
+        "confidence": "low",
+        "matches": 20,
+        "tp_exact": 20,
+        "tp_relaxed": 20,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 21,
+        "context_rejected_positives": 16,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "se.personnummer",
+        "label": "NATIONAL_ID",
+        "confidence": "medium",
+        "matches": 23,
+        "tp_exact": 23,
+        "tp_relaxed": 23,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 7,
+        "context_rejected_positives": 2,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "se.orgnr",
+        "label": "COMPANY_ID",
+        "confidence": "medium",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 16,
+        "context_rejected_positives": 5,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "se.vat",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 48,
+        "tp_exact": 48,
+        "tp_relaxed": 48,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "se.postnummer",
+        "label": "POSTAL",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 63,
+        "context_rejected_positives": 51,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.at",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.be",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.bg",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.cy",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.cz",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.de",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.dk",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.ee",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.el",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.es",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.fi",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.fr",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.hr",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.hu",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.ie",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.it",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.lt",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.lu",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.lv",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.mt",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.nl",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.pl",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 12,
+        "tp_exact": 12,
+        "tp_relaxed": 12,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.pt",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.ro",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.se",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.si",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.sk",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.vat.xi",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.eori",
+        "label": "EORI",
+        "confidence": "medium",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 622,
+        "context_rejected_positives": 485,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.lei",
+        "label": "LEI",
+        "confidence": "high",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.sepa_creditor_id",
+        "label": "SEPA_CREDITOR_ID",
+        "confidence": "medium",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 26,
+        "context_rejected_positives": 7,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.rf_reference",
+        "label": "RF_REFERENCE",
+        "confidence": "medium",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.bic",
+        "label": "BIC",
+        "confidence": "low",
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 2,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "phone",
+        "label": "PHONE",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 252,
+        "noise_fp": 116,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 0
+      }
+    ],
+    "specs": [
+      {
+        "spec": "de.handelsregister",
+        "country": "DE",
+        "category": "COMPANY_ID",
+        "confidence": "low",
+        "label": "COMPANY_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.handelsregister": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "de.id_card",
+        "country": "DE",
+        "category": "DOCUMENT",
+        "confidence": "low",
+        "label": "DOCUMENT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.id_card": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "de.idnr",
+        "country": "DE",
+        "category": "TAX_ID_PERSON",
+        "confidence": "high",
+        "label": "TAX_ID_PERSON",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.idnr": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "de.leitweg",
+        "country": "DE",
+        "category": "OTHER",
+        "confidence": "low",
+        "label": "LEITWEG_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.leitweg": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "de.passport",
+        "country": "DE",
+        "category": "DOCUMENT",
+        "confidence": "low",
+        "label": "DOCUMENT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.passport": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "de.rvnr",
+        "country": "DE",
+        "category": "SOCIAL_SECURITY",
+        "confidence": "low",
+        "label": "SOCIAL_SECURITY",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.rvnr": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "de.stnr",
+        "country": "DE",
+        "category": "TAX_ID_PERSON",
+        "confidence": "low",
+        "label": "TAX_ID_PERSON",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.stnr": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "de.vat",
+        "country": "DE",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.vat": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "es.ccc",
+        "country": "ES",
+        "category": "BANK",
+        "confidence": "low",
+        "label": "BANK",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "es.ccc": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "es.cif",
+        "country": "ES",
+        "category": "COMPANY_ID",
+        "confidence": "medium",
+        "label": "COMPANY_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "es.cif": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "es.dni",
+        "country": "ES",
+        "category": "NATIONAL_ID",
+        "confidence": "high",
+        "label": "NATIONAL_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 0.9600000000000001,
+        "f1_relaxed": 0.9600000000000001,
+        "won_by": {
+          "es.dni": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 0.9230769230769231,
+        "precision_relaxed": 0.9230769230769231,
+        "precision_hard_neg": 0.9230769230769231
+      },
+      {
+        "spec": "es.nie",
+        "country": "ES",
+        "category": "NATIONAL_ID",
+        "confidence": "high",
+        "label": "NATIONAL_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 0.9411764705882353,
+        "f1_relaxed": 0.9411764705882353,
+        "won_by": {
+          "es.nie": 24
+        },
+        "sources": {
+          "generated": 20,
+          "vector": 4
+        },
+        "has_rule": true,
+        "precision_exact": 0.8888888888888888,
+        "precision_relaxed": 0.8888888888888888,
+        "precision_hard_neg": 0.8888888888888888
+      },
+      {
+        "spec": "es.nif",
+        "country": "ES",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 22,
+        "found_relaxed": 22,
+        "recall_exact": 0.9166666666666666,
+        "recall_relaxed": 0.9166666666666666,
+        "f1_exact": 0.9565217391304348,
+        "f1_relaxed": 0.9565217391304348,
+        "won_by": {
+          "es.nif": 22
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "es.nuss",
+        "country": "ES",
+        "category": "SOCIAL_SECURITY",
+        "confidence": "low",
+        "label": "SOCIAL_SECURITY",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 0.9795918367346939,
+        "f1_relaxed": 0.9795918367346939,
+        "won_by": {
+          "es.nuss": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 0.96,
+        "precision_relaxed": 0.96,
+        "precision_hard_neg": 0.96
+      },
+      {
+        "spec": "es.passport",
+        "country": "ES",
+        "category": "DOCUMENT",
+        "confidence": "low",
+        "label": "DOCUMENT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "es.passport": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.bic",
+        "country": "EU",
+        "category": "BANK",
+        "confidence": "low",
+        "label": "BIC",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.bic": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.eori",
+        "country": "EU",
+        "category": "COMPANY_ID",
+        "confidence": "medium",
+        "label": "EORI",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.eori": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.lei",
+        "country": "EU",
+        "category": "COMPANY_ID",
+        "confidence": "high",
+        "label": "LEI",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.lei": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.rf_reference",
+        "country": "EU",
+        "category": "PAYMENT_REF",
+        "confidence": "medium",
+        "label": "RF_REFERENCE",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.rf_reference": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.sepa_creditor_id",
+        "country": "EU",
+        "category": "BANK",
+        "confidence": "medium",
+        "label": "SEPA_CREDITOR_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.sepa_creditor_id": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.at",
+        "country": "AT",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.at": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.be",
+        "country": "BE",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.be": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.bg",
+        "country": "BG",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.bg": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.cy",
+        "country": "CY",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.cy": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.cz",
+        "country": "CZ",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.cz": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.de",
+        "country": "DE",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.vat": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.dk",
+        "country": "DK",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.dk": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.ee",
+        "country": "EE",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.ee": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.el",
+        "country": "GR",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.el": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.es",
+        "country": "ES",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 21,
+        "found_relaxed": 21,
+        "recall_exact": 0.875,
+        "recall_relaxed": 0.875,
+        "f1_exact": 0.9333333333333333,
+        "f1_relaxed": 0.9333333333333333,
+        "won_by": {
+          "es.nif": 21
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.fi",
+        "country": "FI",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "fi.alv": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.fr",
+        "country": "FR",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "fr.tva": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.hr",
+        "country": "HR",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.hr": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.hu",
+        "country": "HU",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.hu": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.ie",
+        "country": "IE",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.ie": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.it",
+        "country": "IT",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "it.iva": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.lt",
+        "country": "LT",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.lt": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.lu",
+        "country": "LU",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.lu": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.lv",
+        "country": "LV",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.lv": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.mt",
+        "country": "MT",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.mt": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.nl",
+        "country": "NL",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "nl.btw": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.pl",
+        "country": "PL",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.pl": 12,
+          "pl.nip": 12
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.pt",
+        "country": "PT",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.pt": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.ro",
+        "country": "RO",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.ro": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.se",
+        "country": "SE",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "se.vat": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.si",
+        "country": "SI",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.si": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.sk",
+        "country": "SK",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.sk": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "eu.vat.xi",
+        "country": "XI",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "eu.vat.xi": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fi.alv",
+        "country": "FI",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "fi.alv": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fi.hetu",
+        "country": "FI",
+        "category": "NATIONAL_ID",
+        "confidence": "high",
+        "label": "HETU",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "hetu": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": false,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fi.veronumero",
+        "country": "FI",
+        "category": "TAX_ID_PERSON",
+        "confidence": "low",
+        "label": "TAX_ID_PERSON",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "fi.veronumero": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fi.ytunnus",
+        "country": "FI",
+        "category": "COMPANY_ID",
+        "confidence": "high",
+        "label": "BUSINESS_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "ytunnus": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": false,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fr.nif",
+        "country": "FR",
+        "category": "TAX_ID_PERSON",
+        "confidence": "low",
+        "label": "TAX_ID_PERSON",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.stnr": 2,
+          "fr.nif": 22
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fr.nir",
+        "country": "FR",
+        "category": "NATIONAL_ID",
+        "confidence": "high",
+        "label": "NATIONAL_ID",
+        "positives": 24,
+        "found_exact": 23,
+        "found_relaxed": 23,
+        "recall_exact": 0.9583333333333334,
+        "recall_relaxed": 0.9583333333333334,
+        "f1_exact": 0.9787234042553191,
+        "f1_relaxed": 0.9787234042553191,
+        "won_by": {
+          "fr.nir": 23
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fr.rcs",
+        "country": "FR",
+        "category": "COMPANY_ID",
+        "confidence": "high",
+        "label": "COMPANY_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "fr.rcs": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fr.siren",
+        "country": "FR",
+        "category": "COMPANY_ID",
+        "confidence": "medium",
+        "label": "COMPANY_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "fr.siren": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fr.siret",
+        "country": "FR",
+        "category": "COMPANY_ID",
+        "confidence": "medium",
+        "label": "COMPANY_ID",
+        "positives": 24,
+        "found_exact": 0,
+        "found_relaxed": 0,
+        "recall_exact": 0,
+        "recall_relaxed": 0,
+        "f1_exact": 0,
+        "f1_relaxed": 0,
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "fr.tva",
+        "country": "FR",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "fr.tva": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "it.codicefiscale",
+        "country": "IT",
+        "category": "NATIONAL_ID",
+        "confidence": "low",
+        "label": "NATIONAL_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "it.codicefiscale": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "it.codicefiscale_company",
+        "country": "IT",
+        "category": "TAX_ID_COMPANY",
+        "confidence": "medium",
+        "label": "TAX_ID_COMPANY",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "it.codicefiscale_company": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "it.iva",
+        "country": "IT",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "it.iva": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "nl.bsn",
+        "country": "NL",
+        "category": "NATIONAL_ID",
+        "confidence": "medium",
+        "label": "NATIONAL_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "nl.bsn": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "nl.btw",
+        "country": "NL",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "nl.btw": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "nl.kvk",
+        "country": "NL",
+        "category": "COMPANY_ID",
+        "confidence": "low",
+        "label": "COMPANY_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "nl.kvk": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "nl.passport",
+        "country": "NL",
+        "category": "DOCUMENT",
+        "confidence": "low",
+        "label": "DOCUMENT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "de.id_card": 1,
+          "de.passport": 3,
+          "nl.passport": 20
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "nl.postcode",
+        "country": "NL",
+        "category": "POSTAL",
+        "confidence": "low",
+        "label": "POSTAL",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "nl.postcode": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "pl.id_card",
+        "country": "PL",
+        "category": "DOCUMENT",
+        "confidence": "low",
+        "label": "DOCUMENT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "nl.passport": 1,
+          "pl.id_card": 23
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "pl.krs",
+        "country": "PL",
+        "category": "COMPANY_ID",
+        "confidence": "low",
+        "label": "COMPANY_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "pl.krs": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "pl.nip",
+        "country": "PL",
+        "category": "VAT",
+        "confidence": "medium",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "pl.nip": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "pl.passport",
+        "country": "PL",
+        "category": "DOCUMENT",
+        "confidence": "low",
+        "label": "DOCUMENT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "nl.passport": 4,
+          "pl.passport": 20
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "pl.pesel",
+        "country": "PL",
+        "category": "NATIONAL_ID",
+        "confidence": "medium",
+        "label": "NATIONAL_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "pl.pesel": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "pl.regon",
+        "country": "PL",
+        "category": "COMPANY_ID",
+        "confidence": "low",
+        "label": "COMPANY_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "pl.regon": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "se.orgnr",
+        "country": "SE",
+        "category": "COMPANY_ID",
+        "confidence": "medium",
+        "label": "COMPANY_ID",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "se.orgnr": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "se.personnummer",
+        "country": "SE",
+        "category": "NATIONAL_ID",
+        "confidence": "medium",
+        "label": "NATIONAL_ID",
+        "positives": 24,
+        "found_exact": 23,
+        "found_relaxed": 23,
+        "recall_exact": 0.9583333333333334,
+        "recall_relaxed": 0.9583333333333334,
+        "f1_exact": 0.9787234042553191,
+        "f1_relaxed": 0.9787234042553191,
+        "won_by": {
+          "se.personnummer": 23
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "se.postnummer",
+        "country": "SE",
+        "category": "POSTAL",
+        "confidence": "low",
+        "label": "POSTAL",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "se.postnummer": 24
+        },
+        "sources": {
+          "vector": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "spec": "se.vat",
+        "country": "SE",
+        "category": "VAT",
+        "confidence": "high",
+        "label": "VAT",
+        "positives": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "se.vat": 24
+        },
+        "sources": {
+          "generated": 24
+        },
+        "has_rule": true,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      }
+    ],
+    "labels": [
+      {
+        "label": "BANK",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "BIC",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "BUSINESS_ID",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "CARD",
+        "expected": 0,
+        "matches": 25,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "found_exact": 0,
+        "found_relaxed": 0,
+        "precision_exact": 0,
+        "recall_exact": 1,
+        "f1_exact": 0,
+        "precision_relaxed": 0,
+        "recall_relaxed": 1,
+        "f1_relaxed": 0
+      },
+      {
+        "label": "COMPANY_ID",
+        "expected": 216,
+        "matches": 192,
+        "tp_exact": 192,
+        "tp_relaxed": 192,
+        "found_exact": 192,
+        "found_relaxed": 192,
+        "precision_exact": 1,
+        "recall_exact": 0.8888888888888888,
+        "f1_exact": 0.9411764705882353,
+        "precision_relaxed": 1,
+        "recall_relaxed": 0.8888888888888888,
+        "f1_relaxed": 0.9411764705882353
+      },
+      {
+        "label": "DOCUMENT",
+        "expected": 144,
+        "matches": 144,
+        "tp_exact": 144,
+        "tp_relaxed": 144,
+        "found_exact": 144,
+        "found_relaxed": 144,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "EORI",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "HETU",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "LEI",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "LEITWEG_ID",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "NATIONAL_ID",
+        "expected": 168,
+        "matches": 171,
+        "tp_exact": 166,
+        "tp_relaxed": 166,
+        "found_exact": 166,
+        "found_relaxed": 166,
+        "precision_exact": 0.9707602339181286,
+        "recall_exact": 0.9880952380952381,
+        "f1_exact": 0.9793510324483775,
+        "precision_relaxed": 0.9707602339181286,
+        "recall_relaxed": 0.9880952380952381,
+        "f1_relaxed": 0.9793510324483775
+      },
+      {
+        "label": "POSTAL",
+        "expected": 48,
+        "matches": 48,
+        "tp_exact": 48,
+        "tp_relaxed": 48,
+        "found_exact": 48,
+        "found_relaxed": 48,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "RF_REFERENCE",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "SEPA_CREDITOR_ID",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "SOCIAL_SECURITY",
+        "expected": 48,
+        "matches": 49,
+        "tp_exact": 48,
+        "tp_relaxed": 48,
+        "found_exact": 48,
+        "found_relaxed": 48,
+        "precision_exact": 0.9795918367346939,
+        "recall_exact": 1,
+        "f1_exact": 0.9896907216494846,
+        "precision_relaxed": 0.9795918367346939,
+        "recall_relaxed": 1,
+        "f1_relaxed": 0.9896907216494846
+      },
+      {
+        "label": "TAX_ID_COMPANY",
+        "expected": 24,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "TAX_ID_PERSON",
+        "expected": 96,
+        "matches": 96,
+        "tp_exact": 96,
+        "tp_relaxed": 96,
+        "found_exact": 96,
+        "found_relaxed": 96,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
+      },
+      {
+        "label": "VAT",
+        "expected": 864,
+        "matches": 859,
+        "tp_exact": 859,
+        "tp_relaxed": 859,
+        "found_exact": 859,
+        "found_relaxed": 859,
+        "precision_exact": 1,
+        "recall_exact": 0.9942129629629629,
+        "f1_exact": 0.9970980847359258,
+        "precision_relaxed": 1,
+        "recall_relaxed": 0.9942129629629629,
+        "f1_relaxed": 0.9970980847359258
+      }
+    ],
+    "coverage": [
+      {
+        "country": "AT",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "BE",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "BG",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "CY",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "CZ",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "DE",
+        "category": "COMPANY_ID",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "DE",
+        "category": "DOCUMENT",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "DE",
+        "category": "OTHER",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "DE",
+        "category": "SOCIAL_SECURITY",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "DE",
+        "category": "TAX_ID_PERSON",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "DE",
+        "category": "VAT",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "DK",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "EE",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "ES",
+        "category": "BANK",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "ES",
+        "category": "COMPANY_ID",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "ES",
+        "category": "DOCUMENT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "ES",
+        "category": "NATIONAL_ID",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "ES",
+        "category": "SOCIAL_SECURITY",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "ES",
+        "category": "VAT",
+        "specs": 2,
+        "recall_exact": 0.8958333333333333
+      },
+      {
+        "country": "EU",
+        "category": "BANK",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "EU",
+        "category": "COMPANY_ID",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "EU",
+        "category": "PAYMENT_REF",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "FI",
+        "category": "COMPANY_ID",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "FI",
+        "category": "NATIONAL_ID",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "FI",
+        "category": "TAX_ID_PERSON",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "FI",
+        "category": "VAT",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "FR",
+        "category": "COMPANY_ID",
+        "specs": 3,
+        "recall_exact": 0.6666666666666666
+      },
+      {
+        "country": "FR",
+        "category": "NATIONAL_ID",
+        "specs": 1,
+        "recall_exact": 0.9583333333333334
+      },
+      {
+        "country": "FR",
+        "category": "TAX_ID_PERSON",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "FR",
+        "category": "VAT",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "GR",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "HR",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "HU",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "IE",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "IT",
+        "category": "NATIONAL_ID",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "IT",
+        "category": "TAX_ID_COMPANY",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "IT",
+        "category": "VAT",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "LT",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "LU",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "LV",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "MT",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "NL",
+        "category": "COMPANY_ID",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "NL",
+        "category": "DOCUMENT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "NL",
+        "category": "NATIONAL_ID",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "NL",
+        "category": "POSTAL",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "NL",
+        "category": "VAT",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "PL",
+        "category": "COMPANY_ID",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "PL",
+        "category": "DOCUMENT",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "PL",
+        "category": "NATIONAL_ID",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "PL",
+        "category": "VAT",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "PT",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "RO",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "SE",
+        "category": "COMPANY_ID",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "SE",
+        "category": "NATIONAL_ID",
+        "specs": 1,
+        "recall_exact": 0.9583333333333334
+      },
+      {
+        "country": "SE",
+        "category": "POSTAL",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "SE",
+        "category": "VAT",
+        "specs": 2,
+        "recall_exact": 1
+      },
+      {
+        "country": "SI",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "SK",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      },
+      {
+        "country": "XI",
+        "category": "VAT",
+        "specs": 1,
+        "recall_exact": 1
+      }
+    ],
+    "digits": {
+      "docs": 387,
+      "words": 3169,
+      "false_positives": 261,
+      "fp_per_10000_words": 823.6036604607132,
+      "by_rule": {
+        "card": 7,
+        "ipv4": 2,
+        "phone": 252
+      },
+      "allowed": 24
+    },
+    "noise": {
+      "words": 12018,
+      "false_positives": 116,
+      "fp_per_10000_words": 96.5218838409053,
+      "by_rule": {
+        "phone": 116
+      }
+    },
+    "confusions": [
+      {
+        "pair": "at-eu",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "be-eu",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "bg-eu",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "cy-eu",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "cz-eu",
+        "docs": 4,
+        "correct": 4,
+        "missed": 0
+      },
+      {
+        "pair": "de-eu",
+        "docs": 7,
+        "correct": 7,
+        "missed": 0
+      },
+      {
+        "pair": "de-it",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "de-pl",
+        "docs": 2,
+        "correct": 2,
+        "missed": 0
+      },
+      {
+        "pair": "dk-eu",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "ee-eu",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "es-eu",
+        "docs": 6,
+        "correct": 6,
+        "missed": 0
+      },
+      {
+        "pair": "eu-eu",
+        "docs": 6,
+        "correct": 6,
+        "missed": 0
+      },
+      {
+        "pair": "eu-fi",
+        "docs": 6,
+        "correct": 6,
+        "missed": 0
+      },
+      {
+        "pair": "eu-fr",
+        "docs": 6,
+        "correct": 6,
+        "missed": 0
+      },
+      {
+        "pair": "eu-hr",
+        "docs": 4,
+        "correct": 4,
+        "missed": 0
+      },
+      {
+        "pair": "eu-hu",
+        "docs": 4,
+        "correct": 4,
+        "missed": 0
+      },
+      {
+        "pair": "eu-ie",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "eu-it",
+        "docs": 7,
+        "correct": 7,
+        "missed": 0
+      },
+      {
+        "pair": "eu-lt",
+        "docs": 4,
+        "correct": 4,
+        "missed": 0
+      },
+      {
+        "pair": "eu-lu",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "eu-lv",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "eu-mt",
+        "docs": 4,
+        "correct": 4,
+        "missed": 0
+      },
+      {
+        "pair": "eu-nl",
+        "docs": 6,
+        "correct": 6,
+        "missed": 0
+      },
+      {
+        "pair": "eu-pl",
+        "docs": 11,
+        "correct": 11,
+        "missed": 0
+      },
+      {
+        "pair": "eu-pt",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "eu-ro",
+        "docs": 3,
+        "correct": 3,
+        "missed": 0
+      },
+      {
+        "pair": "eu-se",
+        "docs": 7,
+        "correct": 7,
+        "missed": 0
+      },
+      {
+        "pair": "eu-si",
+        "docs": 6,
+        "correct": 6,
+        "missed": 0
+      },
+      {
+        "pair": "eu-sk",
+        "docs": 5,
+        "correct": 5,
+        "missed": 0
+      },
+      {
+        "pair": "eu-xi",
+        "docs": 2,
+        "correct": 2,
+        "missed": 0
+      },
+      {
+        "pair": "fr-nl",
+        "docs": 6,
+        "correct": 6,
+        "missed": 0
+      },
+      {
+        "pair": "it-pl",
+        "docs": 5,
+        "correct": 5,
+        "missed": 0
+      },
+      {
+        "pair": "pl-se",
+        "docs": 6,
+        "correct": 6,
+        "missed": 0
+      },
+      {
+        "pair": "se-se",
+        "docs": 6,
+        "correct": 6,
+        "missed": 0
+      }
+    ],
+    "seed": {
+      "cases": 5,
+      "passed": 1,
+      "failed": [
+        "nip-orgnr, PL first",
+        "nip-orgnr, SE first",
+        "nip-personnummer, PL first",
+        "pesel-codice fiscale of an entity, PL first"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "key": "noise_fp_per_10000_words",
+      "value": 96.5219,
+      "target": 1,
+      "op": "\u003c",
+      "pass": false
+    },
+    {
+      "key": "precision/de.idnr",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/de.vat",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/es.dni",
+      "value": 0.9231,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": false
+    },
+    {
+      "key": "precision/es.nie",
+      "value": 0.8889,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": false
+    },
+    {
+      "key": "precision/es.nif",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.lei",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.at",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.be",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.bg",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.cy",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.cz",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.de",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.dk",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.ee",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.el",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.es",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.fi",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.fr",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.hr",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.hu",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.ie",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.it",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.lt",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.lu",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.lv",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.mt",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.nl",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.pl",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.pt",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.ro",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.se",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.si",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.sk",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/eu.vat.xi",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/fi.alv",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/fr.nir",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/fr.rcs",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/fr.tva",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/it.iva",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/nl.btw",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision/se.vat",
+      "value": 1,
+      "target": 0.999,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/es.cif",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/eu.eori",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/eu.rf_reference",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/eu.sepa_creditor_id",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/fr.siren",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/fr.siret",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/it.codicefiscale_company",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/nl.bsn",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/pl.nip",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/pl.pesel",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/se.orgnr",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "precision_hard_neg/se.personnummer",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/de.idnr",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/de.vat",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/es.cif",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/es.dni",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/es.nie",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/es.nif",
+      "value": 0.9167,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": false
+    },
+    {
+      "key": "recall/eu.eori",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.lei",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.rf_reference",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.sepa_creditor_id",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.at",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.be",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.bg",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.cy",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.cz",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.de",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.dk",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.ee",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.el",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.es",
+      "value": 0.875,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": false
+    },
+    {
+      "key": "recall/eu.vat.fi",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.fr",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.hr",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.hu",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.ie",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.it",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.lt",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.lu",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.lv",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.mt",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.nl",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.pl",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.pt",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.ro",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.se",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.si",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.sk",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/eu.vat.xi",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/fi.alv",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/fi.hetu",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/fi.ytunnus",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/fr.nir",
+      "value": 0.9583,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": false
+    },
+    {
+      "key": "recall/fr.rcs",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/fr.siren",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/fr.siret",
+      "value": 0,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": false
+    },
+    {
+      "key": "recall/fr.tva",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/it.codicefiscale_company",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/it.iva",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/nl.bsn",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/nl.btw",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/pl.nip",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/pl.pesel",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/se.orgnr",
+      "value": 1,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/se.personnummer",
+      "value": 0.9583,
+      "target": 0.95,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "recall/se.vat",
+      "value": 1,
+      "target": 0.99,
+      "op": "\u003e=",
+      "pass": true
+    },
+    {
+      "key": "seed_confusions_passed",
+      "value": 0.2,
+      "target": 1,
+      "op": "\u003e=",
+      "pass": false
+    }
+  ],
+  "vector_specs": {
+    "de.handelsregister": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "de.id_card": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "de.leitweg": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "de.passport": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "de.rvnr": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "de.stnr": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "es.ccc": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "es.nie": {
+      "count": 4,
+      "total": 24,
+      "reason": "no generated number fits the pattern"
+    },
+    "es.nuss": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "es.passport": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "fi.veronumero": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "fr.nif": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "it.codicefiscale": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "nl.kvk": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "nl.passport": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "nl.postcode": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "pl.id_card": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "pl.krs": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "pl.passport": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "pl.regon": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    },
+    "se.postnummer": {
+      "count": 24,
+      "total": 24,
+      "reason": "format only (no validator)"
+    }
+  },
+  "recall_by_sensitivity": {
+    "balanced": {
+      "de.handelsregister": 1,
+      "de.id_card": 1,
+      "de.idnr": 1,
+      "de.leitweg": 1,
+      "de.passport": 1,
+      "de.rvnr": 1,
+      "de.stnr": 1,
+      "de.vat": 1,
+      "es.ccc": 1,
+      "es.cif": 1,
+      "es.dni": 1,
+      "es.nie": 1,
+      "es.nif": 0.9167,
+      "es.nuss": 1,
+      "es.passport": 1,
+      "eu.bic": 1,
+      "eu.eori": 1,
+      "eu.lei": 1,
+      "eu.rf_reference": 1,
+      "eu.sepa_creditor_id": 1,
+      "eu.vat.at": 1,
+      "eu.vat.be": 1,
+      "eu.vat.bg": 1,
+      "eu.vat.cy": 1,
+      "eu.vat.cz": 1,
+      "eu.vat.de": 1,
+      "eu.vat.dk": 1,
+      "eu.vat.ee": 1,
+      "eu.vat.el": 1,
+      "eu.vat.es": 0.875,
+      "eu.vat.fi": 1,
+      "eu.vat.fr": 1,
+      "eu.vat.hr": 1,
+      "eu.vat.hu": 1,
+      "eu.vat.ie": 1,
+      "eu.vat.it": 1,
+      "eu.vat.lt": 1,
+      "eu.vat.lu": 1,
+      "eu.vat.lv": 1,
+      "eu.vat.mt": 1,
+      "eu.vat.nl": 1,
+      "eu.vat.pl": 1,
+      "eu.vat.pt": 1,
+      "eu.vat.ro": 1,
+      "eu.vat.se": 1,
+      "eu.vat.si": 1,
+      "eu.vat.sk": 1,
+      "eu.vat.xi": 1,
+      "fi.alv": 1,
+      "fi.hetu": 1,
+      "fi.veronumero": 1,
+      "fi.ytunnus": 1,
+      "fr.nif": 1,
+      "fr.nir": 0.9583,
+      "fr.rcs": 1,
+      "fr.siren": 1,
+      "fr.siret": 0,
+      "fr.tva": 1,
+      "it.codicefiscale": 1,
+      "it.codicefiscale_company": 1,
+      "it.iva": 1,
+      "nl.bsn": 1,
+      "nl.btw": 1,
+      "nl.kvk": 1,
+      "nl.passport": 1,
+      "nl.postcode": 1,
+      "pl.id_card": 1,
+      "pl.krs": 1,
+      "pl.nip": 1,
+      "pl.passport": 1,
+      "pl.pesel": 1,
+      "pl.regon": 1,
+      "se.orgnr": 1,
+      "se.personnummer": 0.9583,
+      "se.postnummer": 1,
+      "se.vat": 1
+    },
+    "quiet": {
+      "de.handelsregister": 0,
+      "de.id_card": 0,
+      "de.idnr": 1,
+      "de.leitweg": 0,
+      "de.passport": 0,
+      "de.rvnr": 0,
+      "de.stnr": 0,
+      "de.vat": 1,
+      "es.ccc": 0,
+      "es.cif": 0.0833,
+      "es.dni": 1,
+      "es.nie": 1,
+      "es.nif": 0.9167,
+      "es.nuss": 0,
+      "es.passport": 0,
+      "eu.bic": 0,
+      "eu.eori": 0.0833,
+      "eu.lei": 1,
+      "eu.rf_reference": 0.6667,
+      "eu.sepa_creditor_id": 0,
+      "eu.vat.at": 1,
+      "eu.vat.be": 1,
+      "eu.vat.bg": 1,
+      "eu.vat.cy": 1,
+      "eu.vat.cz": 1,
+      "eu.vat.de": 1,
+      "eu.vat.dk": 1,
+      "eu.vat.ee": 1,
+      "eu.vat.el": 1,
+      "eu.vat.es": 0.875,
+      "eu.vat.fi": 1,
+      "eu.vat.fr": 1,
+      "eu.vat.hr": 1,
+      "eu.vat.hu": 1,
+      "eu.vat.ie": 1,
+      "eu.vat.it": 1,
+      "eu.vat.lt": 1,
+      "eu.vat.lu": 1,
+      "eu.vat.lv": 1,
+      "eu.vat.mt": 1,
+      "eu.vat.nl": 1,
+      "eu.vat.pl": 1,
+      "eu.vat.pt": 1,
+      "eu.vat.ro": 1,
+      "eu.vat.se": 1,
+      "eu.vat.si": 1,
+      "eu.vat.sk": 1,
+      "eu.vat.xi": 1,
+      "fi.alv": 1,
+      "fi.hetu": 1,
+      "fi.veronumero": 0,
+      "fi.ytunnus": 1,
+      "fr.nif": 0,
+      "fr.nir": 0.9583,
+      "fr.rcs": 1,
+      "fr.siren": 0.3333,
+      "fr.siret": 0,
+      "fr.tva": 1,
+      "it.codicefiscale": 0,
+      "it.codicefiscale_company": 0.125,
+      "it.iva": 1,
+      "nl.bsn": 0.2083,
+      "nl.btw": 1,
+      "nl.kvk": 0,
+      "nl.passport": 0,
+      "nl.postcode": 0,
+      "pl.id_card": 0,
+      "pl.krs": 0,
+      "pl.nip": 0.625,
+      "pl.passport": 0,
+      "pl.pesel": 0.2083,
+      "pl.regon": 0,
+      "se.orgnr": 0.0833,
+      "se.personnummer": 0.125,
+      "se.postnummer": 0,
+      "se.vat": 1
+    },
+    "strict": {
+      "de.handelsregister": 1,
+      "de.id_card": 1,
+      "de.idnr": 1,
+      "de.leitweg": 1,
+      "de.passport": 1,
+      "de.rvnr": 1,
+      "de.stnr": 1,
+      "de.vat": 1,
+      "es.ccc": 1,
+      "es.cif": 1,
+      "es.dni": 1,
+      "es.nie": 1,
+      "es.nif": 0.9167,
+      "es.nuss": 1,
+      "es.passport": 1,
+      "eu.bic": 0.8333,
+      "eu.eori": 1,
+      "eu.lei": 1,
+      "eu.rf_reference": 1,
+      "eu.sepa_creditor_id": 0.9583,
+      "eu.vat.at": 1,
+      "eu.vat.be": 1,
+      "eu.vat.bg": 1,
+      "eu.vat.cy": 1,
+      "eu.vat.cz": 1,
+      "eu.vat.de": 1,
+      "eu.vat.dk": 1,
+      "eu.vat.ee": 0.875,
+      "eu.vat.el": 0.7917,
+      "eu.vat.es": 0.875,
+      "eu.vat.fi": 1,
+      "eu.vat.fr": 1,
+      "eu.vat.hr": 0.9583,
+      "eu.vat.hu": 1,
+      "eu.vat.ie": 1,
+      "eu.vat.it": 1,
+      "eu.vat.lt": 0.9583,
+      "eu.vat.lu": 1,
+      "eu.vat.lv": 0.9583,
+      "eu.vat.mt": 1,
+      "eu.vat.nl": 1,
+      "eu.vat.pl": 1,
+      "eu.vat.pt": 0.8333,
+      "eu.vat.ro": 1,
+      "eu.vat.se": 1,
+      "eu.vat.si": 1,
+      "eu.vat.sk": 1,
+      "eu.vat.xi": 1,
+      "fi.alv": 1,
+      "fi.hetu": 1,
+      "fi.veronumero": 1,
+      "fi.ytunnus": 1,
+      "fr.nif": 1,
+      "fr.nir": 0.9583,
+      "fr.rcs": 1,
+      "fr.siren": 1,
+      "fr.siret": 0,
+      "fr.tva": 1,
+      "it.codicefiscale": 1,
+      "it.codicefiscale_company": 1,
+      "it.iva": 1,
+      "nl.bsn": 0.8333,
+      "nl.btw": 1,
+      "nl.kvk": 1,
+      "nl.passport": 1,
+      "nl.postcode": 1,
+      "pl.id_card": 1,
+      "pl.krs": 1,
+      "pl.nip": 1,
+      "pl.passport": 1,
+      "pl.pesel": 0.875,
+      "pl.regon": 0.6667,
+      "se.orgnr": 0.9167,
+      "se.personnummer": 0.9583,
+      "se.postnummer": 1,
+      "se.vat": 1
+    }
+  }
+}
