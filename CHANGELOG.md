@@ -5,6 +5,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-11-30
+
 ### Added
 
 - Startup version (fx14): the first log line is `hyshys <version> (commit <hash>, <time>[, modified])`; without build info (plain `go run`) the commit is read from the source checkout's `.git` (also worktrees), once at start, and `/version` reports the same cached value.
