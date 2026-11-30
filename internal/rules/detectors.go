@@ -117,9 +117,18 @@ var ibanCheck = func() validators.Func {
 	return f
 }()
 
-// keepIBAN removes the spaces of a match and runs the iban validator.
+// keepIBAN removes the spaces of a match. A country in the registry table goes through the iban
+// validator (length, BBAN structure, mod 97). Any other country keeps the 0.5.7 check, so a valid
+// IBAN is still masked: length 15 to 34 and mod 97 equal to 1.
 func keepIBAN(match string) bool {
-	return ibanCheck(strings.ReplaceAll(match, " ", ""))
+	s := strings.ReplaceAll(match, " ", "")
+	if len(s) < 15 || len(s) > 34 {
+		return false
+	}
+	if _, listed := validators.IBANLength(s[:2]); listed {
+		return ibanCheck(s)
+	}
+	return validators.IBANMod97(s)
 }
 
 // keepCard keeps 13 to 19 digit numbers that pass the Luhn check.

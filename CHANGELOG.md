@@ -13,7 +13,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Changed
 
-- The built-in IBAN rule now uses the registry `iban` validator: unknown country codes are rejected (before, any code passed mod 97 apart from Finland's length), and every country's length and BBAN structure (digits, letters, letters or digits) is checked. The `iban` validator checks the same structure.
+- The built-in IBAN rule checks countries in the registry table with the `iban` validator (length, BBAN structure, mod 97); a country outside the table (for example `SA`, `AE`) is still masked when its length is 15 to 34 and mod 97 is 1, as in 0.5.7 (fx15). The `iban` validator itself rejects countries outside its table.
 - `bic` no longer accepts the country code `XI` (not an ISO 3166 code); `XK` stays, and `eori` and the VAT validators keep `XI`.
 
 ## [0.5.7] - 2026-11-30

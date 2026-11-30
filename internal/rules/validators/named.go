@@ -107,13 +107,22 @@ func newIBAN(p Params) (Func, error) {
 		if s[2] < '0' || s[2] > '9' || s[3] < '0' || s[3] > '9' || repeated(s[4:]) || !spec.bbanOK(s[4:]) {
 			return false
 		}
-		r, ok := mod97Fold(0, s[4:], true)
-		if !ok {
-			return false
-		}
-		r, ok = mod97Fold(r, s[:4], true)
-		return ok && r == 1
+		return IBANMod97(s)
 	}, nil
+}
+
+// IBANMod97 reports whether the ISO 7064 mod 97 check of s (at least 4 characters, capitals and
+// digits only) equals 1. It checks nothing else: no country, length or structure.
+func IBANMod97(s string) bool {
+	if len(s) < 4 {
+		return false
+	}
+	r, ok := mod97Fold(0, s[4:], true)
+	if !ok {
+		return false
+	}
+	r, ok = mod97Fold(r, s[:4], true)
+	return ok && r == 1
 }
 
 // bbanRandom writes a random BBAN for a structure such as "4!n4!n12!c".

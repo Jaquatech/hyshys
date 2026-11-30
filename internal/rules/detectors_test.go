@@ -250,7 +250,15 @@ func TestIBANCountriesAndStructure(t *testing.T) {
 	}{
 		{"FI", "FI21 1234 5600 0007 85", true},
 		{"NL", "NL91 ABNA 0417 1643 00", true},
-		{"unknown country passes mod 97 only", "XX1234567890123456", false},
+		{"unlisted SA", "SA0380000000608010167519", true},
+		{"unlisted SA groups", "SA03 8000 0000 6080 1016 7519", true},
+		{"unlisted AE", "AE070331234567890123456", true},
+		{"unlisted AE groups", "AE07 0331 2345 6789 0123 456", true},
+		{"unlisted SA bad check", "SA0480000000608010167519", false},
+		{"unlisted AE bad check", "AE080331234567890123456", false},
+		{"unlisted unknown code bad check", "XX1234567890123456", false},
+		{"FI structure wrong", "FI291234A60000B785", false},
+		{"DE", "DE89370400440532013000", true},
 		{"letter in digit position", "FI21 1234 5600 0007 8A", false},
 		{"wrong length for country", "DE89 3704 0044 0532 0130 0", false},
 	}
