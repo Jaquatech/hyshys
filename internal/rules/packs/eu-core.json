@@ -1,0 +1,637 @@
+{
+  "schema": 1,
+  "pack": "eu-core",
+  "version": "0.1.0",
+  "title": {"en": "EU core: VAT numbers and cross-border identifiers"},
+  "kind": "core",
+  "countries": ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK", "XI"],
+  "languages": ["en", "de", "fr", "nl", "es", "it", "pt", "fi", "sv", "da", "pl", "cs", "sk", "sl", "hu", "ro", "bg", "el", "et", "lv", "lt", "hr", "mt"],
+  "specs": [
+    {
+      "schema": 1, "id": "eu.vat.at", "country": "AT", "category": "VAT",
+      "title": {"en": "Austrian VAT number (UID)", "de": "Umsatzsteuer-Identifikationsnummer"},
+      "pattern": "\\bATU ?\\d{8}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_at"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "de": ["uid", "ust-idnr", "umsatzsteuer-id"]}},
+      "languages": ["de", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "ATU + 8 digits (VIES). The 7 digits after U weigh 1,2,1,2,1,2,1 (a doubled digit over 9 loses 9); check = (10 - (sum + 4) mod 10) mod 10.",
+      "vectors": {
+        "valid": ["ATU13585627", "AT U13585627"],
+        "invalid": ["ATU13585628", "ATU1358562", "ATU00000000"],
+        "text": [
+          {"in": "UID ATU13585627 auf der Rechnung", "out": "UID <VAT_1> auf der Rechnung"},
+          {"in": "Referenz U13585628 ist falsch", "out": null},
+          {"in": "siehe atu13585627 im Protokoll", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.be", "country": "BE", "category": "VAT",
+      "title": {"en": "Belgian VAT number (BTW/TVA)", "nl": "BTW-nummer", "fr": "Numéro de TVA"},
+      "pattern": "\\bBE ?[01]\\d{3}[. ]?\\d{3}[. ]?\\d{3}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_be"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "nl": ["btw", "btw-nummer"], "fr": ["tva", "numéro de tva"]}},
+      "languages": ["nl", "fr", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "BE + 10 digits, the first 0 or 1 (VIES); the last 2 digits are 97 - (first 8 digits mod 97).",
+      "vectors": {
+        "valid": ["BE0123456749", "BE 0123.456.749"],
+        "invalid": ["BE0123456748", "BE012345674", "BE0000000000"],
+        "text": [
+          {"in": "BTW-nummer BE0123456749 op de factuur", "out": "BTW-nummer <VAT_1> op de factuur"},
+          {"in": "Dossier 0123456748 is onjuist", "out": null},
+          {"in": "zie be0123456749 in het logboek", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.bg", "country": "BG", "category": "VAT",
+      "title": {"en": "Bulgarian VAT number (DDS)", "bg": "ДДС номер"},
+      "pattern": "\\bBG ?\\d{9,10}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_bg"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "bg": ["ддс", "ддс номер"]}},
+      "languages": ["bg", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "BG + 9 digits (weights 1..8, then 3..10) or 10 digits (personal number, foreigner or other type, each with its own weights).",
+      "vectors": {
+        "valid": ["BG175074752", "BG7523169263"],
+        "invalid": ["BG175074753", "BG17507475", "BG000000000"],
+        "text": [
+          {"in": "VAT BG175074752 on the invoice", "out": "VAT <VAT_1> on the invoice"},
+          {"in": "Ref 175074753 is wrong", "out": null},
+          {"in": "see bg175074752 in the log", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.cy", "country": "CY", "category": "VAT",
+      "title": {"en": "Cypriot VAT number (FPA)", "el": "Αριθμός ΦΠΑ"},
+      "pattern": "\\bCY ?\\d{8}[A-Z]\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_cy"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "el": ["φπα"]}},
+      "languages": ["el", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "CY + 8 digits + a letter (VIES), not starting 12; the letter is A + (sum mod 26) with a table for the odd positions.",
+      "vectors": {
+        "valid": ["CY10259033P", "CY 10259033P"],
+        "invalid": ["CY10259033Q", "CY1025903P", "CY00000000A"],
+        "text": [
+          {"in": "VAT CY10259033P on the invoice", "out": "VAT <VAT_1> on the invoice"},
+          {"in": "Ref 10259033Q is wrong", "out": null},
+          {"in": "see cy10259033p in the log", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.cz", "country": "CZ", "category": "VAT",
+      "title": {"en": "Czech VAT number (DIČ)", "cs": "Daňové identifikační číslo"},
+      "pattern": "\\bCZ ?\\d{8,10}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_cz"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "cs": ["dič", "dph"]}},
+      "languages": ["cs", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "CZ + 8 digits (legal entity, weights 8..2, mod 11), 9 digits starting 6 (individual, format only) or 10 digits (birth number: date and mod 11).",
+      "vectors": {
+        "valid": ["CZ25123891", "CZ 25123891"],
+        "invalid": ["CZ25123892", "CZ2512389", "CZ99999999"],
+        "text": [
+          {"in": "DIČ CZ25123891 na faktuře", "out": "DIČ <VAT_1> na faktuře"},
+          {"in": "Odkaz 25123892 je chybný", "out": null},
+          {"in": "viz cz25123891 v protokolu", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.de", "country": "DE", "category": "VAT",
+      "title": {"en": "German VAT number (USt-IdNr.)", "de": "Umsatzsteuer-Identifikationsnummer"},
+      "pattern": "\\bDE ?\\d{9}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_de"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "de": ["ust-idnr", "ust-id", "umsatzsteuer-identifikationsnummer"]}},
+      "languages": ["de", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "DE + 9 digits (VIES); the last is the ISO 7064 MOD 11,10 check digit of the first 8.",
+      "vectors": {
+        "valid": ["DE136695976", "DE 136695976"],
+        "invalid": ["DE136695977", "DE13669597", "DE000000000"],
+        "text": [
+          {"in": "USt-IdNr. DE136695976 auf der Rechnung", "out": "USt-IdNr. <VAT_1> auf der Rechnung"},
+          {"in": "Referenz 136695977 ist falsch", "out": null},
+          {"in": "siehe de136695976 im Protokoll", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.dk", "country": "DK", "category": "VAT",
+      "title": {"en": "Danish VAT number (CVR/moms)", "da": "Momsnummer"},
+      "pattern": "\\bDK ?\\d{8}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_dk"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "da": ["moms", "momsnummer", "cvr"]}},
+      "languages": ["da", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "DK + 8 digits (VIES); weights 2,7,6,5,4,3,2,1 give a multiple of 11.",
+      "vectors": {
+        "valid": ["DK13585628", "DK 13585628"],
+        "invalid": ["DK13585629", "DK1358562", "DK00000000"],
+        "text": [
+          {"in": "CVR DK13585628 på fakturaen", "out": "CVR <VAT_1> på fakturaen"},
+          {"in": "Henvisning 13585629 er forkert", "out": null},
+          {"in": "se dk13585628 i loggen", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.ee", "country": "EE", "category": "VAT",
+      "title": {"en": "Estonian VAT number (KMKR)", "et": "Käibemaksukohustuslase number"},
+      "pattern": "\\bEE ?\\d{9}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_ee"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "et": ["kmkr", "käibemaks"]}},
+      "languages": ["et", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "EE + 9 digits (VIES); check = (10 - weighted sum mod 10) mod 10 with weights 3,7,1,3,7,1,3,7.",
+      "vectors": {
+        "valid": ["EE100931558", "EE 100931558"],
+        "invalid": ["EE100931559", "EE10093155", "EE000000000"],
+        "text": [
+          {"in": "KMKR EE100931558 arvel", "out": "KMKR <VAT_1> arvel"},
+          {"in": "Viide 100931559 on vale", "out": null},
+          {"in": "vaata ee100931558 logist", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.el", "country": "GR", "category": "VAT",
+      "title": {"en": "Greek VAT number (AFM, VIES prefix EL)", "el": "ΑΦΜ"},
+      "pattern": "\\bEL ?\\d{9}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_el"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "el": ["αφμ", "φπα"]}},
+      "languages": ["el", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "EL + 9 digits (VIES); check = (sum of digit i times 2^(8-i) over the first 8, mod 11) mod 10.",
+      "vectors": {
+        "valid": ["EL094259216", "EL 094259216"],
+        "invalid": ["EL094259217", "EL09425921", "EL000000000"],
+        "text": [
+          {"in": "VAT EL094259216 on the invoice", "out": "VAT <VAT_1> on the invoice"},
+          {"in": "Ref EL094259217 is wrong", "out": null},
+          {"in": "see el094259216 in the log", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.es", "country": "ES", "category": "VAT",
+      "title": {"en": "Spanish VAT number (NIF/CIF)", "es": "NIF-IVA"},
+      "pattern": "\\bES ?[A-Z0-9]\\d{7}[A-Z0-9]\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_es"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "es": ["nif", "iva", "cif"]}},
+      "languages": ["es", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "ES + 9 characters (VIES): DNI (8 digits and a letter), NIE (X, Y or Z first), K, L, M numbers, or a company CIF whose check is a digit or a letter by type.",
+      "vectors": {
+        "valid": ["ESA58818501", "ES 54362315K"],
+        "invalid": ["ESA58818502", "ESA5881850", "ES54362315A"],
+        "text": [
+          {"in": "NIF-IVA ESA58818501 en la factura", "out": "NIF-IVA <VAT_1> en la factura"},
+          {"in": "Referencia A58818502 incorrecta", "out": null},
+          {"in": "ver esa58818501 en el registro", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.fi", "country": "FI", "category": "VAT",
+      "title": {"en": "Finnish VAT number (ALV)", "fi": "ALV-tunnus"},
+      "pattern": "\\bFI ?\\d{8}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_fi"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "fi": ["alv", "alv-tunnus", "arvonlisäveronumero"]}},
+      "languages": ["fi", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "FI + 8 digits (VIES); check = 11 - (weights 7,9,10,5,8,4,2 sum mod 11), 11 becomes 0, 10 is invalid.",
+      "vectors": {
+        "valid": ["FI20774740", "FI 20774740"],
+        "invalid": ["FI20774741", "FI2077474", "FI00000000"],
+        "text": [
+          {"in": "ALV-tunnus FI20774740 laskulla", "out": "ALV-tunnus <VAT_1> laskulla"},
+          {"in": "Viite 20774741 on virheellinen", "out": null},
+          {"in": "katso fi20774740 lokista", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.fr", "country": "FR", "category": "VAT",
+      "title": {"en": "French VAT number (TVA)", "fr": "Numéro de TVA intracommunautaire"},
+      "pattern": "\\bFR ?[A-HJ-NP-Z0-9]{2} ?\\d{9}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_fr"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "fr": ["tva", "numéro de tva"]}},
+      "languages": ["fr", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "FR + 2 character key + 9 digit SIREN (VIES). A numeric key is (12 + 3 * (SIREN mod 97)) mod 97; a key with a letter is accepted when the SIREN passes Luhn.",
+      "vectors": {
+        "valid": ["FR40303265045", "FR 40 303265045"],
+        "invalid": ["FR41303265045", "FR4030326504", "FR00000000000"],
+        "text": [
+          {"in": "TVA FR40303265045 sur la facture", "out": "TVA <VAT_1> sur la facture"},
+          {"in": "Référence 41303265045 erronée", "out": null},
+          {"in": "voir fr40303265045 dans le journal", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.hr", "country": "HR", "category": "VAT",
+      "title": {"en": "Croatian VAT number (PDV-ID, OIB)", "hr": "PDV identifikacijski broj"},
+      "pattern": "\\bHR ?\\d{11}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_hr"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "hr": ["pdv", "oib"]}},
+      "languages": ["hr", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "HR + 11 digits (VIES): the OIB, ISO 7064 MOD 11,10 check digit over the first 10.",
+      "vectors": {
+        "valid": ["HR33392005961", "HR 33392005961"],
+        "invalid": ["HR33392005962", "HR3339200596", "HR00000000000"],
+        "text": [
+          {"in": "PDV HR33392005961 na računu", "out": "PDV <VAT_1> na računu"},
+          {"in": "Poziv 33392005962 je pogrešan", "out": null},
+          {"in": "vidi hr33392005961 u dnevniku", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.hu", "country": "HU", "category": "VAT",
+      "title": {"en": "Hungarian VAT number (ÁFA)", "hu": "Közösségi adószám"},
+      "pattern": "\\bHU ?\\d{8}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_hu"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "hu": ["áfa", "adószám"]}},
+      "languages": ["hu", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "HU + 8 digits (VIES); weights 9,7,3,1,9,7,3,1 give a multiple of 10.",
+      "vectors": {
+        "valid": ["HU12892312", "HU 12892312"],
+        "invalid": ["HU12892313", "HU1289231", "HU00000000"],
+        "text": [
+          {"in": "Adószám HU12892312 a számlán", "out": "Adószám <VAT_1> a számlán"},
+          {"in": "Hivatkozás 12892313 hibás", "out": null},
+          {"in": "lásd hu12892312 a naplóban", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.ie", "country": "IE", "category": "VAT",
+      "title": {"en": "Irish VAT number"},
+      "pattern": "\\bIE ?(?:\\d[A-Z+*]\\d{5}[A-Z]|\\d{7}[A-W][A-IW]?)\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_ie"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "ga": ["ctb", "uimhir ctb"]}},
+      "languages": ["en", "ga"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "IE + 7 digits and a letter, optionally a second letter (A to I count 1 to 9, W counts 0), or the old form digit, letter or + or *, 5 digits, letter. The letter is 'WABCDEFGHIJKLMNOPQRSTUV'[(weights 8..2 sum + 9 * second) mod 23]. The two-letter form follows the Revenue description; confirm it against a real number before relying on it.",
+      "vectors": {
+        "valid": ["IE6433435F", "IE8D79739I"],
+        "invalid": ["IE6433435G", "IE643343F", "IE0000000W"],
+        "text": [
+          {"in": "VAT IE6433435F on the invoice", "out": "VAT <VAT_1> on the invoice"},
+          {"in": "Ref 6433435G is wrong", "out": null},
+          {"in": "see ie6433435f in the log", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.it", "country": "IT", "category": "VAT",
+      "title": {"en": "Italian VAT number (partita IVA)", "it": "Partita IVA"},
+      "pattern": "\\bIT ?\\d{11}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_it"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "it": ["partita iva", "p.iva"]}},
+      "languages": ["it", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "IT + 11 digits (VIES), Luhn check, company number (first 7 digits) not 0.",
+      "vectors": {
+        "valid": ["IT00743110157", "IT 00743110157"],
+        "invalid": ["IT00743110158", "IT0074311015", "IT00000000000"],
+        "text": [
+          {"in": "Partita IVA IT00743110157 in fattura", "out": "Partita IVA <VAT_1> in fattura"},
+          {"in": "Riferimento 00743110158 errato", "out": null},
+          {"in": "vedi it00743110157 nel registro", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.lt", "country": "LT", "category": "VAT",
+      "title": {"en": "Lithuanian VAT number (PVM)", "lt": "PVM mokėtojo kodas"},
+      "pattern": "\\bLT ?(?:\\d{9}|\\d{12})\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_lt"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "lt": ["pvm", "pvm mokėtojo kodas"]}},
+      "languages": ["lt", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "LT + 9 digits (8th is 1) or 12 digits (11th is 1) (VIES); mod 11 with weights 1.. and a second pass shifted by two.",
+      "vectors": {
+        "valid": ["LT119511515", "LT 119511515"],
+        "invalid": ["LT119511516", "LT11951151", "LT000000000"],
+        "text": [
+          {"in": "PVM LT119511515 sąskaitoje", "out": "PVM <VAT_1> sąskaitoje"},
+          {"in": "Nuoroda 119511516 neteisinga", "out": null},
+          {"in": "žr. lt119511515 žurnale", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.lu", "country": "LU", "category": "VAT",
+      "title": {"en": "Luxembourg VAT number (TVA)", "fr": "Numéro de TVA"},
+      "pattern": "\\bLU ?\\d{8}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_lu"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "fr": ["tva", "numéro de tva"]}},
+      "languages": ["fr", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "LU + 8 digits (VIES); the last two are the first six mod 89.",
+      "vectors": {
+        "valid": ["LU15027442", "LU 15027442"],
+        "invalid": ["LU15027443", "LU1502744", "LU00000000"],
+        "text": [
+          {"in": "TVA LU15027442 sur la facture", "out": "TVA <VAT_1> sur la facture"},
+          {"in": "Référence 15027443 erronée", "out": null},
+          {"in": "voir lu15027442 dans le journal", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.lv", "country": "LV", "category": "VAT",
+      "title": {"en": "Latvian VAT number (PVN)", "lv": "PVN reģistrācijas numurs"},
+      "pattern": "\\bLV ?\\d{11}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_lv"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "lv": ["pvn", "pvn reģistrācijas numurs"]}},
+      "languages": ["lv", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "LV + 11 digits (VIES). First digit above 3: legal entity, weights 9,1,4,8,3,10,2,5,7,6,1 give 3 mod 11. Otherwise a personal code, checked for a plausible day and month only.",
+      "vectors": {
+        "valid": ["LV40003521600", "LV 40003521600"],
+        "invalid": ["LV40003521601", "LV4000352160", "LV00000000000"],
+        "text": [
+          {"in": "PVN LV40003521600 rēķinā", "out": "PVN <VAT_1> rēķinā"},
+          {"in": "Atsauce 40003521601 nav derīga", "out": null},
+          {"in": "skatīt lv40003521600 žurnālā", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.mt", "country": "MT", "category": "VAT",
+      "title": {"en": "Maltese VAT number", "mt": "Numru tal-VAT"},
+      "pattern": "\\bMT ?\\d{8}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_mt"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "mt": ["numru tal-vat"]}},
+      "languages": ["mt", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "MT + 8 digits, first not 0 (VIES); the last two are 37 - (weights 3,4,6,7,8,9 sum over the first six, mod 37).",
+      "vectors": {
+        "valid": ["MT11679112", "MT 11679112"],
+        "invalid": ["MT11679113", "MT1167911", "MT00000000"],
+        "text": [
+          {"in": "VAT MT11679112 on the invoice", "out": "VAT <VAT_1> on the invoice"},
+          {"in": "Ref 11679113 is wrong", "out": null},
+          {"in": "see mt11679112 in the log", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.nl", "country": "NL", "category": "VAT",
+      "title": {"en": "Dutch VAT number (BTW)", "nl": "BTW-nummer"},
+      "pattern": "\\bNL ?\\d{9}B\\d{2}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_nl"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "nl": ["btw", "btw-nummer", "btw-id"]}},
+      "languages": ["nl", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "NL + 9 digits + B + 2 digits, not 00 (VIES). The 9 digits pass the 11-proof (older numbers) or the whole number is 1 mod 97 (newer numbers).",
+      "vectors": {
+        "valid": ["NL004495445B01", "NL 004495445B01"],
+        "invalid": ["NL004495446B01", "NL004495445B00", "NL000000000B00"],
+        "text": [
+          {"in": "BTW-nummer NL004495445B01 op de factuur", "out": "BTW-nummer <VAT_1> op de factuur"},
+          {"in": "Dossier 004495446B01 is onjuist", "out": null},
+          {"in": "zie nl004495445b01 in het logboek", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.pl", "country": "PL", "category": "VAT",
+      "title": {"en": "Polish VAT number (NIP)", "pl": "Numer NIP"},
+      "pattern": "\\bPL ?\\d{3}[- ]?\\d{3}[- ]?\\d{2}[- ]?\\d{2}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_pl"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "pl": ["nip", "numer vat"]}},
+      "languages": ["pl", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "PL + 10 digits (VIES); weights 6,5,7,2,3,4,5,6,7 sum, mod 11, equals the last digit (10 is invalid).",
+      "vectors": {
+        "valid": ["PL8567346215", "PL 856-734-62-15"],
+        "invalid": ["PL8567346216", "PL856734621", "PL0000000000"],
+        "text": [
+          {"in": "NIP PL8567346215 na fakturze", "out": "NIP <VAT_1> na fakturze"},
+          {"in": "Numer 8567346216 jest błędny", "out": null},
+          {"in": "zobacz pl8567346215 w dzienniku", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.pt", "country": "PT", "category": "VAT",
+      "title": {"en": "Portuguese VAT number (NIF)", "pt": "Número de IVA"},
+      "pattern": "\\bPT ?\\d{9}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_pt"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "pt": ["nif", "iva", "nipc"]}},
+      "languages": ["pt", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "PT + 9 digits, first not 0 (VIES); check = 11 - (weights 9..2 sum mod 11), 10 and 11 become 0.",
+      "vectors": {
+        "valid": ["PT501964843", "PT 501964843"],
+        "invalid": ["PT501964844", "PT50196484", "PT000000000"],
+        "text": [
+          {"in": "NIF PT501964843 na fatura", "out": "NIF <VAT_1> na fatura"},
+          {"in": "Referência 501964844 incorreta", "out": null},
+          {"in": "ver pt501964843 no registo", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.ro", "country": "RO", "category": "VAT",
+      "title": {"en": "Romanian VAT number (CUI)", "ro": "Cod de înregistrare în scopuri de TVA"},
+      "pattern": "\\bRO ?[1-9]\\d{1,9}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_ro"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "ro": ["cui", "cif", "tva"]}},
+      "languages": ["ro", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "RO + 2 to 10 digits, first not 0 (VIES); the digits before the last, padded to 9, with weights 7,5,3,2,1,7,5,3,2: (sum * 10) mod 11, 10 = 0.",
+      "vectors": {
+        "valid": ["RO18547290", "RO 18547290"],
+        "invalid": ["RO18547291", "RO1", "RO00000000"],
+        "text": [
+          {"in": "CUI RO18547290 pe factură", "out": "CUI <VAT_1> pe factură"},
+          {"in": "Referință 18547291 greșită", "out": null},
+          {"in": "vezi ro18547290 în jurnal", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.se", "country": "SE", "category": "VAT",
+      "title": {"en": "Swedish VAT number (momsnummer)", "sv": "Momsregistreringsnummer"},
+      "pattern": "\\bSE ?\\d{12}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_se"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "sv": ["momsnr", "momsregistreringsnummer"]}},
+      "languages": ["sv", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "SE + 12 digits ending in 01 (VIES); the first 10 pass the Luhn check.",
+      "vectors": {
+        "valid": ["SE556188840401", "SE 556188840401"],
+        "invalid": ["SE556188840301", "SE556188840402", "SE000000000001"],
+        "text": [
+          {"in": "Momsnr SE556188840401 på fakturan", "out": "Momsnr <VAT_1> på fakturan"},
+          {"in": "Referens 556188840301 är fel", "out": null},
+          {"in": "se se556188840401 i loggen", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.si", "country": "SI", "category": "VAT",
+      "title": {"en": "Slovenian VAT number (DDV)", "sl": "Identifikacijska številka za DDV"},
+      "pattern": "\\bSI ?\\d{8}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_si"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "sl": ["ddv", "ddv številka"]}},
+      "languages": ["sl", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "SI + 8 digits, first not 0 (VIES); check = 11 - (weights 8..2 sum mod 11), 10 becomes 0, 11 is invalid.",
+      "vectors": {
+        "valid": ["SI50223054", "SI 50223054"],
+        "invalid": ["SI50223055", "SI5022305", "SI00000000"],
+        "text": [
+          {"in": "DDV SI50223054 na računu", "out": "DDV <VAT_1> na računu"},
+          {"in": "Sklic 50223055 je napačen", "out": null},
+          {"in": "glej si50223054 v dnevniku", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.sk", "country": "SK", "category": "VAT",
+      "title": {"en": "Slovak VAT number (IČ DPH)", "sk": "IČ DPH"},
+      "pattern": "\\bSK ?\\d{10}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_sk"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "sk": ["ič dph", "dph"]}},
+      "languages": ["sk", "en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "SK + 10 digits (VIES), first not 0, third one of 2,3,4,7,8,9, the number a multiple of 11.",
+      "vectors": {
+        "valid": ["SK2022749619", "SK 2022749619"],
+        "invalid": ["SK2022749620", "SK202274961", "SK0000000000"],
+        "text": [
+          {"in": "IČ DPH SK2022749619 na faktúre", "out": "IČ DPH <VAT_1> na faktúre"},
+          {"in": "Odkaz 2022749620 je chybný", "out": null},
+          {"in": "pozri sk2022749619 v protokole", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.vat.xi", "country": "XI", "category": "VAT",
+      "title": {"en": "Northern Ireland VAT number (XI)"},
+      "pattern": "\\bXI ?(?:\\d{9}|\\d{12}|GD\\d{3}|HA\\d{3})\\b", "normalize": "alnum_upper",
+      "validator": {"name": "vat_xi"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["vat", "vat number", "vat registration number"]}},
+      "languages": ["en"], "tags": ["company", "vat"], "default_action": "placeholder",
+      "notes": "XI + 9 digits, 12 digits (branch), GD + 3 digits below 500 or HA + 3 digits from 500. For 9 digits the first 7 with weights 8..2 plus the last two digits, or that plus 55, is a multiple of 97.",
+      "vectors": {
+        "valid": ["XI980780684", "XI 980780684"],
+        "invalid": ["XI980780685", "XI98078068", "XI000000000"],
+        "text": [
+          {"in": "VAT XI980780684 on the invoice", "out": "VAT <VAT_1> on the invoice"},
+          {"in": "Ref XI980780685 is wrong", "out": null},
+          {"in": "see xi980780684 in the log", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.eori", "country": "EU", "category": "COMPANY_ID", "label": "EORI",
+      "title": {"en": "EORI number (customs registration)", "de": "EORI-Nummer"},
+      "pattern": "\\b(?:AT|BE|BG|CY|CZ|DE|DK|EE|ES|FI|FR|GB|GR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)[A-Z0-9]{4,15}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "eori"}, "confidence": "medium",
+      "context": {"window": 48, "keywords": {"en": ["eori", "customs number", "customs registration"], "de": ["eori", "eori-nummer", "zoll"]}},
+      "languages": ["en", "de"], "tags": ["company", "customs"], "default_action": "placeholder",
+      "notes": "Country prefix and up to 15 characters; GB and XI have exactly 12 or 15 digits. Format only (the national numbers have no public check), so context is needed outside strict.",
+      "vectors": {
+        "valid": ["FI1234567", "DE123456789012345", "GB123456789000", "XI123456789012"],
+        "invalid": ["GB12345678901", "XX12345678", "DE1111111", "DE123"],
+        "text": [
+          {"in": "EORI DE123456789012345 for customs", "out": "EORI <EORI_1> for customs"},
+          {"in": "Order DE12 is late", "out": null},
+          {"in": "Ticket GB12345678901 is open", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.lei", "country": "EU", "category": "COMPANY_ID", "label": "LEI",
+      "title": {"en": "Legal Entity Identifier (LEI)", "de": "Rechtsträgerkennung"},
+      "pattern": "\\b[A-Z0-9]{18}[0-9]{2}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "lei"}, "confidence": "high",
+      "context": {"window": 48, "keywords": {"en": ["lei", "legal entity identifier"], "de": ["lei", "rechtsträgerkennung"]}},
+      "languages": ["en", "de"], "tags": ["company", "finance"], "default_action": "placeholder",
+      "notes": "ISO 17442: 20 capital letters or digits, the last two digits are check digits; the number (A..Z as 10..35) is 1 mod 97.",
+      "vectors": {
+        "valid": ["5493001KJTIIGC8Y1R12", "HWUPKR0MPOU8FGXBT394"],
+        "invalid": ["5493001KJTIIGC8Y1R13", "5493001KJTIIGC8Y1R1", "00000000000000000000"],
+        "text": [
+          {"in": "LEI 5493001KJTIIGC8Y1R12 registered", "out": "LEI <LEI_1> registered"},
+          {"in": "Serial 5493001KJTIIGC8Y1R13 shipped", "out": null},
+          {"in": "Batch 12345678901234567890 closed", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.sepa_creditor_id", "country": "EU", "category": "BANK", "label": "SEPA_CREDITOR_ID",
+      "title": {"en": "SEPA creditor identifier", "de": "Gläubiger-Identifikationsnummer"},
+      "pattern": "\\b[A-Z]{2}\\d{2}[A-Z0-9]{4,31}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "sepa_creditor_id"}, "confidence": "medium",
+      "context": {"window": 48, "keywords": {"en": ["creditor id", "creditor identifier", "direct debit"], "de": ["gläubiger-id", "glaeubiger-id", "gläubiger-identifikationsnummer"]}},
+      "languages": ["en", "de"], "tags": ["company", "payment"], "default_action": "placeholder",
+      "notes": "Country, 2 check digits, 3 character business code (ZZZ by default) and the national identifier; mod 97 over the national identifier, the country and the check digits (the business code is left out).",
+      "vectors": {
+        "valid": ["DE98ZZZ09999999999", "FI22ZZZ12345678", "NL36ZZZ0123456789"],
+        "invalid": ["DE98ZZZ09999999998", "DE98ZZZ0999999999", "XX98ZZZ09999999999", "DE00ZZZ09999999999"],
+        "text": [
+          {"in": "Creditor ID DE98ZZZ09999999999 on the mandate", "out": "Creditor ID <SEPA_CREDITOR_ID_1> on the mandate"},
+          {"in": "Reference DE98ZZZ09999999998 is wrong", "out": null},
+          {"in": "Part AB12CDE4567 is back-ordered", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.rf_reference", "country": "EU", "category": "PAYMENT_REF", "label": "RF_REFERENCE",
+      "title": {"en": "ISO 11649 creditor reference (RF)", "fi": "RF-viite"},
+      "pattern": "\\bRF\\d{2}(?: ?[A-Z0-9]{1,4}){1,6}\\b", "normalize": "alnum_upper",
+      "validator": {"name": "rf_reference"}, "confidence": "medium",
+      "context": {"window": 48, "keywords": {"en": ["reference", "creditor reference", "rf reference"], "fi": ["viite", "viitenumero", "rf-viite"]}},
+      "languages": ["en", "fi"], "tags": ["payment"], "default_action": "placeholder",
+      "notes": "RF, two check digits and 1 to 21 letters or digits; mod 97 as for the IBAN (print form in groups of 4).",
+      "vectors": {
+        "valid": ["RF18539007547034", "RF18 5390 0754 7034", "RF04A1B2C3D4", "RF18123456789"],
+        "invalid": ["RF18539007547035", "RF00539007547034", "RF18", "RF1853900754703"],
+        "text": [
+          {"in": "Viitenumero RF18 5390 0754 7034 maksussa", "out": "Viitenumero <RF_REFERENCE_1> maksussa"},
+          {"in": "Order RF18539007547035 was shipped", "out": null},
+          {"in": "Model RF52 is out", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.bic", "country": "EU", "category": "BANK", "label": "BIC",
+      "title": {"en": "BIC / SWIFT code", "de": "BIC / SWIFT-Code"},
+      "pattern": "\\b[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\\b", "normalize": "alnum_upper",
+      "validator": {"name": "bic"}, "confidence": "low",
+      "context": {"window": 48, "keywords": {"en": ["bic", "swift", "swift code"], "de": ["bic", "swift-code", "swift"]}},
+      "languages": ["en", "de"], "tags": ["bank"], "default_action": "placeholder",
+      "notes": "ISO 9362: 4 letters, an ISO 3166 country code or XK (not XI), 2 letters or digits and optionally 3 more. Any 8 or 11 letter word has this shape, so it is never kept without context.",
+      "vectors": {
+        "valid": ["DEUTDEFF", "DEUTDEFF500", "TESTXKPR"],
+        "invalid": ["DEUTDEF", "DEUTXIFF", "DEUTZZFF", "1234DEFF"],
+        "text": [
+          {"in": "The word TESTDEFF500 stands alone here", "out": null},
+          {"in": "Wert TESTFIHH steht hier ohne Hinweis", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 // Package packs embeds the rule packs (JSON, see internal/rules/spec) that ship inside the binary.
-// example-core.json only exercises the pipeline; eu02b and eu03a replace it.
+// example-core.json only exercises the pipeline (eu03a replaces it); eu-core.json is the cross-border pack
+// (VAT numbers, EORI, LEI, SEPA creditor id, RF reference, BIC).
 package packs
 
 import (
@@ -14,8 +15,11 @@ import (
 //go:embed *.json
 var files embed.FS
 
-// Embedded loads and validates every embedded pack, sorted by file name. Any load or validation
-// problem is an error naming the file.
+// examplePack is the pipeline test pack; eu-core.json is the first real pack (eu02b).
+const examplePack = "example-core.json"
+
+// Embedded loads and validates every embedded pack: example-core.json first, then the others sorted by
+// file name. Any load or validation problem is an error naming the file.
 func Embedded() ([]spec.Pack, error) {
 	entries, err := files.ReadDir(".")
 	if err != nil {
@@ -25,7 +29,15 @@ func Embedded() ([]spec.Pack, error) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	sort.Strings(names)
+	// The pipeline test pack comes first (internal/ruleset tests take the first pack); the rest by name.
+	// eu03a removes example-core.json and with it this rule.
+	sort.SliceStable(names, func(i, j int) bool {
+		ei, ej := names[i] == examplePack, names[j] == examplePack
+		if ei != ej {
+			return ei
+		}
+		return names[i] < names[j]
+	})
 
 	var out []spec.Pack
 	var errs []error

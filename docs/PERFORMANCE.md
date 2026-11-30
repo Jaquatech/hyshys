@@ -150,3 +150,25 @@ is "at least 8 digits in the text"; on clean prose it skips all 50 copies, and 1
 text has digits, each copy runs its regex: 50 copies make 1 MB with PII about 3.8 times slower, which is the cost
 a pack of that size would have. The 4 KB clean case shows 2x because the whole run is only 144 µs, so the 50 prefilter calls
 (each scans the text for digits) are a visible share of it. I did not profile this further.
+
+## IBAN rule (eu02b)
+
+`keepIBAN` now calls the registry `iban` validator (country in the table, registry length, BBAN structure, mod 97)
+instead of its own generic length and mod 97 code. `BenchmarkIBANRule` (`internal/rules/detectors_test.go`) runs `Find`
+with the iban rule alone on 1 MB (sparse: one PII line per 10 KB; dense: one per 200 bytes); `BenchmarkKeepIBAN` is one
+check on a grouped candidate. Run: `go test ./internal/rules -run xxx -bench 'IBANRule|KeepIBAN'`.
+Same machine and settings before and after (the "before" `keepIBAN` was timed from a copy of the old function).
+
+| Benchmark | Before | After | Change |
+|---|---|---|---|
+| IBAN rule, 1 MB sparse | 23.74 ms | 23.95 ms | +0.9% |
+| IBAN rule, 1 MB dense | 29.38 ms | 29.68 ms | +1.0% |
+| `keepIBAN`, one candidate | 163 ns | 179 ns | +10% |
+| All rules, `FindLarge/1MB/sparse` | 79.6 ms | 79.6 ms | 0% |
+| All rules, `FindLarge/1MB/dense` | 93.1 ms | 93.2 ms | +0.1% |
+
+Means of 3 to 5 runs. The one-candidate check is slower by about 16 ns because it now also tests the BBAN structure.
+
+The limit was +10% on the 1 MB benchmark; it is met with a wide margin because the regex scan, not the check, is
+the cost, and most candidates are rejected by the structure test before the mod 97 loop. Allocations per run are
+unchanged. The new check itself allocates nothing on the reject path (tested with `testing.AllocsPerRun`).
