@@ -151,6 +151,29 @@ text has digits, each copy runs its regex: 50 copies make 1 MB with PII about 3.
 a pack of that size would have. The 4 KB clean case shows 2x because the whole run is only 144 µs, so the 50 prefilter calls
 (each scans the text for digits) are a visible share of it. I did not profile this further.
 
+## Country packs (eu03b)
+
+All 8 country packs (DE, FR, NL, ES, IT, PL, SE, FI: 42 rules) enabled next to the built-in rules on 1 MB, strict
+profile. `BenchmarkCountryPacks` (`internal/rules/packs/bench_test.go`). Run:
+`go test ./internal/rules/packs -run xxx -bench BenchmarkCountryPacks -benchtime 20x -count 5`.
+Medians of 5 runs, same machine:
+
+| Text | Built-in only | With 8 packs | Added |
+|---|---|---|---|
+| 1 MB clean prose (no digits) | 38.1 ms | 44.5 ms | +6.4 ms |
+| 1 MB prose, one PII line per 10 KB | 43.7 ms | 153.9 ms | +110 ms |
+| 1 MB prose full of numbers (dates, versions, order numbers), no PII | 83.9 ms | 182.8 ms | +99 ms |
+
+The task limit was 60 ms. Prefilters were added once (`internal/rules/spec/prefilter.go`): besides the literal or
+digit-count prefilter of `rules.PrefilterFromPattern`, a spec whose every match holds a run of at least 4 digits gets a
+check for such a run (`hasDigitRun`, which looks at every n-th byte only). A first run on a text with digits in every
+sentence, before this check, added about 90 ms; the check cannot help there because digit runs are everywhere, and it does
+not help when real PII is present either, since the PII line itself is a digit run. So the limit is **not met** for text
+with digits: it is met only for text without digit runs (+6.4 ms). The cost is the regex scan itself: each pack rule that
+passes its prefilter scans the 1 MB at about 40 MB/s (about 25 ms of CPU per rule, spread over the cores). Cutting it
+further needs the anchor windows that `email` and `ipv4` have (`Rule.Anchor`, `internal/rules`), which is outside this
+task. Not loaded into the proxy yet, so no request pays this today.
+
 ## IBAN rule (eu02b)
 
 `keepIBAN` now calls the registry `iban` validator (country in the table, registry length, BBAN structure, mod 97)

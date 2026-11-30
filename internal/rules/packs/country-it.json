@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "pack": "country-it",
+  "version": "0.1.0",
+  "title": {"en": "Italy", "it": "Italia"},
+  "kind": "country",
+  "countries": ["IT"],
+  "languages": ["it", "en"],
+  "reviewed": false,
+  "sources": [
+    {"url": "https://taxation-customs.ec.europa.eu/online-services/online-services-and-databases-taxation/taxpayer-identification-number-tin_en"},
+    {"url": "https://www.douane.gouv.fr/sites/default/files/2021-02/02/VIES_Structure_des_identifiants_TVA_DEB_2021.pdf"}
+  ],
+  "specs": [
+    {
+      "schema": 1,
+      "id": "it.codicefiscale",
+      "country": "IT",
+      "category": "NATIONAL_ID",
+      "title": {"en": "Italian codice fiscale (individuals, 16 characters)", "it": "Codice fiscale (persone fisiche)"},
+      "pattern": "\\b[A-Z]{6}\\d{2}[ABCDEHLMPRST]\\d{2}[A-Z]\\d{3}[A-Z]\\b",
+      "normalize": "alnum_upper",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"it": ["codice fiscale", "cf", "c.f.", "tessera sanitaria", "codice sanitario", "tessera sanitaria nazionale"], "en": ["tax code", "fiscal code", "health card", "tax id"]}},
+      "languages": ["it", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "16 characters: 6 letters, 2 digits (year), a month letter (A B C D E H L M P R S T), 2 digits (day, +40 for women), a letter and 3 digits (municipality), a check letter. 02 section 2 lists the odd/even tables and the mod 26 check letter as not yet verified from an official source, so this spec is format only and low: context is required. The tessera sanitaria carries the same number, so there is no separate spec for it. Omocodia (digits replaced by letters) is not matched.",
+      "vectors": {
+        "valid": ["MRTMTT91D08F205J", "RSSMRA85T10A562S", "BNCLRA70A41H501X"],
+        "invalid": ["MRTMTT91D08F205", "MRTMTT91Z08F205J", "mrtmtt91d08f205j", "MRTMTT91D08F2055"],
+        "text": [
+          {"in": "Ordine MRTMTT91D08F205J del 28/11/2026", "out": null},
+          {"in": "Codice ordine ABCDEF123456 spedito, versione 2.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "it.iva",
+      "country": "IT",
+      "category": "VAT",
+      "title": {"en": "Italian VAT number (partita IVA)", "it": "Partita IVA"},
+      "pattern": "\\bIT[ -]?\\d{11}\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_it"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"it": ["partita iva", "p.iva", "p. iva", "iva"], "en": ["vat", "vat number"]}},
+      "languages": ["it", "en"],
+      "tags": ["company", "vat"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "IT + 11 digits (VIES structure); Luhn check over the 11 digits (02 section 2, example 'IT 00743110157'). The prefix is required here; the bare 11 digits are it.codicefiscale_company, listed after this spec so a prefixed number is a VAT number.",
+      "vectors": {
+        "valid": ["IT00743110157", "IT 00743110157", "IT41571985575"],
+        "invalid": ["IT00743110158", "IT0074311015", "IT12345678901"],
+        "text": [
+          {"in": "Partita IVA IT 00743110157 in fattura", "out": "Partita IVA <VAT_1> in fattura"},
+          {"in": "Fattura IT00743110158 annullata", "out": null},
+          {"in": "Versione IT2026 del 28/11/2026, ordine 007431101", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "it.codicefiscale_company",
+      "country": "IT",
+      "category": "TAX_ID_COMPANY",
+      "title": {"en": "Italian codice fiscale of an entity (11 digits)", "it": "Codice fiscale delle persone giuridiche"},
+      "pattern": "\\b\\d{11}\\b",
+      "normalize": "digits",
+      "validator": {"name": "luhn", "params": {"length": 11}},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"it": ["codice fiscale", "cf", "c.f.", "partita iva", "p.iva", "società"], "en": ["tax code", "fiscal code", "company tax id"]}},
+      "languages": ["it", "en"],
+      "tags": ["company", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "The 11 digit form of the codice fiscale (companies and entities) has the shape of the partita IVA: 11 digits with a Luhn check (02 section 2, example 00743110157). Medium: any 11 digit number passes the check one time in ten.",
+      "vectors": {
+        "valid": ["00743110157", "41571985575", "46559262533"],
+        "invalid": ["00743110158", "0074311015", "007431101570", "12345678901"],
+        "text": [
+          {"in": "Il codice fiscale della società è 00743110157, grazie", "out": "Il codice fiscale della società è <TAX_ID_COMPANY_1>, grazie"},
+          {"in": "Ordine 12345678901 spedito", "out": null},
+          {"in": "Telefono 339 1234567 e data 28/11/2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}

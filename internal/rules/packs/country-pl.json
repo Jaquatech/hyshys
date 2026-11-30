@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "pack": "country-pl",
+  "version": "0.1.0",
+  "title": {"en": "Poland", "pl": "Polska"},
+  "kind": "country",
+  "countries": ["PL"],
+  "languages": ["pl", "en"],
+  "reviewed": false,
+  "sources": [
+    {"url": "https://taxation-customs.ec.europa.eu/online-services/online-services-and-databases-taxation/taxpayer-identification-number-tin_en"},
+    {"url": "https://www.douane.gouv.fr/sites/default/files/2021-02/02/VIES_Structure_des_identifiants_TVA_DEB_2021.pdf"}
+  ],
+  "specs": [
+    {
+      "schema": 1,
+      "id": "pl.pesel",
+      "country": "PL",
+      "category": "NATIONAL_ID",
+      "title": {"en": "Polish PESEL", "pl": "PESEL"},
+      "pattern": "\\b\\d{11}\\b",
+      "normalize": "digits",
+      "validator": {"name": "pl_pesel"},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"pl": ["pesel", "numer pesel", "numer ewidencyjny", "dowód osobisty"], "en": ["national id", "personal id number"]}},
+      "languages": ["pl", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 2: 11 digits, check = (10 - (sum with weights 1,3,7,9,1,3,7,9,1,3) mod 10) mod 10; the month carries the century (+20 for the 2000s, +40, +60, +80) and the date must exist (pl_pesel). Medium: any 11 digit number passes the check one time in ten before the date test.",
+      "vectors": {
+        "valid": ["44051401359", "77011979678", "47031917635"],
+        "invalid": ["44051401358", "44131401359", "44023001359", "4405140135"],
+        "text": [
+          {"in": "Mój PESEL to 44051401359, dziękuję", "out": "Mój PESEL to <NATIONAL_ID_1>, dziękuję"},
+          {"in": "Zamówienie 44051401358 wysłane", "out": null},
+          {"in": "Telefon 48 600 123 456 i wersja 2.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "pl.nip",
+      "country": "PL",
+      "category": "VAT",
+      "title": {"en": "Polish tax number (NIP)", "pl": "Numer identyfikacji podatkowej (NIP)"},
+      "pattern": "\\b(?:PL[ -]?)?(?:\\d{10}|\\d{3}-\\d{3}-\\d{2}-\\d{2}|\\d{3}-\\d{2}-\\d{2}-\\d{3})\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_pl"},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"pl": ["nip", "numer identyfikacji podatkowej", "vat", "podatnik"], "en": ["vat", "vat number", "tax id"]}},
+      "languages": ["pl", "en"],
+      "tags": ["company", "person", "vat"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 2: 10 digits (VAT prefix PL), weights 6,5,7,2,3,4,5,6,7, sum mod 11 equal to the last digit (10 is invalid); written plain or grouped 3-3-2-2 or 3-2-2-3 (example 'PL 8567346215'). The check is vat_pl, shared with eu.vat.pl. Medium: the bare 10 digit form is common in order numbers.",
+      "vectors": {
+        "valid": ["8567346215", "PL 8567346215", "856-734-62-15", "PL8760796747"],
+        "invalid": ["8567346216", "PL8567346216", "856734621"],
+        "text": [
+          {"in": "NIP: 856-734-62-15 na fakturze", "out": "NIP: <VAT_1> na fakturze"},
+          {"in": "Zamówienie 8567346216 wysłane", "out": null},
+          {"in": "Termin 2026-11-28 oraz 28.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "pl.regon",
+      "country": "PL",
+      "category": "COMPANY_ID",
+      "title": {"en": "Polish business register number (REGON)", "pl": "REGON"},
+      "pattern": "\\b(?:\\d{9}|\\d{14})\\b",
+      "normalize": "digits",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"pl": ["regon", "numer regon", "rejestr gospodarki narodowej"], "en": ["business register number", "company register number"]}},
+      "languages": ["pl", "en"],
+      "tags": ["company", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "REGON has 9 digits (entity) or 14 digits (local unit); catalog example 123456785. 02 does not describe the check, so it is format only and low: context is required.",
+      "vectors": {
+        "valid": ["123456785", "12345678512347", "000123456"],
+        "invalid": ["12345678", "1234567851", "12345678512", "12345678A"],
+        "text": [
+          {"in": "Zamówienie 123456785 wysłane", "out": null},
+          {"in": "Wersja 2.11.2026 z dnia 28.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "pl.krs",
+      "country": "PL",
+      "category": "COMPANY_ID",
+      "title": {"en": "Polish court register number (KRS)", "pl": "Numer KRS"},
+      "pattern": "\\b\\d{10}\\b",
+      "normalize": "digits",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"pl": ["krs", "numer krs", "krajowy rejestr sądowy"], "en": ["court register", "company register"]}},
+      "languages": ["pl", "en"],
+      "tags": ["company", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 5 (company registers): 10 digits, usually with leading zeros. No check is known, so format only and low: context is required.",
+      "vectors": {
+        "valid": ["0000123456", "0000654321", "0000000001"],
+        "invalid": ["000012345", "00001234567", "KRS0000123"],
+        "text": [
+          {"in": "Zamówienie 0000123456 wysłane", "out": null},
+          {"in": "Wersja 2.11.2026 oraz 20261128", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "pl.id_card",
+      "country": "PL",
+      "category": "DOCUMENT",
+      "title": {"en": "Polish ID card number", "pl": "Numer dowodu osobistego"},
+      "pattern": "\\b[A-Z]{3}[ -]?\\d{6}\\b",
+      "normalize": "alnum_upper",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"pl": ["dowód osobisty", "numer dowodu", "seria i numer", "dowód tożsamości"], "en": ["id card", "id card number", "identity card"]}},
+      "languages": ["pl", "en"],
+      "tags": ["person", "id", "hr"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 5 (High, documents): 3 letters and 6 digits, the first digit being a check digit. The check weights are not in the research, so format only and low: context is required.",
+      "vectors": {
+        "valid": ["ABA300000", "ABA 300000", "XYZ-123456"],
+        "invalid": ["AB300000", "ABA30000", "aba300000"],
+        "text": [
+          {"in": "Zamówienie ABA300000 wysłane", "out": null},
+          {"in": "Wersja ABC202611 z 28.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "pl.passport",
+      "country": "PL",
+      "category": "DOCUMENT",
+      "title": {"en": "Polish passport number", "pl": "Numer paszportu"},
+      "pattern": "\\b[A-Z]{2}\\d{7}\\b",
+      "normalize": "alnum_upper",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"pl": ["paszport", "numer paszportu", "nr paszportu"], "en": ["passport", "passport number"]}},
+      "languages": ["pl", "en"],
+      "tags": ["person", "id", "hr"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 5 (documents): 2 letters and 7 digits, shape not verified from an official source. Context only.",
+      "vectors": {
+        "valid": ["EA1234567", "ZS0123456", "AB7654321"],
+        "invalid": ["E1234567", "EA123456", "ea1234567", "EA12345678"],
+        "text": [
+          {"in": "Zamówienie EA1234567 wysłane", "out": null},
+          {"in": "Wersja AB2026112 z 28.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}

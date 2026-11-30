@@ -22,6 +22,19 @@ type CompileOptions struct {
 	// Countries are the selected ISO country codes. Only PhoneRule uses them for now: with none, the phone
 	// rule keeps its default 8 to 15 digit check.
 	Countries []string
+	// Builtins are the names of the enabled built-in rules. CompilePack skips a spec whose BuiltinAlias is in
+	// the list; with none every spec compiles.
+	Builtins []string
+}
+
+// isBuiltinName reports whether name is a built-in rule (checked for builtin_alias).
+func isBuiltinName(name string) bool {
+	for _, r := range rules.Builtin() {
+		if r.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 // PhoneRule returns the built-in phone rule for the compile options: the default rule when no country is
@@ -72,16 +85,20 @@ func Compile(s Spec, opts CompileOptions) (rules.Rule, error) {
 		Label:     label,
 		Re:        b.re,
 		Keep:      keep,
-		Prefilter: rules.PrefilterFromPattern(s.Pattern),
+		Prefilter: prefilterFor(s.Pattern),
 		Spec:      info,
 	}, nil
 }
 
-// CompilePack compiles every spec of a pack in file order. Specs that fail are reported and left out.
+// CompilePack compiles every spec of a pack in file order. Specs that fail are reported and left out; so are
+// specs whose BuiltinAlias is in opts.Builtins.
 func CompilePack(p Pack, opts CompileOptions) ([]rules.Rule, []error) {
 	var out []rules.Rule
 	var errs []error
 	for _, s := range p.Specs {
+		if s.BuiltinAlias != "" && contains(opts.Builtins, s.BuiltinAlias) {
+			continue
+		}
 		r, err := Compile(s, opts)
 		if err != nil {
 			errs = append(errs, err)
@@ -90,6 +107,15 @@ func CompilePack(p Pack, opts CompileOptions) ([]rules.Rule, []error) {
 		out = append(out, r)
 	}
 	return out, errs
+}
+
+func contains(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
 }
 
 // built is the compiled form of a spec, before the confidence gate.
