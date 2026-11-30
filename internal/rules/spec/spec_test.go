@@ -150,3 +150,41 @@ func TestHighNeedsNoContextOrNegatives(t *testing.T) {
 		t.Fatalf("high spec rejected: %v", errs)
 	}
 }
+
+// TestReviewedSourcesDefaultOff: the optional pack and spec fields (eu03a) are loaded and kept, and bad
+// sources are reported. Packs without them stay valid (TestGoodPack).
+func TestReviewedSourcesDefaultOff(t *testing.T) {
+	p := load(t, strings.Replace(goodPack, `"default_action": "placeholder",`, `"default_action": "placeholder", "reviewed": true, "default_off": true,`, 1))
+	if !p.Specs[0].Reviewed || !p.Specs[0].DefaultOff || p.Specs[1].Reviewed || p.Specs[1].DefaultOff {
+		t.Errorf("spec flags not kept: %+v", p.Specs)
+	}
+	if errs := Validate(p); len(errs) != 0 {
+		t.Fatalf("rejected: %v", errs)
+	}
+
+	withSources := func(src string) string {
+		return strings.Replace(goodPack, `"requires": ["eu-core"],`, `"requires": ["eu-core"], `+src+`,`, 1)
+	}
+	good := load(t, withSources(`"reviewed": false, "sources": [{"url": "https://example.org/a", "accessed": "2026-11-30"}, {"url": "https://example.org/b"}]`))
+	if good.Reviewed || len(good.Sources) != 2 || good.Sources[0].Accessed != "2026-11-30" || good.Sources[1].Accessed != "" {
+		t.Errorf("pack fields not kept: %+v", good)
+	}
+	if errs := Validate(good); len(errs) != 0 {
+		t.Fatalf("rejected: %v", errs)
+	}
+
+	for name, src := range map[string]string{
+		"no url":     `{"accessed": "2026-11-30"}`,
+		"blank url":  `{"url": " "}`,
+		"bad date":   `{"url": "https://example.org/a", "accessed": "30.11.2026"}`,
+		"not a date": `{"url": "https://example.org/a", "accessed": "2026-13-40"}`,
+	} {
+		bad := load(t, withSources(`"sources": [`+src+`]`))
+		if errs := Validate(bad); len(errs) != 1 || !strings.Contains(errs[0].Error(), "sources[0]") {
+			t.Errorf("%s: errors = %v", name, errs)
+		}
+	}
+	if _, err := LoadPack(strings.NewReader(withSources(`"sources": [{"url": "u", "note": "x"}]`))); err == nil {
+		t.Error("unknown source field accepted")
+	}
+}

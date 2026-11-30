@@ -12,6 +12,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"time"
 
 	"hyshys/internal/rules/validators"
 )
@@ -36,7 +37,12 @@ type Spec struct {
 	Tags          []string          `json:"tags,omitempty"`
 	DefaultAction string            `json:"default_action,omitempty"`
 	Notes         string            `json:"notes,omitempty"`
-	Vectors       Vectors           `json:"vectors"`
+	// Reviewed is false (or absent) until the spec has been checked by a native speaker and against the
+	// official documents. DefaultOff marks a spec that a profile should leave off unless asked. Both are only
+	// kept: the compiler and the engine do not read them (eu05a decides what profiles do).
+	Reviewed   bool    `json:"reviewed,omitempty"`
+	DefaultOff bool    `json:"default_off,omitempty"`
+	Vectors    Vectors `json:"vectors"`
 }
 
 // ValidatorRef names a registered validator and its parameters.
@@ -79,7 +85,18 @@ type Pack struct {
 	Countries []string          `json:"countries,omitempty"`
 	Languages []string          `json:"languages,omitempty"`
 	Requires  []string          `json:"requires,omitempty"`
-	Specs     []Spec            `json:"specs"`
+	// Reviewed: the whole pack has been reviewed. Sources: the official pages the specs were written from.
+	// Both are only kept (eu05a decides what packs and profiles do with them).
+	Reviewed bool     `json:"reviewed,omitempty"`
+	Sources  []Source `json:"sources,omitempty"`
+	Specs    []Spec   `json:"specs"`
+}
+
+// Source is a page a pack was written from. Accessed ("YYYY-MM-DD") is given only for pages that were
+// actually opened.
+type Source struct {
+	URL      string `json:"url"`
+	Accessed string `json:"accessed,omitempty"`
 }
 
 // Minimum vector counts (01-concept section 6).
@@ -147,6 +164,16 @@ func Validate(p Pack) []error {
 	}
 	if !packKinds[p.Kind] {
 		add("pack %q: unknown kind %q", p.Pack, p.Kind)
+	}
+	for i, src := range p.Sources {
+		if strings.TrimSpace(src.URL) == "" {
+			add("pack %q: sources[%d]: url is required", p.Pack, i)
+		}
+		if src.Accessed != "" {
+			if _, err := time.Parse("2006-01-02", src.Accessed); err != nil {
+				add("pack %q: sources[%d]: accessed %q must be a date YYYY-MM-DD", p.Pack, i, src.Accessed)
+			}
+		}
 	}
 	seen := map[string]bool{}
 	for i := range p.Specs {

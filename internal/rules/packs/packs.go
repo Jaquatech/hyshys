@@ -1,6 +1,7 @@
 // Package packs embeds the rule packs (JSON, see internal/rules/spec) that ship inside the binary.
-// example-core.json only exercises the pipeline (eu03a replaces it); eu-core.json is the cross-border pack
-// (VAT numbers, EORI, LEI, SEPA creditor id, RF reference, BIC).
+// example-core.json only exercises the pipeline (fi.alv, until eu03b); eu-core.json is the cross-border pack
+// (VAT numbers, EORI, LEI, SEPA creditor id, RF reference, BIC); country-de/fr/nl/es.json are the country
+// packs of eu03a (all unreviewed).
 package packs
 
 import (
@@ -29,8 +30,7 @@ func Embedded() ([]spec.Pack, error) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	// The pipeline test pack comes first (internal/ruleset tests take the first pack); the rest by name.
-	// eu03a removes example-core.json and with it this rule.
+	// The pipeline test pack comes first; the rest by name. eu03b removes example-core.json and with it this rule.
 	sort.SliceStable(names, func(i, j int) bool {
 		ei, ej := names[i] == examplePack, names[j] == examplePack
 		if ei != ej {

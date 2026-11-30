@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "pack": "country-es",
+  "version": "0.1.0",
+  "title": {"en": "Spain", "es": "España"},
+  "kind": "country",
+  "countries": ["ES"],
+  "languages": ["es", "en"],
+  "reviewed": false,
+  "sources": [
+    {"url": "https://taxation-customs.ec.europa.eu/online-services/online-services-and-databases-taxation/taxpayer-identification-number-tin_en"},
+    {"url": "https://www.douane.gouv.fr/sites/default/files/2021-02/02/VIES_Structure_des_identifiants_TVA_DEB_2021.pdf"}
+  ],
+  "specs": [
+    {
+      "schema": 1,
+      "id": "es.dni",
+      "country": "ES",
+      "category": "NATIONAL_ID",
+      "title": {"en": "Spanish DNI", "es": "DNI"},
+      "pattern": "\\b\\d{8}[- ]?[A-HJ-NP-TV-Z]\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "check_letter_table", "params": {"modulus": 23, "table": "TRWAGMYFPDXBNJZSQVHLCKE", "length": 9}},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"es": ["dni", "documento nacional de identidad"], "en": ["national id"]}},
+      "languages": ["es", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "notes": "8 digits + check letter, letter = 'TRWAGMYFPDXBNJZSQVHLCKE'[n mod 23]",
+      "vectors": {
+        "valid": ["54362315-K", "54362315K", "12345678Z"],
+        "invalid": ["54362315-A", "5436231-K", "00000000-T"],
+        "text": [
+          {"in": "Mi DNI es 54362315-K, gracias", "out": "Mi DNI es <NATIONAL_ID_1>, gracias"},
+          {"in": "Referencia 54362315A del pedido", "out": null},
+          {"in": "Pedido 54362315 enviado", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "es.nie",
+      "country": "ES",
+      "category": "NATIONAL_ID",
+      "title": {"en": "Spanish foreigner number (NIE)", "es": "Número de Identidad de Extranjero (NIE)"},
+      "pattern": "(?i)\\b[XYZ][- ]?\\d{7}[- ]?[A-Z]\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_es"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"es": ["nie", "número de identidad de extranjero", "extranjero", "tarjeta de residencia"], "en": ["foreigner number", "foreigner id"]}},
+      "languages": ["es", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "X, Y or Z, 7 digits and a check letter (02 section 2): X, Y, Z count as 0, 1, 2 in front of the digits, letter = 'TRWAGMYFPDXBNJZSQVHLCKE'[n mod 23]. The check is the NIE branch of vat_es.",
+      "vectors": {
+        "valid": ["X2482300W", "x-2482300w", "Y1234567X", "Z1234567R"],
+        "invalid": ["X2482300A", "X248230W", "X2482300T", "A2482300W"],
+        "text": [
+          {"in": "Mi NIE es X-2482300W, gracias", "out": "Mi NIE es <NATIONAL_ID_1>, gracias"},
+          {"in": "Referencia X2482300A del pedido", "out": null},
+          {"in": "Versión X1234567 del 28/11/2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "es.nif",
+      "country": "ES",
+      "category": "VAT",
+      "title": {"en": "Spanish tax number with the ES prefix (NIF-IVA)", "es": "NIF-IVA"},
+      "pattern": "\\b(?:ES[ -]?[A-Z0-9][ -]?\\d{7}[ -]?[A-Z0-9]|[KLM]\\d{7}[A-Z0-9])\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_es"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"es": ["nif", "nif-iva", "iva", "número de identificación fiscal"], "en": ["vat", "vat number", "tax id"]}},
+      "languages": ["es", "en"],
+      "tags": ["person", "company", "vat"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "ES + 9 characters (VIES structure; catalog examples 'ES B-58378431', '54362315K'), or the K, L, M form without the prefix. The check is vat_es (shared with eu.vat.es): DNI and NIE letters, K L M letters, company check by type. Numbers without the prefix are es.dni, es.nie and es.cif.",
+      "vectors": {
+        "valid": ["ES54362315K", "ES B-58378431", "ESA58818501", "ESD4384573D"],
+        "invalid": ["ESA58818502", "ES54362315A", "ESA5881850"],
+        "text": [
+          {"in": "NIF-IVA ES B-58378431 en la factura", "out": "NIF-IVA <VAT_1> en la factura"},
+          {"in": "Referencia A58818502 incorrecta", "out": null},
+          {"in": "Factura ESA58818502 anulada", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "es.cif",
+      "country": "ES",
+      "category": "COMPANY_ID",
+      "title": {"en": "Spanish company tax number (CIF)", "es": "Código de Identificación Fiscal (CIF)"},
+      "pattern": "\\b[ABCDEFGHJNPQRSUVW][- ]?\\d{7}[- ]?[0-9A-J]\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_es"},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"es": ["cif", "código de identificación fiscal", "nif de la empresa", "razón social"], "en": ["company tax id", "cif", "vat"]}},
+      "languages": ["es", "en"],
+      "tags": ["company", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "A letter for the company type, 7 digits and a check that is a digit or a letter by type (02 section 2 lists the CIF as not yet verified from an official source; the check is the company branch of vat_es from eu02b, shared with eu.vat.es, and passes the catalog example J99216582). Medium: a letter and 8 digits with a check is common in order numbers.",
+      "vectors": {
+        "valid": ["J99216582", "B64717838", "A58818501", "B-58378431"],
+        "invalid": ["J99216583", "J9921658", "B64717839"],
+        "text": [
+          {"in": "El CIF de la empresa es B64717838, gracias", "out": "El CIF de la empresa es <COMPANY_ID_1>, gracias"},
+          {"in": "Pedido B64717839 enviado", "out": null},
+          {"in": "Teléfono +34 612 345 678 y versión 2.1.0 del 28/11/2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "es.nuss",
+      "country": "ES",
+      "category": "SOCIAL_SECURITY",
+      "title": {"en": "Spanish social security number (NUSS)", "es": "Número de la Seguridad Social (NUSS)"},
+      "pattern": "\\b\\d{2}[/ -]?\\d{8}[/ -]?\\d{2}\\b",
+      "normalize": "digits",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"es": ["seguridad social", "número de afiliación", "afiliación", "nuss", "nº ss"], "en": ["social security number", "social security"]}},
+      "languages": ["es", "en"],
+      "tags": ["person", "id", "hr"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 5 (gap, High). 12 digits: province, 8 digit number, 2 control digits. The control rule was not verified from an official source, so format only and low: context is required.",
+      "vectors": {
+        "valid": ["281234567840", "28/12345678/40", "28 12345678 40"],
+        "invalid": ["28123456784", "2812345678400", "28/1234567/840"],
+        "text": [
+          {"in": "Pedido 281234567840 enviado", "out": null},
+          {"in": "Ref. 20261128 versión 2.1 del 28/11/2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "es.ccc",
+      "country": "ES",
+      "category": "BANK",
+      "title": {"en": "Spanish bank account code (CCC)", "es": "Código Cuenta Cliente (CCC)"},
+      "pattern": "\\b\\d{4}[ -]?\\d{4}[ -]?\\d{2}[ -]?\\d{10}\\b",
+      "normalize": "digits",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"es": ["ccc", "código cuenta cliente", "cuenta bancaria", "número de cuenta", "cuenta corriente"], "en": ["bank account", "account number"]}},
+      "languages": ["es", "en"],
+      "tags": ["finance"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "20 digits: bank 4, branch 4, 2 check digits, account 10 (02 section 6 example '1234-1234-16 1234567890'). The check digits are not described in the research, so format only and low. The built-in IBAN rule runs first and takes the full ES IBAN.",
+      "vectors": {
+        "valid": ["1234-1234-16 1234567890", "12341234161234567890", "1234 1234 16 1234567890"],
+        "invalid": ["1234-1234-16 123456789", "1234-1234-1612345678901", "12341234"],
+        "text": [
+          {"in": "Pedido 12341234161234567890 enviado", "out": null},
+          {"in": "Teléfono 912 345 678 y fecha 28/11/2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "es.passport",
+      "country": "ES",
+      "category": "DOCUMENT",
+      "title": {"en": "Spanish passport number", "es": "Número de pasaporte"},
+      "pattern": "\\b[A-Z]{3}\\d{6}\\b",
+      "normalize": "alnum_upper",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"es": ["pasaporte", "número de pasaporte", "nº de pasaporte"], "en": ["passport", "passport number"]}},
+      "languages": ["es", "en"],
+      "tags": ["person", "id", "hr"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 5 (medium gap): 3 letters and 6 digits, shape not verified from an official source. Context only.",
+      "vectors": {
+        "valid": ["PAB123456", "XDA987654", "AAA000001"],
+        "invalid": ["PA123456", "PAB12345", "pab123456", "PAB1234567"],
+        "text": [
+          {"in": "Pedido PAB123456 enviado", "out": null},
+          {"in": "Versión ABC202611 del 28/11/2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}

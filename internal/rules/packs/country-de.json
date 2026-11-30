@@ -1,0 +1,222 @@
+{
+  "schema": 1,
+  "pack": "country-de",
+  "version": "0.1.0",
+  "title": {"en": "Germany", "de": "Deutschland"},
+  "kind": "country",
+  "countries": ["DE"],
+  "languages": ["de", "en"],
+  "reviewed": false,
+  "sources": [
+    {"url": "https://taxation-customs.ec.europa.eu/online-services/online-services-and-databases-taxation/taxpayer-identification-number-tin_en"},
+    {"url": "https://www.douane.gouv.fr/sites/default/files/2021-02/02/VIES_Structure_des_identifiants_TVA_DEB_2021.pdf"}
+  ],
+  "specs": [
+    {
+      "schema": 1,
+      "id": "de.vat",
+      "country": "DE",
+      "category": "VAT",
+      "title": {"en": "German VAT number (USt-IdNr.)", "de": "Umsatzsteuer-Identifikationsnummer"},
+      "pattern": "\\bDE[ .]?\\d{3}[ ,.]?\\d{3}[ ,.]?\\d{3}\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_de"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"de": ["ust-idnr", "ust-id", "umsatzsteuer-identifikationsnummer", "umsatzsteuer-id"], "en": ["vat", "vat number"]}},
+      "languages": ["de", "en"],
+      "tags": ["company", "vat"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "DE + 9 digits, printed with spaces, dots or commas in groups of three (VIES structure, 02 section 6 example 'DE 136,695 976'); the last digit is the ISO 7064 MOD 11,10 check digit of the first 8 (validator vat_de, shared with eu.vat.de). The prefix is required.",
+      "vectors": {
+        "valid": ["DE136695976", "DE 136695976", "DE 136,695 976"],
+        "invalid": ["DE136695977", "DE13669597", "DE000000000"],
+        "text": [
+          {"in": "USt-IdNr. DE 136,695 976 auf der Rechnung", "out": "USt-IdNr. <VAT_1> auf der Rechnung"},
+          {"in": "Referenz 136695977 ist falsch", "out": null},
+          {"in": "Rechnung DE136695977 wurde storniert", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "de.idnr",
+      "country": "DE",
+      "category": "TAX_ID_PERSON",
+      "title": {"en": "German tax identification number (IdNr)", "de": "Steuerliche Identifikationsnummer"},
+      "pattern": "\\b[1-9]\\d ?\\d{3} ?\\d{3} ?\\d{3}\\b",
+      "normalize": "digits",
+      "validator": {"name": "de_idnr"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"de": ["steuer-id", "steueridentifikationsnummer", "steuerliche identifikationsnummer", "identifikationsnummer", "idnr"], "en": ["tax id", "tax identification number", "tin"]}},
+      "languages": ["de", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "11 digits, the first not 0 (02 section 2). ISO 7064 MOD 11,10 check digit over the first 10, and in the first 10 digits exactly one digit appears two or three times, every other at most once (validator de_idnr). Printed as 11 digits or 2-3-3-3.",
+      "vectors": {
+        "valid": ["36574261809", "36 574 261 809", "52854536106"],
+        "invalid": ["36574261808", "3657426180", "11111111111", "12345678901"],
+        "text": [
+          {"in": "Meine Steuer-ID ist 36 574 261 809, danke", "out": "Meine Steuer-ID ist <TAX_ID_PERSON_1>, danke"},
+          {"in": "Bestellnummer 36574261808 wurde versandt", "out": null},
+          {"in": "Hotline 49151123456 erreichbar", "out": null},
+          {"in": "Termin am 28.11.2026 und 2026-11-28, Version 2.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "de.rvnr",
+      "country": "DE",
+      "category": "SOCIAL_SECURITY",
+      "title": {"en": "German pension insurance number", "de": "Rentenversicherungsnummer"},
+      "pattern": "\\b\\d{2} ?\\d{6} ?[A-Z] ?\\d{3}\\b",
+      "normalize": "alnum_upper",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"de": ["rentenversicherungsnummer", "versicherungsnummer", "sozialversicherungsnummer", "rv-nummer", "sv-nummer"], "en": ["pension insurance number", "social security number"]}},
+      "languages": ["de", "en"],
+      "tags": ["person", "id", "hr"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "12 characters with a letter (02 section 5, gap, High). The check digit and the layout of the parts were not verified from an official source, so the spec is format only: 2 digits, 6 digits, a capital letter, 3 digits. Context only.",
+      "vectors": {
+        "valid": ["12010199A123", "12 010199 A 123", "65180588W004"],
+        "invalid": ["1201019A123", "12010199123", "12 010199 a 123"],
+        "text": [
+          {"in": "Auftrag AB-2026-11-28 liegt vor", "out": null},
+          {"in": "Version 1.2.3-rc1 und Termin 28.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "de.handelsregister",
+      "country": "DE",
+      "category": "COMPANY_ID",
+      "title": {"en": "German commercial register number", "de": "Handelsregisternummer"},
+      "pattern": "[A-ZÄÖÜ][\\p{L}./-]*(?: [A-ZÄÖÜ][\\p{L}./-]*){0,2}[ ,]+(?:HR[AB]|GnR|VR|PR) ?\\d{1,6}\\b",
+      "normalize": "none",
+      "confidence": "low",
+      "context": {"window": 64, "keywords": {"de": ["handelsregister", "amtsgericht", "registergericht", "eingetragen"], "en": ["commercial register", "register court", "registered"]}},
+      "languages": ["de", "en"],
+      "tags": ["company"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "Court name, register type HRA or HRB (also GnR, VR, PR as in the catalog example 'Frankfurt/Oder GnR 11223') and a number of up to 6 digits (02 section 6). There is no check digit, so the spec is format only and low; the task asked for medium, which the format rules only allow with a validator.",
+      "vectors": {
+        "valid": ["Aachen HRA 11223", "Frankfurt/Oder GnR 11223", "Amtsgericht München HRB 123456"],
+        "invalid": ["Aachen HRC 11223", "HRB 11223", "aachen HRA 11223", "Aachen HRA"],
+        "text": [
+          {"in": "Bestellung HRB-2026 vom 28.11.2026", "out": null},
+          {"in": "Version 2.1 HRA nicht gefunden", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "de.stnr",
+      "country": "DE",
+      "category": "TAX_ID_PERSON",
+      "title": {"en": "German tax number (Steuernummer)", "de": "Steuernummer"},
+      "pattern": "\\b(?:\\d{2,3}/\\d{3,4}/\\d{4,5}(?: \\d)?|\\d{13})\\b",
+      "normalize": "digits",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"de": ["steuernummer", "st.-nr", "steuer-nr", "finanzamt"], "en": ["tax number", "tax no"]}},
+      "languages": ["de", "en"],
+      "tags": ["person", "company", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "Format differs per Land (02 section 6 examples '181/815/0815 5', '201/123/12340' and the 13-digit form '4151081508156'). No algorithm is described in the research or verified from the Commission's TIN page, so format only and low (the task asked for medium, which needs a validator). 13 digit numbers are common, so context is the only protection.",
+      "vectors": {
+        "valid": ["181/815/0815 5", "201/123/12340", "4151081508156"],
+        "invalid": ["181/815", "12/345/678", "12345678901", "2026-11-28"],
+        "text": [
+          {"in": "Bestellnummer 1700000000000 aus dem Shop", "out": null},
+          {"in": "Termin am 28.11.2026, Version 2.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "de.leitweg",
+      "country": "DE",
+      "category": "OTHER",
+      "label": "LEITWEG_ID",
+      "title": {"en": "Leitweg-ID (e-invoice routing id)", "de": "Leitweg-ID"},
+      "pattern": "\\b\\d{2,12}(?:-[A-Za-z0-9]{1,30})?-\\d{2}\\b",
+      "normalize": "none",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"de": ["leitweg-id", "leitweg", "käuferreferenz", "xrechnung"], "en": ["leitweg id", "buyer reference", "routing id"]}},
+      "languages": ["de", "en"],
+      "tags": ["company", "invoice"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "Buyer reference of German e-invoices (02 section 6 example '991-03730-19'). The check digits were not verified from an official source, so format only and low. Dates such as 2026-11-28 fit the shape, so the keyword is required.",
+      "vectors": {
+        "valid": ["991-03730-19", "04-12345-67", "99103730-19"],
+        "invalid": ["991-03730-1", "9-03730-19", "991_03730_19"],
+        "text": [
+          {"in": "Bestellung 2026-11-28 liegt vor", "out": null},
+          {"in": "Telefon 0151-123456-78 erreichbar", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "de.id_card",
+      "country": "DE",
+      "category": "DOCUMENT",
+      "title": {"en": "German identity card number", "de": "Personalausweisnummer"},
+      "pattern": "\\b[CFGHJKLMNPRTVWXYZ0-9]{9}\\d?\\b",
+      "normalize": "alnum_upper",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"de": ["personalausweis", "personalausweisnummer", "ausweisnummer", "ausweis-nr"], "en": ["id card", "identity card", "id card number"]}},
+      "languages": ["de", "en"],
+      "tags": ["person", "id", "hr"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 5 (gap, High): context only. 9 characters from the ICAO set (digits and the letters CFGHJKLMNPRTVWXYZ) and an optional check digit; shape not verified from an official source. Same characters as de.passport, told apart by the keywords.",
+      "vectors": {
+        "valid": ["L01X00T47", "L01X00T471", "C01X0006H1"],
+        "invalid": ["L01X00T4", "A01X00T47", "L01X00T471X"],
+        "text": [
+          {"in": "Bestellnummer 123456789 wurde versandt", "out": null},
+          {"in": "Version 2026-11-28 vom 28.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "de.passport",
+      "country": "DE",
+      "category": "DOCUMENT",
+      "title": {"en": "German passport number", "de": "Reisepassnummer"},
+      "pattern": "\\b[CFGHJKLMNPRTVWXYZ0-9]{9}\\b",
+      "normalize": "alnum_upper",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"de": ["reisepass", "reisepassnummer", "passnummer"], "en": ["passport", "passport number"]}},
+      "languages": ["de", "en"],
+      "tags": ["person", "id", "hr"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "02 section 5 (gap, High): context only. 9 characters from the ICAO set (digits and the letters CFGHJKLMNPRTVWXYZ); shape not verified from an official source.",
+      "vectors": {
+        "valid": ["C01X00T47", "L01X00T47", "CF0123456"],
+        "invalid": ["C01X00T4", "A01X00T47", "C01X00T471"],
+        "text": [
+          {"in": "Bestellnummer 123456789 wurde versandt", "out": null},
+          {"in": "Telefon 030 12345678 und Termin 28.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}

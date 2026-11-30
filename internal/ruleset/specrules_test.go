@@ -15,11 +15,26 @@ func exampleRules(t *testing.T) []rules.Rule {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rs, errs := spec.CompilePack(ps[0], spec.CompileOptions{Sensitivity: spec.SensitivityStrict})
-	if len(errs) > 0 {
-		t.Fatal(errs)
+	// nl.bsn, es.dni and fi.alv, in this order (they moved from example-core to the country packs in eu03a).
+	var out []rules.Rule
+	for _, id := range []string{"nl.bsn", "es.dni", "fi.alv"} {
+		for _, p := range ps {
+			for _, s := range p.Specs {
+				if s.ID != id {
+					continue
+				}
+				r, err := spec.Compile(s, spec.CompileOptions{Sensitivity: spec.SensitivityStrict})
+				if err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, r)
+			}
+		}
 	}
-	return rs
+	if len(out) != 3 {
+		t.Fatalf("found %d of nl.bsn, es.dni, fi.alv", len(out))
+	}
+	return out
 }
 
 func TestAddSpecRulesGoBeforeNameOrgPhone(t *testing.T) {
