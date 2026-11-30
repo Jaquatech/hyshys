@@ -65,9 +65,14 @@ func TestHandler(t *testing.T) {
 
 	origVersion := Version
 	origBuildInfo := readBuildInfo
+	origGetwd := getwd
+	empty := t.TempDir()
+	getwd = func() (string, error) { return empty, nil }
 	t.Cleanup(func() {
 		Version = origVersion
 		readBuildInfo = origBuildInfo
+		getwd = origGetwd
+		resetForTest()
 	})
 
 	for _, tt := range tests {
@@ -77,6 +82,7 @@ func TestHandler(t *testing.T) {
 				Version = *tt.override
 			}
 			readBuildInfo = tt.buildInfo
+			resetForTest()
 
 			req := httptest.NewRequest(http.MethodGet, "/version", nil)
 			rec := httptest.NewRecorder()
