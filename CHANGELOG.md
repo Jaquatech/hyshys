@@ -5,6 +5,10 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The built-in `phone` rule no longer masks digit runs inside hex words of 16+ characters (hashes, trace ids), UUIDs, or written dates (`05.12.2022`, `2024-11-18 22`); a number next to a hash or UUID is still masked, and a `+` number is never changed.
+
 ### Added
 
 - Evaluation harness (eu10, `research/europe/07-evaluation.md`): `cmd/evalgen` writes synthetic corpora to `testdata/eu/` (positives per country in the country's language with at least 5 templates, digit negatives, noise, generated confusions next to the handwritten `confusions/seed.jsonl`; deterministic with `-seed`, about 1 MB). Values come from the validators' generators, laid out like the spec's valid vectors; format-only specs use valid vectors. `internal/rules/eval` runs `Find` for a profile and scores exact and relaxed precision, recall and F1 per rule, spec and label, `context_rejected`, a country x category coverage matrix, the false positive rate per 10,000 words on noise and the confusions. The 07 targets are assertions in `go test ./internal/rules/eval/` (skipped with `-short`) against `testdata/eu/baseline.json`, which lists the misses of today (a miss not listed, or a listed one that got worse, fails). `cmd/hyshys-eval` prints the tables, `-write` writes `testdata/eu/eval-report.json` and `docs/EVAL_EU.md`, `-explain SPEC` shows missed positives and false positives. No NER tier yet (no `-ner-url`, `-compare`). Measures only: no detector, pack or validator changed.

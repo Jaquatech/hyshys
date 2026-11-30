@@ -22,7 +22,8 @@ type Rule struct {
 	Keep      func(match string) bool
 	Prefilter func(text string) bool
 	// Finder, when set, finds the candidate spans instead of Re (Group 0, no Anchor): [start, end] byte offsets,
-	// ascending and not overlapping. Re then describes the same matches and is the reference in tests.
+	// ascending and not overlapping. Re then describes the same matches and is the reference in tests; the phone
+	// rule's Finder only narrows or splits Re's matches (hex words, UUIDs), see phone.go.
 	Finder func(text string) [][]int
 	// Desc, when set, is shown instead of Re's text in the built-in rule list (for rules whose regex is huge).
 	Desc    string
@@ -308,18 +309,10 @@ func Builtin() []Rule {
 		{
 			Name:      "phone",
 			Label:     "PHONE",
-			Re:        regexp.MustCompile(`\+?\d[\d ().\-]{5,}\d`),
+			Re:        phoneRe,
+			Finder:    findPhones,
 			Prefilter: prefilterPhone,
-			Keep: func(match string) bool {
-				digits := 0
-				for i := 0; i < len(match); i++ {
-					if match[i] >= '0' && match[i] <= '9' {
-						digits++
-					}
-				}
-				// At least 8 digits: short references such as 2024-118 are not phone numbers.
-				return digits >= 8 && digits <= 15 && !isoDate.MatchString(match)
-			},
+			Keep:      keepPhone,
 		},
 	}
 }
