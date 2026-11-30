@@ -1281,8 +1281,8 @@
         "matches": 0,
         "tp_exact": 0,
         "tp_relaxed": 0,
-        "hard_neg_fp": 252,
-        "noise_fp": 116,
+        "hard_neg_fp": 222,
+        "noise_fp": 46,
         "context_rejected": 0,
         "context_rejected_positives": 0,
         "precision_exact": 1,
@@ -3751,21 +3751,21 @@
     "digits": {
       "docs": 387,
       "words": 3169,
-      "false_positives": 261,
-      "fp_per_10000_words": 823.6036604607132,
+      "false_positives": 231,
+      "fp_per_10000_words": 728.9365730514357,
       "by_rule": {
         "card": 7,
         "ipv4": 2,
-        "phone": 252
+        "phone": 222
       },
       "allowed": 24
     },
     "noise": {
       "words": 12018,
-      "false_positives": 116,
-      "fp_per_10000_words": 96.5218838409053,
+      "false_positives": 46,
+      "fp_per_10000_words": 38.2759194541521,
       "by_rule": {
-        "phone": 116
+        "phone": 46
       }
     },
     "confusions": [
@@ -3988,7 +3988,7 @@
   "checks": [
     {
       "key": "noise_fp_per_10000_words",
-      "value": 96.5219,
+      "value": 38.2759,
       "target": 1,
       "op": "\u003c",
       "pass": false

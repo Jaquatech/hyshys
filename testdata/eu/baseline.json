@@ -5,7 +5,7 @@
   "misses": [
     {
       "key": "noise_fp_per_10000_words",
-      "value": 96.5219,
+      "value": 38.2759,
       "target": 1,
       "op": "\u003c"
     },
