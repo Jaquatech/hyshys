@@ -49,10 +49,10 @@ func PhoneRule(opts CompileOptions) (rules.Rule, error) {
 // pattern (nil when none can be derived). Compile does not run Validate; it reports a bad pattern, an
 // unknown validator or bad parameters.
 //
-// Context matching is task eu04 and is not done here. Until it lands the confidence decides alone: a high
-// rule keeps every match that passes its validator; a medium rule keeps those only when Sensitivity is
-// "strict" (strict accepts medium without context); a low rule keeps nothing, since it needs context
-// whatever the profile. Once eu04 exists, medium and low will also accept a match with a keyword in its window.
+// Keep is the validator alone. The context decision is Rule.Context, applied after Keep, from the spec's
+// confidence and the sensitivity (see gateFor in context.go): high always matches; medium matches without
+// context in strict, else needs a keyword or field name (two keywords in quiet); low needs context, and is off
+// in quiet (the regex never runs).
 func Compile(s Spec, opts CompileOptions) (rules.Rule, error) {
 	switch opts.Sensitivity {
 	case "", SensitivityStrict, SensitivityBalanced, SensitivityQuiet:
@@ -64,12 +64,14 @@ func Compile(s Spec, opts CompileOptions) (rules.Rule, error) {
 		return rules.Rule{}, fmt.Errorf("%s: %w", s.ID, err)
 	}
 
-	keep := b.accepts
+	g := gateFor(s.Confidence, opts.Sensitivity)
+	prefilter := prefilterFor(s.Pattern)
+	var ctx func(text string, start, end int) (bool, rules.Why)
 	switch {
-	case s.Confidence == "high":
-	case s.Confidence == "medium" && opts.Sensitivity == SensitivityStrict:
-	default: // medium outside strict, low, or unknown: nothing until eu04
-		keep = func(string) bool { return false }
+	case g.off:
+		prefilter = func(string) bool { return false } // the rule is off: skip its regex
+	case g.need > 0:
+		ctx = contextFunc(s, g)
 	}
 
 	label := s.Label
@@ -84,8 +86,9 @@ func Compile(s Spec, opts CompileOptions) (rules.Rule, error) {
 		Name:      s.ID,
 		Label:     label,
 		Re:        b.re,
-		Keep:      keep,
-		Prefilter: prefilterFor(s.Pattern),
+		Keep:      b.accepts,
+		Prefilter: prefilter,
+		Context:   ctx,
 		Spec:      info,
 	}, nil
 }

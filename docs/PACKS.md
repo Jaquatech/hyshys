@@ -36,10 +36,35 @@ difference is the all-one-digit business ID `0000000-0`, which the generic valid
 ## Rules of the format worth remembering
 - A spec id is `<cc>.<name>` and no id may exist in two packs (a test checks it): a rule's name is its spec id.
 - No validator means `low`. `medium` and `low` need context keywords in `en` and one more language, and at least two
-  hard negatives (text vectors with `out: null`). Until context matching (eu04), `high` always keeps, `medium` keeps
-  only in `strict`, and `low` never keeps, so a `low` spec has no positive text vector yet.
+  hard negatives (text vectors with `out: null`). Context matching (eu04) decides by confidence and sensitivity,
+  see "Context matching" below; a `low` spec's positive text vector needs a keyword or a field name next to the value.
 - An algorithm is implemented only when the research files describe it and it passes their example numbers; otherwise
   the spec is format only (`low`).
+
+## Context matching (eu04)
+A candidate that passed the regex and the validator is accepted by confidence and the profile's sensitivity:
+
+| Sensitivity | `high` | `medium` | `low` |
+|---|---|---|---|
+| `strict` | on | on, no context needed | needs context |
+| `balanced` (default, also the empty value) | on | needs context | needs context |
+| `quiet` | on | needs 2 distinct keywords or a field name | off (the regex never runs) |
+
+"Context" is one of:
+- **T2, a field name**: the key of `"key": "value"` (also inside an escaped JSON string), `key=value`, `key: value`,
+  the tag of `<key>value</key>`, or the header of the CSV (`,` `;` tab) or markdown table column the value sits in
+  (`internal/rules/structure`). The name counts when it is, or contains as whole words, a keyword of the spec;
+  camelCase is split and separators are ignored (`steuerId`, `steuer_id`, `Steuer-ID`, `steuerid` all match `steuer-id`).
+- **T1, a keyword in the window**: `context.window` bytes before the value (default 48) and half of that after it,
+  on the value's own line. The window limits the gap between keyword and value; a longer keyword may reach past it.
+
+Keywords are compared folded (`internal/rules/context`): case, accents and separators are ignored, whole words only.
+Folding covers German `ß` (to `ss`), `ü ö ä` and the Nordic `å ø æ` (to the base letter, so `Führerschein` also
+matches `Fuhrerschein`, not `Fuehrerschein`), Polish letters, Turkish `İ ı ş ğ`, Greek tonos and final sigma.
+The window is read only around candidates that passed the validator; a rejected candidate is counted as
+`context_rejected` and reported by the Playground with the keywords that would have accepted it.
+Limits of the structure step: a key is looked for on the value's line, at most 200 bytes back; a table header is
+looked for at most 64 rows and 16 KiB up.
 
 ## Country packs (eu03a, all `reviewed: false`)
 | Pack | Specs |

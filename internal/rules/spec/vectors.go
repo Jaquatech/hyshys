@@ -27,7 +27,8 @@ func (f Failure) String() string {
 //   - valid and invalid go through the validator alone, after the spec's normalisation. A spec with no
 //     validator is format only: a valid vector must match the whole pattern, an invalid one must not.
 //   - text vectors run through rules.Find with only this pack's rules compiled in at the profile's
-//     sensitivity (so a text vector for a medium spec needs the strict profile until context matching, eu04).
+//     sensitivity (a medium spec matches bare numbers only in the strict profile; in the others a text vector
+//     needs a keyword near the value or a field name, see context.go).
 //     The expected text has each match replaced by <LABEL_N>, numbered per label in order of appearance, the
 //     same value always getting the same number; out null means nothing may match.
 func RunVectors(p Pack, profile CompileOptions) []Failure {

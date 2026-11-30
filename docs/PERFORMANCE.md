@@ -195,3 +195,22 @@ Means of 3 to 5 runs. The one-candidate check is slower by about 16 ns because i
 The limit was +10% on the 1 MB benchmark; it is met with a wide margin because the regex scan, not the check, is
 the cost, and most candidates are rejected by the structure test before the mod 97 loop. Allocations per run are
 unchanged. The new check itself allocates nothing on the reject path (tested with `testing.AllocsPerRun`).
+
+## Context step (eu04)
+
+`BenchmarkContextStep` (`internal/rules/packs`): 1 MB of keyword-free prose with 10,000 digit strings (the valid
+vectors of the eight country packs, so they pass the regex and validator and reach the context step), the country packs
+in the balanced profile in front of `name`, against the same spec rules with `Rule.Context` removed.
+
+| | no context | with context |
+|---|---|---|
+| `Find`, 1 MB, 10,000 digit strings | 182 ms | 168 ms (-7%) |
+
+Means of 3 runs of 20 iterations on an i7-14700KF. The context step costs nothing measurable here: the windows are read
+only around the candidates that passed the validator, and the rejected ones are never merged into the accepted list,
+which is cheaper than accepting them. The limit was +15%. The scan cost of the spec rules themselves (about 170 ms,
+see above) is unchanged and out of scope.
+
+`BenchmarkNear` against `BenchmarkNearRegexp` (`internal/rules/context`) chose the matcher: an Aho-Corasick automaton
+takes about 1.3 us per call with no allocation, one alternation RE2 on the folded window about 10.5 us with 6
+allocations (60 keywords, windows of about 70 bytes).

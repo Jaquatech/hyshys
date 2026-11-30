@@ -59,28 +59,39 @@ func TestCompileDNI(t *testing.T) {
 	}
 }
 
+// ctxSpec is the DNI spec with a confidence and context words ("dni", "national id").
+func ctxSpec(t *testing.T, conf string) Spec {
+	t.Helper()
+	js := strings.Replace(dniSpec, `"confidence": "high"`,
+		`"confidence": "`+conf+`", "context": {"keywords": {"en": ["national id"], "es": ["dni"]}}`, 1)
+	return loadSpec(t, js)
+}
+
+// TestCompileConfidenceGate: Keep is the validator alone for every confidence; the context decision is
+// Rule.Context, nil only where no context is needed (high, and medium in strict).
 func TestCompileConfidenceGate(t *testing.T) {
-	base := strings.Replace(dniSpec, `"confidence": "high"`, `"confidence": "CONF"`, 1)
 	for _, tc := range []struct {
 		conf, sens string
-		want       bool
+		hasContext bool
 	}{
-		{"high", "", true},
-		{"high", "quiet", true},
-		{"medium", "strict", true},
-		{"medium", "balanced", false},
-		{"medium", "", false},
-		{"medium", "quiet", false},
-		{"low", "strict", false},
-		{"low", "balanced", false},
+		{"high", "", false},
+		{"high", "quiet", false},
+		{"medium", "strict", false},
+		{"medium", "balanced", true},
+		{"medium", "", true},
+		{"medium", "quiet", true},
+		{"low", "strict", true},
+		{"low", "balanced", true},
 	} {
-		s := loadSpec(t, strings.Replace(base, "CONF", tc.conf, 1))
-		r, err := Compile(s, CompileOptions{Sensitivity: tc.sens})
+		r, err := Compile(ctxSpec(t, tc.conf), CompileOptions{Sensitivity: tc.sens})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := r.Keep("54362315-K"); got != tc.want {
-			t.Errorf("%s/%q: Keep = %v, want %v", tc.conf, tc.sens, got, tc.want)
+		if !r.Keep("54362315-K") || r.Keep("54362315-A") {
+			t.Errorf("%s/%q: Keep is not the validator", tc.conf, tc.sens)
+		}
+		if (r.Context != nil) != tc.hasContext {
+			t.Errorf("%s/%q: Context set = %v, want %v", tc.conf, tc.sens, r.Context != nil, tc.hasContext)
 		}
 	}
 }

@@ -5,6 +5,7 @@ package rules
 import (
 	"regexp"
 	"regexp/syntax"
+	"sort"
 	"strings"
 )
 
@@ -38,6 +39,55 @@ type Rule struct {
 
 	// Spec is set on rules compiled from a rule spec (internal/rules/spec); nil for built-in and database rules.
 	Spec *SpecInfo
+
+	// Context, when set, decides after Keep whether a candidate span [start, end) of text is accepted, from the
+	// text around it (eu04). A rejected candidate is counted as context_rejected in FindDetailed. The Why of an
+	// accepted candidate says what supported it (tier T1 keyword, T2 field name); a zero Why means no context was
+	// needed. It is called from the concurrent search of large texts, so it must not change shared state. Nil for
+	// built-in and database rules.
+	Context func(text string, start, end int) (ok bool, why Why)
+}
+
+// Why says what made a candidate acceptable. Tier is "T1" (a keyword near the value), "T2" (a field name from the
+// structure of the text: JSON key, key=value, tag, table header). Keyword is the keyword as written in the spec;
+// Distance is the number of bytes between the keyword and the value (0 for T2).
+type Why struct {
+	Tier     string
+	Keyword  string
+	Distance int
+}
+
+// maxNeeds caps the rejected candidates a rule reports (RuleStat.Needs).
+const maxNeeds = 20
+
+// NeedContext is a candidate that Rule.Context rejected: where it is, and the keywords that would have accepted it.
+// It never holds the value.
+type NeedContext struct {
+	Start, End int
+	Keywords   []string
+}
+
+// needKeywords lists the keywords of the rule's spec, flat, in language order (sorted), without duplicates.
+func (r Rule) needKeywords() []string {
+	if r.Spec == nil || r.Spec.Context == nil {
+		return nil
+	}
+	langs := make([]string, 0, len(r.Spec.Context.Keywords))
+	for l := range r.Spec.Context.Keywords {
+		langs = append(langs, l)
+	}
+	sort.Strings(langs)
+	var out []string
+	seen := map[string]bool{}
+	for _, l := range langs {
+		for _, k := range r.Spec.Context.Keywords[l] {
+			if !seen[k] {
+				seen[k] = true
+				out = append(out, k)
+			}
+		}
+	}
+	return out
 }
 
 // SpecInfo is what a compiled spec rule carries besides the matching code.
@@ -49,7 +99,7 @@ type SpecInfo struct {
 	Context    *SpecContext // nil when the spec has no context
 }
 
-// SpecContext holds the context words of a spec. Matching them is task eu04; until then they are only carried.
+// SpecContext holds the context words of a spec. spec.Compile builds Rule.Context from them (internal/rules/context); the lists here are also what a rejected candidate reports as the keywords that would have accepted it.
 type SpecContext struct {
 	Window   int
 	Keywords map[string][]string
@@ -217,6 +267,8 @@ type Match struct {
 	Start int    // byte offset in the text, inclusive
 	End   int    // byte offset, exclusive
 	Value string // text[Start:End]
+	// Why is set only for a match that a context step accepted (Rule.Context); nil means tier T0: no context was needed.
+	Why *Why
 }
 
 var isoDate = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -308,6 +360,7 @@ func addRule(accepted []Match, r Rule, text string, cands []candidate) ([]Match,
 			Start: start,
 			End:   end,
 			Value: value,
+			Why:   c.why,
 		})
 	}
 	return mergeByStart(accepted, added), candidates, len(added)
