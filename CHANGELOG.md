@@ -5,6 +5,11 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- Country packs for Germany, France, the Netherlands and Spain (eu03a): `country-de.json` (8 specs), `country-fr.json` (6), `country-nl.json` (5) and `country-es.json` (7), all `reviewed: false`, each with keywords in its language and English, a notes field naming the check, vectors, and a `sources` list. New validators `de_idnr` (ISO 7064 MOD 11,10 plus the digit-repeat rule) and `fr_nir` (key 97 - n mod 97, Corsica 2A/2B) with generators. Specs whose algorithm was not verified from the research are format only and `low`. `nl.bsn` and `es.dni` moved from `example-core.json` into the NL and ES packs unchanged. Not loaded into the proxy; built-in behaviour is unchanged. See `docs/PACKS.md`.
+- Pack format: optional `reviewed` and `sources` (`url`, optional `accessed` date) on a pack, optional `reviewed` and `default_off` on a spec; validated and kept on the loaded pack, ignored by the compiler and the engine.
+
 ## [0.5.8] - 2026-11-30
 
 ### Added

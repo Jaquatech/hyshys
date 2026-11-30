@@ -10,17 +10,23 @@ import (
 
 func TestEmbeddedPacksPass(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := run([]string{"../../internal/rules/packs/example-core.json"}, &out, &errOut); code != 0 {
+	paths := []string{"example-core", "eu-core", "country-de", "country-fr", "country-nl", "country-es"}
+	for i, p := range paths {
+		paths[i] = "../../internal/rules/packs/" + p + ".json"
+	}
+	if code := run(paths, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d\n%s%s", code, out.String(), errOut.String())
 	}
-	if !strings.Contains(out.String(), "es.dni") {
-		t.Errorf("table lacks es.dni:\n%s", out.String())
+	for _, id := range []string{"es.dni", "nl.bsn", "de.idnr", "fr.nir"} {
+		if !strings.Contains(out.String(), id) {
+			t.Errorf("table lacks %s:\n%s", id, out.String())
+		}
 	}
 }
 
 func TestFailingPackExitsNonZero(t *testing.T) {
 	dir := t.TempDir()
-	good, err := os.ReadFile("../../internal/rules/packs/example-core.json")
+	good, err := os.ReadFile("../../internal/rules/packs/country-es.json")
 	if err != nil {
 		t.Fatal(err)
 	}

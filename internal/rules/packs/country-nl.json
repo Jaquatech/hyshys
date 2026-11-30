@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "pack": "country-nl",
+  "version": "0.1.0",
+  "title": {"en": "Netherlands", "nl": "Nederland"},
+  "kind": "country",
+  "countries": ["NL"],
+  "languages": ["nl", "en"],
+  "reviewed": false,
+  "sources": [
+    {"url": "https://taxation-customs.ec.europa.eu/online-services/online-services-and-databases-taxation/taxpayer-identification-number-tin_en"},
+    {"url": "https://www.douane.gouv.fr/sites/default/files/2021-02/02/VIES_Structure_des_identifiants_TVA_DEB_2021.pdf"}
+  ],
+  "specs": [
+    {
+      "schema": 1,
+      "id": "nl.bsn",
+      "country": "NL",
+      "category": "NATIONAL_ID",
+      "title": {"en": "Dutch citizen service number (BSN)", "nl": "Burgerservicenummer"},
+      "pattern": "\\b\\d{3}[. ]?\\d{3}[. ]?\\d{3}\\b",
+      "normalize": "digits",
+      "validator": {"name": "weighted_mod", "params": {"weights": [9, 8, 7, 6, 5, 4, 3, 2], "mod": 11, "check_at": -1, "result": "mod"}},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"nl": ["bsn", "burgerservicenummer"], "en": ["bsn", "citizen service number"]}},
+      "languages": ["nl", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "notes": "9 digits, 11-proof: 9*d1 + 8*d2 + ... + 2*d8 - d9 is a multiple of 11",
+      "vectors": {
+        "valid": ["111222333", "123456782", "111.222.333"],
+        "invalid": ["123456789", "111222334", "12345678"],
+        "text": [
+          {"in": "Mijn BSN is 111222333, bedankt", "out": "Mijn BSN is <NATIONAL_ID_1>, bedankt"},
+          {"in": "Order 123456789 is verzonden", "out": null},
+          {"in": "Ticket 111222334 staat open", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "nl.btw",
+      "country": "NL",
+      "category": "VAT",
+      "title": {"en": "Dutch VAT number (btw-identificatienummer)", "nl": "Btw-identificatienummer"},
+      "pattern": "\\bNL[ .]?\\d{9}[ .]?B[ .]?\\d{2}\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_nl"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"nl": ["btw", "btw-nummer", "btw-id", "btw-identificatienummer", "omzetbelastingnummer"], "en": ["vat", "vat number"]}},
+      "languages": ["nl", "en"],
+      "tags": ["company", "vat"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "NL + 9 digits + B + 2 digits, not 00 (VIES structure). The 9 digits pass the 11-proof (older numbers) or the whole number is 1 mod 97 (newer numbers); validator vat_nl, shared with eu.vat.nl. The prefix is required.",
+      "vectors": {
+        "valid": ["NL004495445B01", "NL 004495445B01", "NL002455799B11"],
+        "invalid": ["NL004495446B01", "NL004495445B00", "NL000000000B00"],
+        "text": [
+          {"in": "BTW-nummer NL004495445B01 op de factuur", "out": "BTW-nummer <VAT_1> op de factuur"},
+          {"in": "Dossier 004495446B01 is onjuist", "out": null},
+          {"in": "Factuur NL004495446B01 is gecrediteerd", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "nl.kvk",
+      "country": "NL",
+      "category": "COMPANY_ID",
+      "title": {"en": "Dutch chamber of commerce number (KvK)", "nl": "KvK-nummer"},
+      "pattern": "\\b\\d{8}\\b",
+      "normalize": "digits",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"nl": ["kvk", "kvk-nummer", "kamer van koophandel", "handelsregister"], "en": ["chamber of commerce", "kvk number"]}},
+      "languages": ["nl", "en"],
+      "tags": ["company", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "8 digits (02 section 5, company registers). No check digit, so format only and low: only the keyword makes it a KvK number.",
+      "vectors": {
+        "valid": ["12345678", "90012345", "27312345"],
+        "invalid": ["1234567", "123456789", "1234 5678"],
+        "text": [
+          {"in": "Order 12345678 is verzonden", "out": null},
+          {"in": "Op 28-11-2026 versie 20261128 uitgebracht", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "nl.passport",
+      "country": "NL",
+      "category": "DOCUMENT",
+      "title": {"en": "Dutch passport or identity card number", "nl": "Paspoortnummer, identiteitskaartnummer"},
+      "pattern": "\\b[A-NP-Z]{2}[A-NP-Z0-9]{6}[0-9]\\b",
+      "normalize": "alnum_upper",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"nl": ["paspoort", "paspoortnummer", "identiteitskaart", "documentnummer", "id-kaart"], "en": ["passport", "passport number", "id card"]}},
+      "languages": ["nl", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "9 characters: 2 letters, 6 letters or digits, 1 digit, no letter O (shape taken from the catalog examples 'EM0000000' and 'XR1001R58'; not verified from an official source). Context only.",
+      "vectors": {
+        "valid": ["EM0000000", "XR1001R58", "NX12345A6"],
+        "invalid": ["E10000000", "EM000000", "EO0000000", "EM00000000"],
+        "text": [
+          {"in": "Order EM0000000 is verzonden", "out": null},
+          {"in": "Versie AB2026112 en datum 28-11-2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "nl.postcode",
+      "country": "NL",
+      "category": "POSTAL",
+      "title": {"en": "Dutch postal code", "nl": "Postcode"},
+      "pattern": "\\b(?:NL-)?[1-9]\\d{3} ?[A-Z]{2}\\b",
+      "normalize": "none",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"nl": ["postcode", "postadres", "bezoekadres", "adres"], "en": ["postal code", "postcode", "zip"]}},
+      "languages": ["nl", "en"],
+      "tags": ["address"],
+      "default_action": "placeholder",
+      "default_off": true,
+      "reviewed": false,
+      "notes": "4 digits (not starting with 0) and 2 letters (02 section 6 examples '2601 DC' and 'NL-2611ET'). Off by default (02 section 4: postal codes are never default-on). Format only and low.",
+      "vectors": {
+        "valid": ["2601 DC", "2611ET", "NL-2611ET"],
+        "invalid": ["0601 DC", "2601 D", "2601 dc", "26011 DC"],
+        "text": [
+          {"in": "Op 28-11-2026 kwam versie v1.2.3 uit", "out": null},
+          {"in": "Bel 020 123 4567 voor hulp", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}

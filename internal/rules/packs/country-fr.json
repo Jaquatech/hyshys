@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "pack": "country-fr",
+  "version": "0.1.0",
+  "title": {"en": "France", "fr": "France"},
+  "kind": "country",
+  "countries": ["FR"],
+  "languages": ["fr", "en"],
+  "reviewed": false,
+  "sources": [
+    {"url": "https://taxation-customs.ec.europa.eu/online-services/online-services-and-databases-taxation/taxpayer-identification-number-tin_en"},
+    {"url": "https://www.douane.gouv.fr/sites/default/files/2021-02/02/VIES_Structure_des_identifiants_TVA_DEB_2021.pdf"}
+  ],
+  "specs": [
+    {
+      "schema": 1,
+      "id": "fr.nir",
+      "country": "FR",
+      "category": "NATIONAL_ID",
+      "title": {"en": "French social security number (NIR)", "fr": "Numéro d'inscription au répertoire (NIR)"},
+      "pattern": "\\b[12] ?\\d{2} ?(?:0[1-9]|1[0-2]|[2-9]\\d) ?(?:\\d{2}|2[ABab]) ?\\d{3} ?\\d{3} ?\\d{2}\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "fr_nir"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"fr": ["numéro de sécurité sociale", "sécurité sociale", "nir", "numéro insee", "carte vitale"], "en": ["social security number", "nir"]}},
+      "languages": ["fr", "en"],
+      "tags": ["person", "id", "hr"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "13 characters (sex 1 or 2, year, month, department or Corsican 2A/2B, commune, order) and a 2 digit key (02 section 2). key = 97 - (first 13 mod 97); for Corsica 2A counts as 19 and 2B as 18 (validator fr_nir). The pattern takes sex 1 or 2 and a month 01 to 12 or 20 to 99; other first digits are not matched.",
+      "vectors": {
+        "valid": ["295109912611193", "2 95 10 99 126 111 93", "253072A07300443", "253072B07300470", "264024199489984"],
+        "invalid": ["295109912611194", "29510991261119", "253072A07300470", "095109912611193"],
+        "text": [
+          {"in": "Mon numéro de sécurité sociale est 2 95 10 99 126 111 93, merci", "out": "Mon numéro de sécurité sociale est <NATIONAL_ID_1>, merci"},
+          {"in": "Né en Corse: 253072A07300443 (2A)", "out": "Né en Corse: <NATIONAL_ID_1> (2A)"},
+          {"in": "Commande 295109912611194 expédiée", "out": null},
+          {"in": "Rendez-vous le 28.11.2026, version 2.95.10.99", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "fr.tva",
+      "country": "FR",
+      "category": "VAT",
+      "title": {"en": "French VAT number (TVA)", "fr": "Numéro de TVA intracommunautaire"},
+      "pattern": "\\bF[Rr] ?[A-HJ-NP-Z0-9]{2}[ .]?\\d{3}[ .]?\\d{3}[ .]?\\d{3}\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_fr"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"fr": ["tva", "numéro de tva", "n° tva"], "en": ["vat", "vat number"]}},
+      "languages": ["fr", "en"],
+      "tags": ["company", "vat"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "FR + 2 character key + 9 digit SIREN, grouped with spaces or dots (VIES structure; catalog example 'Fr 40 303 265 045'). A numeric key is (12 + 3 * (SIREN mod 97)) mod 97; a key with a letter is accepted when the SIREN passes Luhn (validator vat_fr, shared with eu.vat.fr). The prefix is required.",
+      "vectors": {
+        "valid": ["FR40303265045", "FR 40 303 265 045", "Fr 40 303 265 045", "FR23334175221"],
+        "invalid": ["FR41303265045", "FR4030326504", "FR00000000000"],
+        "text": [
+          {"in": "N° TVA FR 40 303 265 045 sur la facture", "out": "N° TVA <VAT_1> sur la facture"},
+          {"in": "Référence 41303265045 erronée", "out": null},
+          {"in": "Facture FR41303265045 annulée", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "fr.rcs",
+      "country": "FR",
+      "category": "COMPANY_ID",
+      "title": {"en": "French trade register number (RCS)", "fr": "Numéro RCS"},
+      "pattern": "\\bRCS[ :]+\\p{Lu}[\\p{L}'’-]*(?: [\\p{L}'’-]+){0,3} [AB] ?\\d{3} ?\\d{3} ?\\d{3}\\b",
+      "normalize": "digits",
+      "validator": {"name": "luhn", "params": {"length": 9}},
+      "confidence": "high",
+      "context": {"window": 64, "keywords": {"fr": ["rcs", "registre du commerce et des sociétés", "immatriculée"], "en": ["trade register", "commercial register"]}},
+      "languages": ["fr", "en"],
+      "tags": ["company"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "'RCS' + registry city + A or B + the 9 digit SIREN (02 section 6 example 'RCS Nancy B 323 159 715'). The letters are dropped by the normaliser and the SIREN passes Luhn. The literal RCS is required.",
+      "vectors": {
+        "valid": ["RCS Nancy B 323 159 715", "RCS Nancy B323159715", "RCS Paris B 552 008 443"],
+        "invalid": ["RCS Nancy B 323 159 716", "RCS Nancy B 323 159 71", "RCS Nancy B 000 000 000"],
+        "text": [
+          {"in": "Société immatriculée au RCS Nancy B 323 159 715.", "out": "Société immatriculée au <COMPANY_ID_1>."},
+          {"in": "RCS Nancy B 323 159 716 est erroné", "out": null},
+          {"in": "Commande RCS 2026 du 28.11.2026, version B 2.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "fr.siret",
+      "country": "FR",
+      "category": "COMPANY_ID",
+      "title": {"en": "French establishment number (SIRET)", "fr": "Numéro SIRET"},
+      "pattern": "\\b\\d{3} ?\\d{3} ?\\d{3} ?\\d{5}\\b",
+      "normalize": "digits",
+      "validator": {"name": "luhn", "params": {"length": 14}},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"fr": ["siret", "numéro siret", "établissement"], "en": ["siret", "establishment number"]}},
+      "languages": ["fr", "en"],
+      "tags": ["company", "id", "hr"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "14 digits (the SIREN and a 5 digit establishment number), Luhn (02 section 2). Listed before fr.siren so that a spaced SIRET is one match, not a SIREN and a rest.",
+      "vectors": {
+        "valid": ["73282932000074", "732 829 320 00074", "69076696484946"],
+        "invalid": ["73282932000075", "7328293200007", "00000000000000"],
+        "text": [
+          {"in": "SIRET 732 829 320 00074 de l'établissement", "out": "SIRET <COMPANY_ID_1> de l'établissement"},
+          {"in": "Commande 73282932000075 expédiée", "out": null},
+          {"in": "Code-barres 12345678901234 et date 28.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "fr.siren",
+      "country": "FR",
+      "category": "COMPANY_ID",
+      "title": {"en": "French company number (SIREN)", "fr": "Numéro SIREN"},
+      "pattern": "\\b\\d{3} ?\\d{3} ?\\d{3}\\b",
+      "normalize": "digits",
+      "validator": {"name": "luhn", "params": {"length": 9}},
+      "confidence": "medium",
+      "context": {"window": 48, "keywords": {"fr": ["siren", "numéro siren", "entreprise", "société"], "en": ["siren", "company number"]}},
+      "languages": ["fr", "en"],
+      "tags": ["company", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "9 digits, Luhn (02 section 2). One in ten random 9 digit numbers passes, hence medium.",
+      "vectors": {
+        "valid": ["404833048", "552 008 443", "690766969"],
+        "invalid": ["404833049", "40483304", "000000000"],
+        "text": [
+          {"in": "Notre SIREN est 404 833 048, merci", "out": "Notre SIREN est <COMPANY_ID_1>, merci"},
+          {"in": "Commande 404833049 expédiée", "out": null},
+          {"in": "Appelez le +33 612 345 679 demain", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
+      "id": "fr.nif",
+      "country": "FR",
+      "category": "TAX_ID_PERSON",
+      "title": {"en": "French tax identification number (NIF/SPI)", "fr": "Numéro fiscal (NIF, SPI)"},
+      "pattern": "\\b\\d{2} ?\\d{2} ?\\d{3} ?\\d{3} ?\\d{3}\\b",
+      "normalize": "digits",
+      "confidence": "low",
+      "context": {"window": 48, "keywords": {"fr": ["numéro fiscal", "numéro d'immatriculation fiscale", "nif", "numéro spi", "spi", "impots.gouv"], "en": ["tax identification number", "tax number", "tin"]}},
+      "languages": ["fr", "en"],
+      "tags": ["person", "id"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "13 digits (02 section 6 example '3023217600053'). The research describes no algorithm and none was verified from the Commission's TIN page, so format only and low: context is required.",
+      "vectors": {
+        "valid": ["3023217600053", "30 23 217 600 053", "1234567890123"],
+        "invalid": ["302321760005", "30232176000534", "30-23-217-600-053"],
+        "text": [
+          {"in": "Commande 1700000000000 du magasin", "out": null},
+          {"in": "Rendez-vous le 28.11.2026, version 2.11.2026", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}
