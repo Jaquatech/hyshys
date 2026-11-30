@@ -5,6 +5,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.5.9] - 2026-11-30
+
 ### Fixed
 
 - The built-in `phone` rule no longer masks digit runs inside hex words of 16+ characters (hashes, trace ids), UUIDs, or written dates (`05.12.2022`, `2024-11-18 22`); a number next to a hash or UUID is still masked, and a `+` number is never changed.
