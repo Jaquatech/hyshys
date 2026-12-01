@@ -125,11 +125,20 @@ func TestSessionHeaderNamedAndKeyNamedDiffer(t *testing.T) {
 	}
 }
 
-func TestSessionUnnamedRequestsShare(t *testing.T) {
+func TestSessionUnnamedRequestsWithoutHeaderDoNotShare(t *testing.T) {
 	h, _ := isolationHandler(t)
 	chatAs(t, h, "Mail jan@example.fi", nil)
-	if got := chatAs(t, h, "Repeat <EMAIL_1>", nil); got != "Repeat jan@example.fi" {
-		t.Errorf("reply = %q, want unnamed requests to share one session", got)
+	if got := chatAs(t, h, "Repeat <EMAIL_1>", nil); got != "Repeat <EMAIL_1>" {
+		t.Errorf("reply = %q, want no session kept without the header", got)
+	}
+}
+
+func TestSessionUnnamedRequestsWithHeaderShare(t *testing.T) {
+	h, _ := isolationHandler(t)
+	hdr := map[string]string{"X-HysHys-Session": "s1"}
+	chatAs(t, h, "Mail jan@example.fi", hdr)
+	if got := chatAs(t, h, "Repeat <EMAIL_1>", hdr); got != "Repeat jan@example.fi" {
+		t.Errorf("reply = %q, want unnamed requests with the header to share one session", got)
 	}
 }
 
