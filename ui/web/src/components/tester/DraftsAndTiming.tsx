@@ -1,21 +1,29 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { DraftRules } from "@/components/tester/DraftRules";
+import type { NameResolver } from "@/components/tester/rule-names";
 import { Panel } from "@/components/ui/panel";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatNanos, sortByHits, type TesterResponse } from "@/lib/api-tester";
+import { formatNanos, type TesterResponse } from "@/lib/api-tester";
 import type { DraftRule } from "@/lib/tester";
 
 interface DraftsAndTimingProps {
   drafts: DraftRule[];
   onDraftsChange: (drafts: DraftRule[]) => void;
   data: TesterResponse | null;
+  resolveName: NameResolver;
 }
 
 // Collapsed by default: the draft rules (never saved, they run first) and the time every rule took.
-export function DraftsAndTiming({ drafts, onDraftsChange, data }: DraftsAndTimingProps) {
+export function DraftsAndTiming({ drafts, onDraftsChange, data, resolveName }: DraftsAndTimingProps) {
   const [open, setOpen] = useState(false);
-  const stats = data === null ? [] : [...data.rules].sort(sortByHits);
+  // By hits, equal hits by the shown name.
+  const stats = useMemo(() => {
+    if (data === null) return [];
+    return data.rules
+      .map((r) => ({ r, shown: resolveName(r.name) }))
+      .sort((a, b) => b.r.matches - a.r.matches || a.shown.text.localeCompare(b.shown.text));
+  }, [data, resolveName]);
 
   return (
     <Panel>
@@ -57,10 +65,10 @@ export function DraftsAndTiming({ drafts, onDraftsChange, data }: DraftsAndTimin
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {stats.map((r, i) => (
+                  {stats.map(({ r, shown }, i) => (
                     <TableRow key={`${i}:${r.name}`}>
-                      <TableCell className="truncate px-2" title={r.name}>
-                        {r.name}
+                      <TableCell className="truncate px-2" title={shown.title}>
+                        {shown.text}
                       </TableCell>
                       <TableCell className="px-2 text-right tabular-nums">{r.candidates}</TableCell>
                       <TableCell className="px-2 text-right tabular-nums">{r.matches}</TableCell>

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { NameResolver } from "@/components/tester/rule-names";
 import { Panel } from "@/components/ui/panel";
 import { RawValue } from "@/components/ui/raw-value";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,10 +12,11 @@ interface MatchesTableProps {
   text: string;
   matches: readonly TestMatch[];
   errors: readonly string[];
+  resolveName: NameResolver;
 }
 
 // One row per match, in text order: the placeholder, the rule, the original value and where it was.
-export function MatchesTable({ text, matches, errors }: MatchesTableProps) {
+export function MatchesTable({ text, matches, errors, resolveName }: MatchesTableProps) {
   const rows = useMemo(() => toCharMatches(text, matches), [text, matches]);
 
   return (
@@ -50,13 +52,15 @@ export function MatchesTable({ text, matches, errors }: MatchesTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((m) => (
+            {rows.map((m) => {
+              const shown = resolveName(m.rule_name);
+              return (
               <TableRow key={m.index}>
                 <TableCell className="px-2">
                   <Token>{m.placeholder}</Token>
                 </TableCell>
-                <TableCell className="truncate px-2" title={m.rule_name}>
-                  {m.rule_name}
+                <TableCell className="truncate px-2" title={shown.title}>
+                  {shown.text}
                 </TableCell>
                 <TableCell className="truncate px-2 font-mono" title={m.value}>
                   <RawValue>{m.value}</RawValue>
@@ -65,7 +69,8 @@ export function MatchesTable({ text, matches, errors }: MatchesTableProps) {
                   {`${m.charStart}–${m.charEnd}`}
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </table>
       )}

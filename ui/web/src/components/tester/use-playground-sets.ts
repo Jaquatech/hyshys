@@ -15,6 +15,8 @@ export interface PlaygroundSets {
   // False until the rule sets (or their failure) are known, so the first run already has the right set.
   ready: boolean;
   options: SetOption[];
+  // The rule list, for list names; null when it failed to load.
+  rules: Rule[] | null;
   value: string;
   setValue: (value: string) => void;
   // The id of the chosen set, null when the default rules are meant.
@@ -66,5 +68,5 @@ export function usePlaygroundSets(): PlaygroundSets {
   const value = chosen !== null && options.some((o) => o.value === chosen) ? chosen : defaultValue;
   const chosenId = options.find((o) => o.value === value)?.id ?? null;
 
-  return { ready, options, value, setValue: setChosen, chosenId };
+  return { ready, options, rules, value, setValue: setChosen, chosenId };
 }

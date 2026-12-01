@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Changed
+- Playground: the Matches table and "Time per rule" show the rule's list name (for example "Personal ID (ES, DNI)", "Payment card") instead of the engine name; the tooltip keeps the engine name. Draft rules, custom rules with the same name, unknown names and a failed rule list show the name as sent.
+
 ### Added
 - Rule packs are installed as rules: the proxy loads the embedded packs and `HYSHYS_PACK_DIR` at start, writes `rule_packs` and one `rules` row per spec (kind `builtin`, `spec_id`, all switched off, so nothing new is masked after an update), compiles the ones that are switched on or in a rule set, and retires a spec that disappears. A pack rule works in every rule set that lists it; `default` has it only when it is on. New columns on `rules` (migrated on open); `/api/rules` also returns `pack`, `country` and `retired`; the Rules and Rule sets pages show pack rows; `POST /rules/test` takes a draft `builtin` rule with a spec id.
 

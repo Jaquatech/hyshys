@@ -4,6 +4,7 @@ import { DraftsAndTiming } from "@/components/tester/DraftsAndTiming";
 import { InputPane } from "@/components/tester/InputPane";
 import { MatchesTable } from "@/components/tester/MatchesTable";
 import { OutputPane } from "@/components/tester/OutputPane";
+import { buildNameResolver } from "@/components/tester/rule-names";
 import { usePlaygroundSets } from "@/components/tester/use-playground-sets";
 import { useTesterRun } from "@/components/tester/use-tester-run";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,11 @@ function PlaygroundBody() {
   const { result } = useTesterRun(request, true);
   const data = result.data;
   const matchedText = result.text;
+  // The drafts of the run on screen run first and may reuse an engine name: those names stay as sent.
+  const resolveName = useMemo(
+    () => buildNameResolver(sets.rules, drafts.map((d) => d.name)),
+    [sets.rules, drafts],
+  );
 
   return (
     <div data-testid="playground-root" className="flex min-h-0 flex-1 flex-col gap-4 lg:overflow-y-auto">
@@ -89,10 +95,10 @@ function PlaygroundBody() {
       </div>
 
       {data !== null && matchedText !== null && (
-        <MatchesTable text={matchedText} matches={data.matches} errors={data.errors} />
+        <MatchesTable text={matchedText} matches={data.matches} errors={data.errors} resolveName={resolveName} />
       )}
 
-      <DraftsAndTiming drafts={drafts} onDraftsChange={setDrafts} data={data} />
+      <DraftsAndTiming drafts={drafts} onDraftsChange={setDrafts} data={data} resolveName={resolveName} />
     </div>
   );
 }
