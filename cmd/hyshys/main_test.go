@@ -144,13 +144,21 @@ func postChat(t *testing.T, base string, headers map[string]string) (int, []byte
 	return resp.StatusCode, data
 }
 
-// readRows runs query on a second connection to the same file and returns every cell as text.
-func readRows(t *testing.T, dbPath, query string) [][]string {
+// openSecond opens a second connection to the harness database. The busy timeout makes a write wait for the
+// proxy's background event writer instead of failing with SQLITE_BUSY.
+func openSecond(t testing.TB, dbPath string) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", dbPath)
+	db, err := sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatalf("open second connection: %v", err)
 	}
+	return db
+}
+
+// readRows runs query on a second connection to the same file and returns every cell as text.
+func readRows(t *testing.T, dbPath, query string) [][]string {
+	t.Helper()
+	db := openSecond(t, dbPath)
 	defer db.Close()
 	rows, err := db.Query(query)
 	if err != nil {
@@ -266,10 +274,7 @@ func TestHealthAndVersion(t *testing.T) {
 // outside the proxy handler), while a keyless chat request is refused.
 func TestHealthAndVersionOpenWhenKeyRequired(t *testing.T) {
 	h := newHarness(t)
-	db, err := sql.Open("sqlite", h.dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := openSecond(t, h.dbPath)
 	defer db.Close()
 	if _, err := db.Exec(`INSERT INTO settings(key, value) VALUES ('require_api_key', '1')
 		ON CONFLICT(key) DO UPDATE SET value = excluded.value`); err != nil {
@@ -496,12 +501,9 @@ func TestRuleEditIsPickedUpWithoutRestart(t *testing.T) {
 	}
 
 	// Another process (the admin API) writes the rule on its own connection.
-	db, err := sql.Open("sqlite", h.dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := openSecond(t, h.dbPath)
 	defer db.Close()
-	_, err = db.Exec(`INSERT INTO rules (name, kind, pattern, label, enabled) VALUES (?, 'keyword', ?, 'PROJECT', 1)`,
+	_, err := db.Exec(`INSERT INTO rules (name, kind, pattern, label, enabled) VALUES (?, 'keyword', ?, 'PROJECT', 1)`,
 		"Project name", phrase)
 	if err != nil {
 		t.Fatalf("insert rule: %v", err)
@@ -518,10 +520,7 @@ func TestRuleEditIsPickedUpWithoutRestart(t *testing.T) {
 // addBadRule inserts a regex rule RE2 refuses (lookahead) and reloads the snapshot.
 func (h *harness) addBadRule() {
 	h.t.Helper()
-	db, err := sql.Open("sqlite", h.dbPath)
-	if err != nil {
-		h.t.Fatal(err)
-	}
+	db := openSecond(h.t, h.dbPath)
 	defer db.Close()
 	if _, err := db.Exec(`INSERT INTO rules (name, kind, pattern, label, enabled) VALUES ('Broken', 'regex', '(?=x)y', 'BAD', 1)`); err != nil {
 		h.t.Fatalf("insert rule: %v", err)

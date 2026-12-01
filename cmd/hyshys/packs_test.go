@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -15,10 +14,7 @@ import (
 // execDB runs statements on a second connection and refreshes the rules.
 func (h *harness) execDB(query string, args ...any) {
 	h.t.Helper()
-	db, err := sql.Open("sqlite", h.dbPath)
-	if err != nil {
-		h.t.Fatal(err)
-	}
+	db := openSecond(h.t, h.dbPath)
 	defer db.Close()
 	if _, err := db.Exec(query, args...); err != nil {
 		h.t.Fatalf("exec: %v", err)
@@ -67,9 +63,11 @@ func TestPackRulesThroughTheProxy(t *testing.T) {
 	const text = "ALV FI12345671 please"
 	// Off and in the small set: the agent is masked by it, an unknown client is not (phone may still mask digits).
 	var label string
-	db, _ := sql.Open("sqlite", h.dbPath)
+	db := openSecond(t, h.dbPath)
 	defer db.Close()
-	db.QueryRow(`SELECT label FROM rules WHERE spec_id = 'fi.alv'`).Scan(&label)
+	if err := db.QueryRow(`SELECT label FROM rules WHERE spec_id = 'fi.alv'`).Scan(&label); err != nil {
+		t.Fatalf("read label: %v", err)
+	}
 	if got := h.chatWith("agent", text); !strings.Contains(got, "<"+label+"_1>") {
 		t.Errorf("agent not masked by the pack rule: %q", got)
 	}
