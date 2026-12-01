@@ -35,6 +35,8 @@ func (r Rule) candidates(text string) ruleResult {
 	var spans [][]int
 	if r.Anchor != 0 && r.Group == 0 && r.Class != nil && len(text) >= largeTextSize {
 		spans = r.windowSpans(text)
+	} else if r.Windows != nil && r.Anchor == 0 && r.Group == 0 && r.Finder == nil && len(text) >= largeTextSize {
+		spans = r.Windows.Spans(r.Re, text)
 	} else {
 		spans = r.spans(text)
 	}

@@ -38,6 +38,10 @@ type Rule struct {
 	Class    func(c byte) bool
 	AnchorOK func(text string, i int) bool
 
+	// Windows, when set (by WindowsFromPattern, for compiled spec rules), lets a large text be searched only in
+	// the runs of bytes that can hold a match (see windows.go). Used when Group is 0, Finder is nil and Anchor is 0.
+	Windows *Windows
+
 	// Spec is set on rules compiled from a rule spec (internal/rules/spec); nil for built-in and database rules.
 	Spec *SpecInfo
 

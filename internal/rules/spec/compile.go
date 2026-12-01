@@ -88,6 +88,7 @@ func Compile(s Spec, opts CompileOptions) (rules.Rule, error) {
 		Re:        b.re,
 		Keep:      b.accepts,
 		Prefilter: prefilter,
+		Windows:   rules.WindowsFromPattern(s.Pattern),
 		Context:   ctx,
 		Spec:      info,
 	}, nil
