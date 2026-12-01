@@ -52,10 +52,10 @@ function json(body: unknown, status = 200): Response {
 type Handler = (url: string, init?: RequestInit) => Promise<Response> | Response;
 
 // Router keyed on method and path. Only POST /api/test is answered by `onTest`.
-function installFetch(onTest: Handler = () => json(testResponse()), sets: RuleSet[] | "fail" = SETS) {
+function installFetch(onTest: Handler = () => json(testResponse()), sets: RuleSet[] | "fail" = SETS, rules: Rule[] | "fail" = RULES) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${url}`;
-    if (key === "GET /api/rules") return json(RULES);
+    if (key === "GET /api/rules") return rules === "fail" ? json({ error: "down" }, 500) : json(rules);
     if (key === "GET /api/rule-sets") return sets === "fail" ? json({ error: "down" }, 500) : json(sets);
     if (key === "POST /api/test") return onTest(url, init);
     return json({ error: `unexpected ${key}` }, 404);
@@ -208,6 +208,97 @@ describe("input and output", () => {
     expect(screen.getByLabelText("Text to test")).toHaveValue("something else");
     fireEvent.click(screen.getByRole("button", { name: "Load sample" }));
     expect(screen.getByLabelText("Text to test")).toHaveValue(SAMPLE_TEXT);
+  });
+});
+
+describe("rule list names", () => {
+  const LISTED: Rule[] = [
+    { id: 1, name: "Payment card", kind: "builtin", pattern: "card", label: "CARD", enabled: true },
+    {
+      id: 5,
+      name: "es.dni",
+      kind: "builtin",
+      pattern: "es.dni",
+      label: "ID",
+      enabled: true,
+      display_name: "Personal ID (ES, DNI)",
+    },
+    { id: 6, name: "iban", kind: "regex", pattern: "X", label: "X", enabled: true },
+  ];
+  const match = (rule_name: string, i: number) => ({
+    rule_name,
+    label: "L",
+    placeholder: `<L_${i}>`,
+    start: i * 3,
+    end: i * 3 + 2,
+    value: "ab",
+  });
+  const stat = (name: string, matches: number) => ({ name, label: "L", candidates: 1, matches, micros: 1, nanos: 10 });
+  const names = ["card", "es.dni", "iban", "mystery"];
+  const body = () =>
+    json(
+      testResponse({
+        cleaned: "x",
+        matches: names.map(match),
+        rules: [stat("mystery", 1), stat("es.dni", 1), stat("card", 1), stat("iban", 2)],
+      }),
+    );
+
+  async function tables() {
+    await screen.findAllByRole("table", undefined, { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: /Draft rules and timing/ }));
+    const all = screen.getAllByRole("table");
+    return { matches: all[0], timing: all.at(-1) as HTMLElement };
+  }
+  const ruleCells = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell")[0] ?? row);
+
+  it("shows list names in both tables with the engine name in the tooltip; custom and unknown names stay", async () => {
+    installFetch(body, SETS, LISTED);
+    await renderPage();
+    const { matches, timing } = await tables();
+
+    const rows = within(matches).getAllByRole("row").slice(1);
+    const rule = (i: number) => within(rows[i]).getAllByRole("cell")[1];
+    expect(rule(0)).toHaveTextContent("Payment card");
+    expect(rule(0)).toHaveAttribute("title", "Payment card (card)");
+    expect(rule(1)).toHaveTextContent("Personal ID (ES, DNI)");
+    expect(rule(1)).toHaveAttribute("title", "Personal ID (ES, DNI) (es.dni)");
+    expect(rule(2)).toHaveTextContent("iban"); // a custom rule of that name wins
+    expect(rule(2)).toHaveAttribute("title", "iban");
+    expect(rule(3)).toHaveTextContent("mystery");
+
+    // By hits, equal hits by the shown name.
+    expect(ruleCells(timing).map((c) => c.textContent)).toEqual([
+      "iban",
+      "mystery",
+      "Payment card",
+      "Personal ID (ES, DNI)",
+    ]);
+    expect(within(timing).getByText("Personal ID (ES, DNI)")).toHaveAttribute("title", "Personal ID (ES, DNI) (es.dni)");
+  });
+
+  it("keeps the engine names when the rule list fails to load", async () => {
+    installFetch(body, SETS, "fail");
+    render(<TesterPage />);
+    await screen.findByRole("option", { name: "dev-tools" });
+    const { matches, timing } = await tables();
+    expect(within(matches).getByText("es.dni")).toBeInTheDocument();
+    expect(within(timing).getByText("card")).toBeInTheDocument();
+  });
+
+  it("keeps the name of a draft rule that reuses an engine name", async () => {
+    installFetch(body, SETS, LISTED);
+    await renderPage();
+    await tables();
+    fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
+    fireEvent.change(screen.getByLabelText("Name 1"), { target: { value: "card" } });
+    await waitFor(() => expect(screen.getAllByText("card").length).toBeGreaterThan(0), { timeout: 5000 });
+    expect(screen.queryByText("Payment card")).toBeNull();
+    expect(screen.getAllByText("Personal ID (ES, DNI)").length).toBeGreaterThan(0);
   });
 });
 
