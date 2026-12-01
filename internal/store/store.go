@@ -68,7 +68,8 @@ func (s *Store) Close() error {
 
 // Event is one proxied request. It holds metadata only: no prompt text, headers or keys.
 type Event struct {
-	SessionID   string // may be empty
+	TS          time.Time // when the request happened; zero value means now (UTC)
+	SessionID   string    // may be empty
 	Client      string
 	Model       string
 	Hits        int
@@ -114,11 +115,33 @@ type RuleHit struct {
 
 // LogEvent records a proxied request and its rule hits in one transaction. The session row is created on first use.
 func (s *Store) LogEvent(e Event) error {
+	return s.LogEvents([]Event{e})
+}
+
+// LogEvents records several events in one transaction, in order. Either all are stored or none.
+func (s *Store) LogEvents(events []Event) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return fmt.Errorf("store: begin event: %w", err)
 	}
 	defer tx.Rollback()
+	for _, e := range events {
+		if err := insertEvent(tx, e); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: commit event: %w", err)
+	}
+	return nil
+}
+
+// insertEvent writes one event, its session row and its rule hits inside tx.
+func insertEvent(tx *sql.Tx, e Event) error {
+	ts := e.TS
+	if ts.IsZero() {
+		ts = time.Now()
+	}
 
 	var sessionID sql.NullString
 	if e.SessionID != "" {
@@ -133,8 +156,8 @@ func (s *Store) LogEvent(e Event) error {
 
 	// Every event written here is an LLM-mode event: mode 'llm' and no route.
 	res, err := tx.Exec(
-		`INSERT INTO events(session_id, client, model, hits, status, duration_ms, upstream, error, error_detail, mode, route_id) VALUES (?,?,?,?,?,?,?,?,?,'llm',NULL)`,
-		sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS, nullIfEmpty(e.Upstream), nullIfEmpty(e.Error),
+		`INSERT INTO events(ts, session_id, client, model, hits, status, duration_ms, upstream, error, error_detail, mode, route_id) VALUES (?,?,?,?,?,?,?,?,?,?,'llm',NULL)`,
+		ts.UTC().Format(timeLayout), sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS, nullIfEmpty(e.Upstream), nullIfEmpty(e.Error),
 		nullIfEmpty(TruncateDetail(e.ErrorDetail)),
 	)
 	if err != nil {
@@ -151,10 +174,6 @@ func (s *Store) LogEvent(e Event) error {
 		); err != nil {
 			return fmt.Errorf("store: insert rule hits: %w", err)
 		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store: commit event: %w", err)
 	}
 	return nil
 }

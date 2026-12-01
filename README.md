@@ -123,7 +123,7 @@ Allow list: the Rules page has a card (admins only) with one entry per line. A m
 (case-insensitive) is not replaced, for every rule. It is stored as the `allowlist` setting (a JSON array) and served at
 `GET`/`PUT /api/settings/allowlist` (viewers may read, admins write); the proxy applies a change within about a second.
 
-The Traffic page of the admin UI (`/traffic`) shows what the proxy is doing: a bar chart of requests by status over a chosen time range (1 h to 30 d, or custom), and the events newest first, updating about once a second, with status chips, a text search, and a side panel with the duration, hits and the reason for each failure. It shows metadata only, never prompt text or keys.
+The Traffic page of the admin UI (`/traffic`) shows what the proxy is doing: a bar chart of requests by status over a chosen time range (1 h to 30 d, or custom), and the events newest first, updating about once a second, with status chips, a text search, and a side panel with the duration, hits and the reason for each failure. It shows metadata only, never prompt text or keys. Events are written by a background writer, so a request appears a moment after its reply; on a normal shutdown all queued events are written first, but a killed process (`kill -9`, power loss) can lose the events still queued.
 
 ### Supported request formats
 
