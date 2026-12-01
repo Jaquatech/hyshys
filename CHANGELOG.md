@@ -6,6 +6,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ## [Unreleased]
 
 ### Changed
+- Names: "Jan" is in the built-in first-name list, so "Jan Virtanen" is masked as one NAME; a first name alone ("Jan said so", "Jan 2026") is still not a name.
 - Playground: the Matches table and "Time per rule" show the rule's list name (for example "Personal ID (ES, DNI)", "Payment card") instead of the engine name; the tooltip keeps the engine name. Draft rules, custom rules with the same name, unknown names and a failed rule list show the name as sent.
 
 ### Added
