@@ -124,12 +124,15 @@ type Options struct {
 	// RuleSourceForSet returns the rules of one rule set by id (false when unknown). Used by POST /rules/test
 	// with rule_set_id; nil -> a rule_set_id is answered with 400.
 	RuleSourceForSet func(id int64) ([]rules.Rule, bool)
-	RuleStatus       func() RuleStatus // debug only; nil -> computed from the current rules
-	Sessions         *session.Store    // live only; nil -> a store with a 30 minute TTL
-	Hint             bool              // live only: add PlaceholderHint when values were replaced; false when unset
-	Log              EventLogger       // nil -> nothing is logged; debug answers 500
-	Client           *http.Client      // nil -> 5 minute timeout
-	Now              func() time.Time  // nil -> time.Now
+	// SpecRule returns the compiled rule of a pack spec id. Used by POST /rules/test for a draft rule of kind
+	// builtin whose pattern is not a built-in name; nil or false -> unknown built-in, as before.
+	SpecRule   func(id string) (rules.Rule, bool)
+	RuleStatus func() RuleStatus // debug only; nil -> computed from the current rules
+	Sessions   *session.Store    // live only; nil -> a store with a 30 minute TTL
+	Hint       bool              // live only: add PlaceholderHint when values were replaced; false when unset
+	Log        EventLogger       // nil -> nothing is logged; debug answers 500
+	Client     *http.Client      // nil -> 5 minute timeout
+	Now        func() time.Time  // nil -> time.Now
 	// ClientKeys maps proxy keys to client names. A request whose Bearer token matches one is
 	// identified by that name; its own Authorization is never sent upstream.
 	ClientKeys map[string]string

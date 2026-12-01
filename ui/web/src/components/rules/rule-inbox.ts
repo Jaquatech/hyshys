@@ -68,6 +68,14 @@ export function ruleProblem(draft: EditableRule): string | null {
   return null;
 }
 
+// A pack rule: a row installed from a rule pack (kind builtin, name and pattern are the spec id).
+export function isPackRule(rule: Pick<Rule, "pack">): boolean {
+  return rule.pack !== undefined && rule.pack !== null;
+}
+
+// What "off" means for a pack rule: it is not in the default set, but every rule set that includes it uses it.
+export const PACK_OFF_TEXT = "Off in the default set; used in the rule sets that include it.";
+
 // The built-in detector with the same name as the rule. Built-in rows keep that name in `pattern`.
 export function findBuiltin(rule: Rule, builtins: BuiltinRule[]): BuiltinRule | null {
   return builtins.find((b) => b.name === rule.pattern) ?? null;

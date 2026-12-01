@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { DatabaseSync } from "node:sqlite";
 import { badRequest, inTransaction, notFound, objectBody, parseId } from "../http.js";
+import { hasPackColumns } from "../pack-columns.js";
 
 // Rule sets decide which rules a client's prompts are cleaned with (see db/schema.sql). The set named
 // `default` holds every rule and is the fallback for clients without an assignment. Assigning a client to
@@ -135,6 +136,24 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
     if (unknown.length > 0) throw badRequest(`unknown rule ids: ${unknown.join(", ")}`);
   };
 
+  // A retired pack rule (its spec is gone from every pack) cannot be added to a set. One that is already a member
+  // may stay, so a set holding it can still be saved. `setId` is null for a new set.
+  const checkNotRetired = (ids: number[], setId: number | null): void => {
+    if (!hasPackColumns(db)) return;
+    const retired = new Set(
+      (db.prepare("SELECT id FROM rules WHERE retired = 1").all() as { id: number }[]).map((r) => r.id),
+    );
+    const current = new Set(
+      setId === null
+        ? []
+        : (db.prepare("SELECT rule_id FROM rule_set_rules WHERE rule_set_id = ?").all(setId) as { rule_id: number }[]).map(
+            (r) => r.rule_id,
+          ),
+    );
+    const bad = ids.filter((id) => retired.has(id) && !current.has(id));
+    if (bad.length > 0) throw badRequest(`retired rules cannot be added to a rule set: ${bad.join(", ")}`);
+  };
+
   const checkName = (name: string, id: number): void => {
     if (nameTaken.get(name, id)) throw badRequest("a rule set with this name already exists");
   };
@@ -180,6 +199,7 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
     const { id, moved } = inTransaction(db, () => {
       checkName(name, -1);
       checkRuleIds(ruleIds);
+      checkNotRetired(ruleIds, null);
       const created = Number(insertSet.run(name).lastInsertRowid);
       setMembers(created, ruleIds);
       return { id: created, moved: setClients(created, false, clients) };
@@ -210,6 +230,7 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
       if (!isDefault) {
         checkName(name, id);
         checkRuleIds(ruleIds);
+        checkNotRetired(ruleIds, id);
         renameSet.run(name, id);
         setMembers(id, ruleIds);
       }

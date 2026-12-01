@@ -24,6 +24,11 @@ export interface Rule {
   pattern: string;
   label: string;
   enabled: boolean;
+  // Pack rules only (kind builtin, name and pattern are the spec id). Missing or null for other rules.
+  pack?: string | null;
+  country?: string | null;
+  // The spec is gone from every pack: the rule is never used and cannot be switched on or added to a set.
+  retired?: boolean;
 }
 
 export interface RuleCreate {

@@ -12,6 +12,7 @@ import (
 	"hyshys/internal/hostguard"
 	"hyshys/internal/proxy"
 	"hyshys/internal/rules"
+	"hyshys/internal/rules/packs"
 	"hyshys/internal/ruleset"
 	"hyshys/internal/session"
 	"hyshys/internal/store"
@@ -65,6 +66,9 @@ func run() error {
 	// Rules come from the database. Without them the proxy would pass prompts through unanonymized,
 	// so a failure to load them at startup stops the program.
 	set := ruleset.New(st)
+	if err := installPacks(cfg.PackDir, st, set); err != nil {
+		return err
+	}
 	if _, err := set.Refresh(); err != nil {
 		return fmt.Errorf("load rules: %w", err)
 	}
@@ -132,6 +136,27 @@ func placeholderFormat(getenv func(string) string) (string, error) {
 	return v, nil
 }
 
+// installPacks loads the embedded packs and the packs in dir, writes them into the database (new pack rules
+// start switched off) and gives the rule set its pack registry. A pack that does not load stops the start.
+func installPacks(dir string, st *store.Store, set *ruleset.Set) error {
+	loaded, err := packs.Load(dir)
+	if err != nil {
+		return fmt.Errorf("rule packs: %w", err)
+	}
+	rep, err := st.InstallPacks(loaded)
+	if err != nil {
+		return fmt.Errorf("rule packs: %w", err)
+	}
+	for _, id := range rep.InUse {
+		log.Printf("rule packs: spec %s is gone from the packs and was switched on or in a rule set; it is now retired", id)
+	}
+	if err := set.SetPacks(loaded); err != nil {
+		return fmt.Errorf("rule packs: %w", err)
+	}
+	log.Printf("rule packs: %d packs, %d new rules (off), %d retired", rep.Packs, rep.Added, len(rep.Retired))
+	return nil
+}
+
 // logRules reports how many rules loaded and each build error. Error texts name the rule, never the pattern.
 func logRules(set *ruleset.Set) {
 	_, loaded, errs := set.Status()
@@ -150,6 +175,7 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 		RuleSource:       set.Rules,
 		RuleSourceFor:    set.RulesFor,
 		RuleSourceForSet: set.RulesForSet,
+		SpecRule:         set.SpecRule,
 		RuleStatus:       func() proxy.RuleStatus { return ruleStatus(set, cfg.OnRuleError) },
 		RulesBroken: func() bool {
 			if cfg.OnRuleError != "block" {

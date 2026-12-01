@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Copy, Power, PowerOff } from "lucide-react";
 import { useCanWrite } from "@/components/auth/auth-context";
-import { builtinDescription, findBuiltin } from "@/components/rules/rule-inbox";
+import { builtinDescription, findBuiltin, isPackRule, PACK_OFF_TEXT } from "@/components/rules/rule-inbox";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { BuiltinRule } from "@/lib/api-rules";
@@ -29,7 +29,10 @@ export function BuiltinRuleEditor({
   const canWrite = useCanWrite();
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
-  const info = builtins === null ? null : findBuiltin(rule, builtins);
+  const pack = isPackRule(rule);
+  const retired = rule.retired === true;
+  // A pack rule has no entry in /rules/builtin and no custom copy.
+  const info = builtins === null || pack ? null : findBuiltin(rule, builtins);
 
   const copy = async () => {
     if (info === null) return;
@@ -52,7 +55,9 @@ export function BuiltinRuleEditor({
   return (
     <div className="grid min-w-0 gap-5">
       <div className="grid gap-1">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Built-in detector</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {pack ? `Pack rule · ${rule.pack}${rule.country ? ` · ${rule.country}` : ""}` : "Built-in detector"}
+        </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-semibold">{rule.name}</h2>
@@ -63,35 +68,49 @@ export function BuiltinRuleEditor({
               <Switch
                 aria-label={`Enabled: ${rule.name}`}
                 checked={rule.enabled}
+                disabled={retired}
                 onCheckedChange={(checked) => onToggle(rule, checked)}
               />
             )}
-            <span className="text-muted-foreground">{rule.enabled ? "Enabled" : "Disabled"}</span>
+            <span className="text-muted-foreground">{retired ? "Retired" : rule.enabled ? "Enabled" : "Disabled"}</span>
           </div>
         </div>
       </div>
 
-      <p className="text-sm">{builtinDescription(rule.pattern)}</p>
+      {pack ? (
+        <div className="grid gap-1 text-sm">
+          <p>
+            {retired
+              ? "Retired: this identifier is no longer in any pack. It is never used and cannot be switched on."
+              : `Detector from the ${rule.pack} pack${rule.country ? ` for ${rule.country}` : ""}.`}
+          </p>
+          {!retired && !rule.enabled && <p className="text-muted-foreground">{PACK_OFF_TEXT}</p>}
+        </div>
+      ) : (
+        <p className="text-sm">{builtinDescription(rule.pattern)}</p>
+      )}
       {info !== null && (
         <p className="text-sm text-muted-foreground">
           {info.validated ? "Uses checksum or date validation." : "No checksum or date validation."}
         </p>
       )}
 
-      <div className="grid gap-1.5">
-        <span className="text-sm font-medium">Pattern</span>
-        {builtinsError !== null ? (
-          <p className="text-sm text-muted-foreground">Pattern unavailable (proxy not running)</p>
-        ) : builtins === null ? (
-          <p className="text-sm text-muted-foreground">Loading pattern…</p>
-        ) : info === null ? (
-          <p className="text-sm text-muted-foreground">Pattern unavailable</p>
-        ) : (
-          <code className="block overflow-x-auto whitespace-pre rounded-md border border-border bg-background px-3 py-2 font-mono text-sm">
-            {info.pattern}
-          </code>
-        )}
-      </div>
+      {!pack && (
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">Pattern</span>
+          {builtinsError !== null ? (
+            <p className="text-sm text-muted-foreground">Pattern unavailable (proxy not running)</p>
+          ) : builtins === null ? (
+            <p className="text-sm text-muted-foreground">Loading pattern…</p>
+          ) : info === null ? (
+            <p className="text-sm text-muted-foreground">Pattern unavailable</p>
+          ) : (
+            <code className="block overflow-x-auto whitespace-pre rounded-md border border-border bg-background px-3 py-2 font-mono text-sm">
+              {info.pattern}
+            </code>
+          )}
+        </div>
+      )}
 
       {copyError !== null && (
         <p role="alert" className="text-sm text-destructive">
@@ -106,19 +125,22 @@ export function BuiltinRuleEditor({
             size="icon"
             aria-label={rule.enabled ? "Disable" : "Enable"}
             title={rule.enabled ? "Disable" : "Enable"}
+            disabled={retired}
             onClick={() => onToggle(rule, !rule.enabled)}
           >
             {rule.enabled ? <PowerOff /> : <Power />}
           </Button>
-          <Button
-            size="icon"
-            aria-label="Duplicate as custom rule"
-            title="Duplicate as custom rule"
-            onClick={() => void copy()}
-            disabled={info === null || copying}
-          >
-            <Copy />
-          </Button>
+          {!pack && (
+            <Button
+              size="icon"
+              aria-label="Duplicate as custom rule"
+              title="Duplicate as custom rule"
+              onClick={() => void copy()}
+              disabled={info === null || copying}
+            >
+              <Copy />
+            </Button>
+          )}
         </div>
       )}
     </div>

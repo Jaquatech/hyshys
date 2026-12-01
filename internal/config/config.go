@@ -28,6 +28,9 @@ type Config struct {
 	// OnRuleError (HYSHYS_ON_RULE_ERROR): "warn" (default) forwards despite rule build errors, "block" refuses
 	// live chat requests while the rule snapshot has build errors.
 	OnRuleError string
+	// PackDir (HYSHYS_PACK_DIR) is an optional folder of rule pack files (*.json). A pack there replaces the
+	// embedded pack with the same pack id; other packs are added. Empty: the embedded packs only.
+	PackDir string
 }
 
 // errAllowedHosts never echoes the variable's value.
@@ -120,6 +123,7 @@ func Load(getenv func(string) string) (Config, error) {
 		EventRetention:  time.Duration(days) * 24 * time.Hour,
 		PlaceholderHint: hint,
 		OnRuleError:     onRuleError,
+		PackDir:         strings.TrimSpace(getenv("HYSHYS_PACK_DIR")),
 		ClientKeys:      clientKeys,
 		UpstreamKey:     strings.TrimSpace(getenv("HYSHYS_UPSTREAM_KEY")),
 	}

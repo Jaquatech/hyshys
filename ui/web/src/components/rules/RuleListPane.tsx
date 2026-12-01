@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Power, PowerOff, Trash2, X } from "lucide-react";
 import { useCanWrite } from "@/components/auth/auth-context";
-import { RULE_FILTERS, type RuleFilter } from "@/components/rules/rule-inbox";
+import { isPackRule, RULE_FILTERS, type RuleFilter } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -209,7 +209,7 @@ export function RuleListPane({
                     className={cn(
                       "flex min-w-0 cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-accent",
                       selected && "bg-accent",
-                      !rule.enabled && "opacity-60",
+                      (!rule.enabled || rule.retired === true) && "opacity-60",
                     )}
                   >
                     {canWrite && (
@@ -229,7 +229,8 @@ export function RuleListPane({
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <Token>{placeholderExample(rule.label)}</Token>
-                        <Badge variant={KIND_VARIANT[rule.kind]}>{KIND_TEXT[rule.kind]}</Badge>
+                        <Badge variant={KIND_VARIANT[rule.kind]}>{isPackRule(rule) ? rule.pack : KIND_TEXT[rule.kind]}</Badge>
+                        {rule.retired === true && <Badge variant="outline">retired</Badge>}
                       </div>
                     </div>
                     <Sparkline series={hits[hitKey(rule)]} />
@@ -238,6 +239,7 @@ export function RuleListPane({
                         <Switch
                           aria-label={`Enabled: ${rule.name}`}
                           checked={rule.enabled}
+                          disabled={rule.retired === true}
                           onCheckedChange={(enabled) => onToggle(rule, enabled)}
                         />
                       </span>

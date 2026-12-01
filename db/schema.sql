@@ -1,6 +1,19 @@
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 
+-- Rule packs installed by the proxy at start (embedded packs and HYSHYS_PACK_DIR). One row per pack id.
+CREATE TABLE IF NOT EXISTS rule_packs (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  pack         TEXT NOT NULL UNIQUE,      -- pack id, e.g. country-fi
+  version      TEXT NOT NULL,
+  kind         TEXT NOT NULL DEFAULT '',
+  title        TEXT NOT NULL DEFAULT '',  -- English title (first available language when none)
+  reviewed     INTEGER NOT NULL DEFAULT 0,
+  installed_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- A pack rule is a row with kind 'builtin', spec_id set, pattern and name = the spec id. The proxy adds the
+-- pack columns to an existing table on open (internal/store/migrate.go); the admin API must work without them.
 CREATE TABLE IF NOT EXISTS rules (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   name      TEXT NOT NULL,
@@ -8,7 +21,13 @@ CREATE TABLE IF NOT EXISTS rules (
   pattern   TEXT NOT NULL,
   label     TEXT NOT NULL,            -- placeholder label, e.g. EMAIL
   enabled   INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  pack_id    INTEGER,                 -- rule_packs.id for a pack rule, else NULL
+  spec_id    TEXT,                    -- spec id (fi.hetu) for a pack rule, else NULL
+  country    TEXT,
+  category   TEXT,
+  confidence TEXT,
+  retired    INTEGER NOT NULL DEFAULT 0  -- 1: the spec is gone from every pack; the row is kept, never enabled
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

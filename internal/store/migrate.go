@@ -16,10 +16,36 @@ var eventColumns = []struct{ name, typ string }{
 	{"route_id", "TEXT"},
 }
 
+// ruleColumns are the pack columns added to rules after the first schema (same rule as eventColumns).
+var ruleColumns = []struct{ name, typ string }{
+	{"pack_id", "INTEGER"},
+	{"spec_id", "TEXT"},
+	{"country", "TEXT"},
+	{"category", "TEXT"},
+	{"confidence", "TEXT"},
+	{"retired", "INTEGER NOT NULL DEFAULT 0"},
+}
+
+// migrateRules adds the missing pack columns to rules and the unique index on spec_id. Existing rows are kept
+// (spec_id NULL, retired 0), so nothing changes for built-in and user rules.
+func migrateRules(conn *sql.DB) error {
+	if err := addColumns(conn, "rules", ruleColumns); err != nil {
+		return err
+	}
+	if _, err := conn.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rules_spec_id ON rules(spec_id) WHERE spec_id IS NOT NULL`); err != nil {
+		return fmt.Errorf("index spec_id: %w", err)
+	}
+	return nil
+}
+
 // migrateEvents adds the missing event columns with ALTER TABLE. Existing rows are kept.
 // Run it after the schema has been applied; it is a no-op on a fresh or already migrated file.
 func migrateEvents(conn *sql.DB) error {
-	rows, err := conn.Query(`PRAGMA table_info(events)`)
+	return addColumns(conn, "events", eventColumns)
+}
+
+func addColumns(conn *sql.DB, table string, columns []struct{ name, typ string }) error {
+	rows, err := conn.Query(`PRAGMA table_info(` + table + `)`)
 	if err != nil {
 		return fmt.Errorf("table info: %w", err)
 	}
@@ -39,11 +65,11 @@ func migrateEvents(conn *sql.DB) error {
 	}
 	rows.Close()
 
-	for _, c := range eventColumns {
+	for _, c := range columns {
 		if have[c.name] {
 			continue
 		}
-		if _, err := conn.Exec(fmt.Sprintf("ALTER TABLE events ADD COLUMN %s %s", c.name, c.typ)); err != nil {
+		if _, err := conn.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, c.name, c.typ)); err != nil {
 			return fmt.Errorf("add column %s: %w", c.name, err)
 		}
 	}

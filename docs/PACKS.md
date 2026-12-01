@@ -103,3 +103,40 @@ placeholder, the same every time.
 
 Each country pack lists the two official pages named in `research/europe/02-identifier-catalog.md` (the Commission's TIN
 page and the VIES structure document) without an access date, because neither was opened for this work.
+
+## Pack rules in the proxy (eu05a)
+
+The proxy installs the packs at start, before it loads any rule: the embedded packs plus every `*.json` file in
+`HYSHYS_PACK_DIR` (sorted by file name; a pack there replaces the embedded pack with the same pack id and keeps its
+position, other packs follow the embedded ones). A file that does not load or validate, or a spec id that two packs
+define, stops the start with an error that names the file.
+
+Each pack gets a row in `rule_packs` (pack id, version, kind, English title, `reviewed`). Each spec gets one row in
+`rules`: `kind = 'builtin'`, `pattern` and `name` = the spec id, `label` = the spec's label (else its category),
+`pack_id`, `spec_id`, `country`, `category`, `confidence`, `retired`. There is no new rule kind.
+
+- **Everything starts off.** A new pack rule is inserted with `enabled = 0`, `eu-core` too; there is no default-on list.
+  After an update nothing new is masked. `default_off` needs no special handling for that reason.
+- **Restarts and upgrades keep the user's choices.** Enabled flags and rule set memberships stay; version, label and
+  metadata are updated.
+- **A spec that disappears** is marked `retired` and switched off; the row and its memberships stay. The proxy logs the
+  name when it was switched on or in a rule set. A retired rule is in no set and is not compiled, the admin API refuses to
+  switch it on or add it to a set, and it shows as retired. A spec that returns is un-retired and stays off.
+
+Which rules run (`internal/ruleset`):
+
+| Row | `default` set (all rules) | another set |
+|---|---|---|
+| built-in or user rule | when enabled | when enabled and a member |
+| pack rule, switched on | in | only when a member |
+| pack rule, off, member of the set | not in | in |
+| pack rule, off, in no set | not compiled | not compiled |
+
+Pack rules are compiled once, at sensitivity `balanced`, from the pack registry by spec id, and shared between sets.
+They go before the first of `name`, `org`, `phone` that is present, in pack order (packs by file name, specs in file
+order, as `Profile.Rules` of `internal/rules/eval`). `builtin_alias` is checked in each set separately: a spec is left out
+of a set that contains the built-in rule it aliases (`fi.hetu` with `hetu`). The allow list applies as for every rule, and
+rule hits use the rule name (the spec id).
+
+`POST /rules/test` accepts a draft rule `{"kind": "builtin", "pattern": "<spec id>"}`; an unknown spec id is a build error
+like an unknown built-in.

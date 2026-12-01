@@ -50,6 +50,10 @@ func Open(path string) (*Store, error) {
 		conn.Close()
 		return nil, fmt.Errorf("store: migrate events: %w", err)
 	}
+	if err := migrateRules(conn); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: migrate rules: %w", err)
+	}
 	if err := seedBuiltins(conn); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("store: seed rules: %w", err)
