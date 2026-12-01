@@ -199,34 +199,49 @@ describe("RulesInbox list", () => {
 });
 
 describe("RulesInbox toggles and bulk actions", () => {
-  it("moves the switch at once and rolls back with a message when the server refuses", async () => {
-    stubApi(
-      routes({
-        "PUT /api/rules/8": () => ({ status: 500, body: { error: "database is locked" } }),
-      }),
-    );
+  // The list rows have no switch any more (ui14): the detail pane of the selected rule switches it.
+  it("has no switch in the list rows; the status label says On or Off", async () => {
+    stubApi(routes());
     renderInbox();
+    const box = await list();
 
-    const toggle = await screen.findByRole("switch", { name: "Enabled: Acme" });
-    fireEvent.click(toggle);
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not disable Acme: database is locked");
-    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(within(box).queryByRole("switch")).not.toBeInTheDocument();
+    const email = within(box).getByRole("checkbox", { name: "Select Email" }).closest("[role=option]") as HTMLElement;
+    const card = within(box).getByRole("checkbox", { name: "Select Card" }).closest("[role=option]") as HTMLElement;
+    expect(within(email).getByText("On")).toBeInTheDocument();
+    expect(within(card).getByText("Off")).toBeInTheDocument();
   });
 
-  it("saves a switch change with updateRule", async () => {
-    const calls = stubApi(
+  it("moves the detail switch at once and rolls back with a message when the server refuses", async () => {
+    stubApi(
       routes({
-        "PUT /api/rules/8": () => ({ status: 200, body: { ...rules[3], enabled: false } }),
+        "PUT /api/rules/2": () => ({ status: 500, body: { error: "database is locked" } }),
       }),
     );
-    renderInbox();
+    renderInbox("/rules?rule=2");
 
-    const toggle = await screen.findByRole("switch", { name: "Enabled: Acme" });
+    const toggle = await screen.findByRole("switch", { name: "Enabled: Card" });
     fireEvent.click(toggle);
 
-    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
-    expect(calls).toContainEqual(expect.objectContaining({ method: "PUT", path: "/api/rules/8", body: { enabled: false } }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not enable Card: database is locked");
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("saves a detail-pane switch change with updateRule and the list label follows", async () => {
+    const calls = stubApi(
+      routes({
+        "PUT /api/rules/2": () => ({ status: 200, body: { ...rules[1], enabled: true } }),
+      }),
+    );
+    renderInbox("/rules?rule=2");
+
+    const toggle = await screen.findByRole("switch", { name: "Enabled: Card" });
+    fireEvent.click(toggle);
+
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+    expect(calls).toContainEqual(expect.objectContaining({ method: "PUT", path: "/api/rules/2", body: { enabled: true } }));
+    const card = within(await list()).getByRole("checkbox", { name: "Select Card" }).closest("[role=option]") as HTMLElement;
+    expect(within(card).getByText("On")).toBeInTheDocument();
   });
 
   it("disables three checked rules with three calls", async () => {

@@ -15,6 +15,7 @@
     {
       "schema": 1,
       "id": "nl.bsn",
+      "display": "Personal ID (NL)",
       "country": "NL",
       "category": "NATIONAL_ID",
       "title": {"en": "Dutch citizen service number (BSN)", "nl": "Burgerservicenummer"},
@@ -41,6 +42,7 @@
     {
       "schema": 1,
       "id": "nl.btw",
+      "display": "VAT (NL)",
       "country": "NL",
       "category": "VAT",
       "title": {"en": "Dutch VAT number (btw-identificatienummer)", "nl": "Btw-identificatienummer"},
@@ -68,6 +70,7 @@
     {
       "schema": 1,
       "id": "nl.kvk",
+      "display": "Business ID (NL)",
       "country": "NL",
       "category": "COMPANY_ID",
       "title": {"en": "Dutch chamber of commerce number (KvK)", "nl": "KvK-nummer"},
@@ -93,6 +96,7 @@
     {
       "schema": 1,
       "id": "nl.passport",
+      "display": "Passport / ID card (NL)",
       "country": "NL",
       "category": "DOCUMENT",
       "title": {"en": "Dutch passport or identity card number", "nl": "Paspoortnummer, identiteitskaartnummer"},
@@ -118,6 +122,7 @@
     {
       "schema": 1,
       "id": "nl.postcode",
+      "display": "Postal code (NL)",
       "country": "NL",
       "category": "POSTAL",
       "title": {"en": "Dutch postal code", "nl": "Postcode"},

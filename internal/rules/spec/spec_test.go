@@ -142,6 +142,22 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+func TestDisplayLength(t *testing.T) {
+	ok := strings.Repeat("a", MaxDisplay)
+	if errs := Validate(mutated(t, `"label": "NATIONAL_ID",`, `"label": "NATIONAL_ID", "display": "`+ok+`",`)); len(errs) != 0 {
+		t.Errorf("a %d character display was rejected: %v", MaxDisplay, errs)
+	}
+	long := ok + "a"
+	errs := Validate(mutated(t, `"label": "NATIONAL_ID",`, `"label": "NATIONAL_ID", "display": "`+long+`",`))
+	found := false
+	for _, e := range errs {
+		found = found || strings.Contains(e.Error(), "display is 41 characters")
+	}
+	if !found {
+		t.Errorf("a 41 character display was accepted: %v", errs)
+	}
+}
+
 func TestHighNeedsNoContextOrNegatives(t *testing.T) {
 	p := load(t, `{"schema":1,"pack":"p","version":"1","specs":[{"schema":1,"id":"it.cf","country":"IT",
 	  "category":"TAX_ID_PERSON","pattern":"x","confidence":"high","validator":{"name":"luhn"},

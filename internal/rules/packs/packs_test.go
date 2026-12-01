@@ -3,6 +3,7 @@ package packs
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"hyshys/internal/rules"
 	"hyshys/internal/rules/spec"
@@ -35,6 +36,30 @@ func TestEmbeddedPacksLoadAndPassTheirVectors(t *testing.T) {
 	for _, b := range rules.Builtin() {
 		if ids[b.Name] {
 			t.Errorf("spec id %s clashes with a built-in rule", b.Name)
+		}
+	}
+}
+
+// Every embedded spec has a list name (ui14), at most spec.MaxDisplay characters, and no two share one.
+func TestEmbeddedDisplayNames(t *testing.T) {
+	ps, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]string{}
+	for _, p := range ps {
+		for _, s := range p.Specs {
+			if s.Display == "" {
+				t.Errorf("%s has no display", s.ID)
+				continue
+			}
+			if n := utf8.RuneCountInString(s.Display); n > spec.MaxDisplay {
+				t.Errorf("%s: display %q has %d characters", s.ID, s.Display, n)
+			}
+			if other, dup := seen[s.Display]; dup {
+				t.Errorf("%s and %s share the display %q", s.ID, other, s.Display)
+			}
+			seen[s.Display] = s.ID
 		}
 	}
 }

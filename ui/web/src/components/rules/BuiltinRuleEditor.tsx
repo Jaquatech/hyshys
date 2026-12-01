@@ -1,7 +1,15 @@
 import { useState } from "react";
 import { Copy, Power, PowerOff } from "lucide-react";
 import { useCanWrite } from "@/components/auth/auth-context";
-import { builtinDescription, findBuiltin, isPackRule, PACK_OFF_TEXT } from "@/components/rules/rule-inbox";
+import {
+  builtinDescription,
+  findBuiltin,
+  isPackRule,
+  PACK_OFF_TEXT,
+  ruleName,
+  SAME_AS_BUILTIN_TEXT,
+  sameAsBuiltin,
+} from "@/components/rules/rule-inbox";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { BuiltinRule } from "@/lib/api-rules";
@@ -11,6 +19,8 @@ import { errorMessage } from "@/lib/utils";
 interface BuiltinRuleEditorProps {
   // A built-in row: kind builtin.
   rule: Rule;
+  // Every rule, to tell a pack rule that has the name of a built-in rule.
+  allRules: Rule[];
   // null while the list is loading.
   builtins: BuiltinRule[] | null;
   builtinsError: string | null;
@@ -21,6 +31,7 @@ interface BuiltinRuleEditorProps {
 // Read-only view of a built-in detector. Only the enabled state can change; a copy can be made as a custom rule.
 export function BuiltinRuleEditor({
   rule,
+  allRules,
   builtins,
   builtinsError,
   onToggle,
@@ -60,13 +71,13 @@ export function BuiltinRuleEditor({
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold">{rule.name}</h2>
+            <h2 className="text-lg font-semibold">{ruleName(rule)}</h2>
             <code className="font-mono text-xs text-muted-foreground">{rule.label}</code>
           </div>
           <div className="flex items-center gap-2 text-sm">
             {canWrite && (
               <Switch
-                aria-label={`Enabled: ${rule.name}`}
+                aria-label={`Enabled: ${ruleName(rule)}`}
                 checked={rule.enabled}
                 disabled={retired}
                 onCheckedChange={(checked) => onToggle(rule, checked)}
@@ -75,10 +86,17 @@ export function BuiltinRuleEditor({
             <span className="text-muted-foreground">{retired ? "Retired" : rule.enabled ? "Enabled" : "Disabled"}</span>
           </div>
         </div>
+        {pack && rule.title && <p className="text-sm text-muted-foreground">{rule.title}</p>}
+        {pack && (
+          <p className="text-xs text-muted-foreground">
+            Spec ID <code className="font-mono">{rule.name}</code>
+          </p>
+        )}
       </div>
 
       {pack ? (
         <div className="grid gap-1 text-sm">
+          {sameAsBuiltin(rule, allRules) && <p>{SAME_AS_BUILTIN_TEXT}</p>}
           <p>
             {retired
               ? "Retired: this identifier is no longer in any pack. It is never used and cannot be switched on."

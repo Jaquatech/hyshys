@@ -15,6 +15,7 @@
     {
       "schema": 1,
       "id": "es.dni",
+      "display": "Personal ID (ES, DNI)",
       "country": "ES",
       "category": "NATIONAL_ID",
       "title": {"en": "Spanish DNI", "es": "DNI"},
@@ -41,6 +42,7 @@
     {
       "schema": 1,
       "id": "es.nie",
+      "display": "Personal ID (ES, NIE)",
       "country": "ES",
       "category": "NATIONAL_ID",
       "title": {"en": "Spanish foreigner number (NIE)", "es": "Número de Identidad de Extranjero (NIE)"},
@@ -68,6 +70,7 @@
     {
       "schema": 1,
       "id": "es.nif",
+      "display": "VAT (ES)",
       "country": "ES",
       "category": "VAT",
       "title": {"en": "Spanish tax number with the ES prefix (NIF-IVA)", "es": "NIF-IVA"},
@@ -95,6 +98,7 @@
     {
       "schema": 1,
       "id": "es.cif",
+      "display": "Business ID (ES)",
       "country": "ES",
       "category": "COMPANY_ID",
       "title": {"en": "Spanish company tax number (CIF)", "es": "Código de Identificación Fiscal (CIF)"},
@@ -122,6 +126,7 @@
     {
       "schema": 1,
       "id": "es.nuss",
+      "display": "Social security (ES)",
       "country": "ES",
       "category": "SOCIAL_SECURITY",
       "title": {"en": "Spanish social security number (NUSS)", "es": "Número de la Seguridad Social (NUSS)"},
@@ -147,6 +152,7 @@
     {
       "schema": 1,
       "id": "es.ccc",
+      "display": "Bank account (ES, CCC)",
       "country": "ES",
       "category": "BANK",
       "title": {"en": "Spanish bank account code (CCC)", "es": "Código Cuenta Cliente (CCC)"},
@@ -172,6 +178,7 @@
     {
       "schema": 1,
       "id": "es.passport",
+      "display": "Passport (ES)",
       "country": "ES",
       "category": "DOCUMENT",
       "title": {"en": "Spanish passport number", "es": "Número de pasaporte"},

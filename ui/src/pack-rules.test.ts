@@ -34,9 +34,9 @@ async function withEnv(
 
 const withPackRows = (db: DatabaseSync) => {
   db.exec(`INSERT INTO rule_packs (id, pack, version, kind, title) VALUES (1, 'country-fi', '0.1.0', 'country', 'Finland')`);
-  db.exec(`INSERT INTO rules (name, kind, pattern, label, enabled, pack_id, spec_id, country, category, confidence, retired) VALUES
-    ('fi.alv', 'builtin', 'fi.alv', 'VAT', 0, 1, 'fi.alv', 'FI', 'VAT', 'high', 0),
-    ('fi.old', 'builtin', 'fi.old', 'OLD', 0, 1, 'fi.old', 'FI', 'VAT', 'high', 1)`);
+  db.exec(`INSERT INTO rules (name, kind, pattern, label, enabled, pack_id, spec_id, country, category, confidence, retired, display_name, title) VALUES
+    ('fi.alv', 'builtin', 'fi.alv', 'VAT', 0, 1, 'fi.alv', 'FI', 'VAT', 'high', 0, 'VAT (FI)', 'Finnish VAT number (ALV)'),
+    ('fi.old', 'builtin', 'fi.old', 'OLD', 0, 1, 'fi.old', 'FI', 'VAT', 'high', 1, '', '')`);
 };
 
 const createSet = (app: FastifyInstance, payload: Record<string, unknown>) =>
@@ -55,6 +55,31 @@ test("GET /api/rules also returns pack, country and retired (null/false for othe
     assert.equal(list.find((r) => r.name === "fi.old")!.retired, true);
   }, withPackRows));
 
+test("GET /api/rules returns display_name, title and category (null for other rows and empty values)", () =>
+  withEnv(async ({ app }) => {
+    const list = (await app.inject({ method: "GET", url: "/api/rules" })).json() as Record<string, unknown>[];
+    const email = list.find((r) => r.name === "Email address")!;
+    assert.deepEqual([email.display_name, email.title, email.category], [null, null, null]);
+    const alv = list.find((r) => r.name === "fi.alv")!;
+    assert.deepEqual([alv.display_name, alv.title, alv.category], ["VAT (FI)", "Finnish VAT number (ALV)", "VAT"]);
+    const old = list.find((r) => r.name === "fi.old")!;
+    assert.deepEqual([old.display_name, old.title, old.category], [null, null, "VAT"]);
+  }, withPackRows));
+
+test("display_name and title are null against a database without those columns", () =>
+  withEnv(
+    async ({ app }) => {
+      const list = (await app.inject({ method: "GET", url: "/api/rules" })).json() as Record<string, unknown>[];
+      const alv = list.find((r) => r.name === "fi.alv")!;
+      assert.deepEqual([alv.pack, alv.country, alv.display_name, alv.title, alv.category], ["country-fi", "FI", null, null, "VAT"]);
+      assert.equal(list.length, 5);
+    },
+    (db) => {
+      withPackRows(db);
+      for (const c of ["display_name", "title"]) db.exec(`ALTER TABLE rules DROP COLUMN ${c}`);
+    },
+  ));
+
 test("the admin API works on a database the proxy has not migrated yet", () =>
   withEnv(
     async ({ app }) => {
@@ -63,12 +88,13 @@ test("the admin API works on a database the proxy has not migrated yet", () =>
       const list = res.json() as Record<string, unknown>[];
       assert.equal(list.length, 3);
       assert.deepEqual([list[0].pack, list[0].country, list[0].retired], [null, null, false]);
+      assert.deepEqual([list[0].display_name, list[0].title, list[0].category], [null, null, null]);
       const put = await app.inject({ method: "PUT", url: "/api/rules/1", payload: { enabled: false } });
       assert.equal(put.statusCode, 200);
       assert.equal((await createSet(app, { name: "small", rule_ids: [1] })).statusCode, 201);
     },
     (db) => {
-      for (const c of ["pack_id", "spec_id", "country", "category", "confidence", "retired"]) {
+      for (const c of ["pack_id", "spec_id", "country", "category", "confidence", "retired", "display_name", "title"]) {
         db.exec(`ALTER TABLE rules DROP COLUMN ${c}`);
       }
     },

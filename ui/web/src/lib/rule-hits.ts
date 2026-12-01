@@ -1,4 +1,4 @@
-import { groupOf, LABEL_GROUPS, type LabelGroup } from "@/lib/label-groups";
+import { groupOfRule, LABEL_GROUPS, type LabelGroup } from "@/lib/label-groups";
 import type { RuleHits } from "@/lib/api-rules";
 import type { Rule } from "@/lib/types";
 
@@ -40,7 +40,7 @@ export interface RuleGroup {
 // The order inside a group is the input order, so pass rules already sorted (engine order).
 export function groupRules(rules: readonly Rule[], hits: RuleHits): RuleGroup[] {
   return LABEL_GROUPS.map((group) => {
-    const members = rules.filter((rule) => groupOf(rule.label) === group.id);
+    const members = rules.filter((rule) => groupOfRule(rule) === group.id);
     return { group, rules: members, hits: members.reduce((sum, rule) => sum + totalHits(hits[hitKey(rule)]), 0) };
   }).filter((g) => g.rules.length > 0);
 }

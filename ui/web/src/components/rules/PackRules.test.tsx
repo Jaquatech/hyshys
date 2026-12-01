@@ -49,9 +49,30 @@ describe("Rules page with pack rows", () => {
     const list = await screen.findByRole("listbox", { name: "Rule list" }, SLOW);
     expect(within(list).getByText("country-fi")).toBeInTheDocument();
     expect(within(list).getByText("country-nl")).toBeInTheDocument();
-    expect(within(list).getByText("retired")).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Enabled: de.old" })).toBeDisabled();
-    expect(screen.getByRole("switch", { name: "Enabled: fi.alv" })).not.toBeDisabled();
+    const status = (name: string) =>
+      within(within(list).getByRole("checkbox", { name: `Select ${name}` }).closest("[role=option]") as HTMLElement);
+    // Retired and off: the words say it. fi.alv is off but a member of the Finland set, nl.bsn is on.
+    expect(status("de.old").getByText("Retired")).toBeInTheDocument();
+    expect(status("fi.alv").getByText("In sets")).toBeInTheDocument();
+    expect(status("nl.bsn").getByText("On")).toBeInTheDocument();
+    expect(within(list).queryByRole("switch")).not.toBeInTheDocument();
+  });
+
+  it("detail pane: a retired pack rule's switch is disabled, another pack rule's is not", async () => {
+    stubApi(routes());
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/rules?rule=22"]}>
+        <RulesInbox />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("switch", { name: "Enabled: de.old" }, SLOW)).toBeDisabled();
+    unmount();
+    render(
+      <MemoryRouter initialEntries={["/rules?rule=20"]}>
+        <RulesInbox />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("switch", { name: "Enabled: fi.alv" }, SLOW)).not.toBeDisabled();
   });
 
   it("a disabled pack rule says it is off in the default set and used where a set includes it, with no copy button", async () => {

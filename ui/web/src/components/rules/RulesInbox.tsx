@@ -8,15 +8,25 @@ import { ConfirmDialog } from "@/components/rules/ConfirmDialog";
 import { CustomRuleEditor } from "@/components/rules/CustomRuleEditor";
 import { RuleBuilder } from "@/components/rules/RuleBuilder";
 import { RuleListPane } from "@/components/rules/RuleListPane";
-import { filterRules, parseRuleId, sortRules, type RuleFilter } from "@/components/rules/rule-inbox";
+import {
+  filterRules,
+  NO_SELECTS,
+  parseRuleId,
+  ruleName,
+  sortRules,
+  type ListSelects,
+  type RuleFilter,
+} from "@/components/rules/rule-inbox";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { deleteRule, listRules, updateRule } from "@/lib/api";
 import { RuleStats } from "@/components/rules/RuleStats";
 import { listRuleSets, type RuleSet } from "@/lib/api-rule-sets";
 import { duplicateRule, getRuleHits, listBuiltinRules, type BuiltinRule, type RuleHits } from "@/lib/api-rules";
+import { groupOfRule } from "@/lib/label-groups";
 import { displayOrder, hitKey } from "@/lib/rule-hits";
 import type { Rule, RuleCreate } from "@/lib/types";
+import { effectiveFolded, RULES_FOLD_KEY, useFoldedGroups } from "@/lib/use-folded-groups";
 import { errorMessage } from "@/lib/utils";
 
 // Something the user asked for that may need the unsaved edits to be discarded first.
@@ -37,6 +47,8 @@ export function RulesInbox() {
   const [ruleSets, setRuleSets] = useState<RuleSet[] | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RuleFilter>("all");
+  const [selects, setSelects] = useState<ListSelects>(NO_SELECTS);
+  const { folded: storedFolded, toggle: toggleGroup } = useFoldedGroups(RULES_FOLD_KEY);
   const [checked, setChecked] = useState<ReadonlySet<number>>(() => new Set<number>());
   const [bulkNote, setBulkNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -82,7 +94,12 @@ export function RulesInbox() {
 
   // Grouped as the list shows them, so the default selection and the arrow keys follow what is on screen.
   const sorted = rules === null ? [] : displayOrder(sortRules(rules));
-  const visible = filterRules(sorted, filter, query);
+  const visible = filterRules(sorted, filter, query, selects);
+  // A search or a filter shows its matches even inside a folded group.
+  const filtering = query.trim() !== "" || filter !== "all" || selects.country !== "" || selects.group !== "";
+  const folded = effectiveFolded(storedFolded, filtering);
+  // The rows on screen, for the arrow keys: rows in a folded group are skipped.
+  const navigable = visible.filter((r) => !folded.has(groupOfRule(r)));
   // The rule named in the URL, or the first rule when the URL names none (or a rule that no longer exists).
   const requestedId = parseRuleId(searchParams.get("rule"));
   const selected = sorted.find((r) => r.id === requestedId) ?? sorted[0] ?? null;
@@ -121,10 +138,10 @@ export function RulesInbox() {
   };
 
   const moveSelection = (delta: 1 | -1) => {
-    if (visible.length === 0) return;
-    const index = visible.findIndex((r) => r.id === selected?.id);
+    if (navigable.length === 0) return;
+    const index = navigable.findIndex((r) => r.id === selected?.id);
     const target =
-      index === -1 ? visible[0] : visible[Math.min(Math.max(index + delta, 0), visible.length - 1)];
+      index === -1 ? navigable[0] : navigable[Math.min(Math.max(index + delta, 0), navigable.length - 1)];
     if (target.id !== selected?.id) requestSelect(target.id);
   };
 
@@ -156,7 +173,7 @@ export function RulesInbox() {
       await updateRule(rule.id, { enabled });
     } catch (err) {
       setEnabledLocally(rule.id, rule.enabled);
-      setActionError(`Could not ${enabled ? "enable" : "disable"} ${rule.name}: ${errorMessage(err)}`);
+      setActionError(`Could not ${enabled ? "enable" : "disable"} ${ruleName(rule)}: ${errorMessage(err)}`);
     }
   };
 
@@ -180,7 +197,7 @@ export function RulesInbox() {
     results.forEach((result, i) => {
       const rule = targets[i];
       if (result.status === "fulfilled") setEnabledLocally(rule.id, enabled);
-      else failed.push(`${rule.name} (${errorMessage(result.reason)})`);
+      else failed.push(`${ruleName(rule)} (${errorMessage(result.reason)})`);
     });
     const done = targets.length - failed.length;
     setBulkNote(`${done} of ${targets.length} ${targets.length === 1 ? "rule" : "rules"} ${enabled ? "enabled" : "disabled"}.`);
@@ -271,6 +288,7 @@ export function RulesInbox() {
       <BuiltinRuleEditor
         key={selected.id}
         rule={selected}
+        allRules={rules ?? []}
         builtins={builtins}
         builtinsError={builtinsError}
         onToggle={(rule, enabled) => void toggle(rule, enabled)}
@@ -325,11 +343,17 @@ export function RulesInbox() {
         ) : (
         <RuleListPane
           rules={visible}
+          allRules={rules ?? []}
+          ruleSets={ruleSets}
           selectedId={selected?.id ?? null}
           query={query}
           onQueryChange={setQuery}
           filter={filter}
           onFilterChange={setFilter}
+          selects={selects}
+          onSelectsChange={setSelects}
+          folded={folded}
+          onToggleGroup={toggleGroup}
           checked={checked}
           onCheck={(id, value) =>
             setChecks((ids) => {
@@ -341,7 +365,6 @@ export function RulesInbox() {
           onClearChecked={() => setChecked(new Set<number>())}
           onSelect={requestSelect}
           onMove={moveSelection}
-          onToggle={(rule, enabled) => void toggle(rule, enabled)}
           onBulkEnable={() => void bulkSetEnabled(true)}
           onBulkDisable={() => void bulkSetEnabled(false)}
           onBulkDelete={requestBulkDelete}
@@ -381,7 +404,7 @@ export function RulesInbox() {
           }}
         >
           <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-            <DialogTitle className="sr-only">{selected?.name ?? "Rule"}</DialogTitle>
+            <DialogTitle className="sr-only">{selected !== null ? ruleName(selected) : "Rule"}</DialogTitle>
             {editorPane}
           </DialogContent>
         </Dialog>
@@ -412,7 +435,7 @@ export function RulesInbox() {
       <ConfirmDialog
         open={pending !== null}
         title="Discard unsaved changes?"
-        description={`Your changes to "${selected?.name ?? "this rule"}" will be lost.`}
+        description={`Your changes to "${selected !== null ? ruleName(selected) : "this rule"}" will be lost.`}
         confirmLabel="Discard"
         cancelLabel="Keep editing"
         onConfirm={confirmPending}

@@ -15,6 +15,7 @@
     {
       "schema": 1,
       "id": "it.codicefiscale",
+      "display": "Personal ID (IT)",
       "country": "IT",
       "category": "NATIONAL_ID",
       "title": {"en": "Italian codice fiscale (individuals, 16 characters)", "it": "Codice fiscale (persone fisiche)"},
@@ -40,6 +41,7 @@
     {
       "schema": 1,
       "id": "it.iva",
+      "display": "VAT (IT)",
       "country": "IT",
       "category": "VAT",
       "title": {"en": "Italian VAT number (partita IVA)", "it": "Partita IVA"},
@@ -67,6 +69,7 @@
     {
       "schema": 1,
       "id": "it.codicefiscale_company",
+      "display": "Company tax ID (IT)",
       "country": "IT",
       "category": "TAX_ID_COMPANY",
       "title": {"en": "Italian codice fiscale of an entity (11 digits)", "it": "Codice fiscale delle persone giuridiche"},

@@ -15,6 +15,7 @@
     {
       "schema": 1,
       "id": "fr.nir",
+      "display": "Personal ID (FR)",
       "country": "FR",
       "category": "NATIONAL_ID",
       "title": {"en": "French social security number (NIR)", "fr": "Numéro d'inscription au répertoire (NIR)"},
@@ -43,6 +44,7 @@
     {
       "schema": 1,
       "id": "fr.tva",
+      "display": "VAT (FR)",
       "country": "FR",
       "category": "VAT",
       "title": {"en": "French VAT number (TVA)", "fr": "Numéro de TVA intracommunautaire"},
@@ -70,6 +72,7 @@
     {
       "schema": 1,
       "id": "fr.rcs",
+      "display": "Business ID (FR, RCS)",
       "country": "FR",
       "category": "COMPANY_ID",
       "title": {"en": "French trade register number (RCS)", "fr": "Numéro RCS"},
@@ -97,6 +100,7 @@
     {
       "schema": 1,
       "id": "fr.siret",
+      "display": "Business ID (FR, SIRET)",
       "country": "FR",
       "category": "COMPANY_ID",
       "title": {"en": "French establishment number (SIRET)", "fr": "Numéro SIRET"},
@@ -124,6 +128,7 @@
     {
       "schema": 1,
       "id": "fr.siren",
+      "display": "Business ID (FR, SIREN)",
       "country": "FR",
       "category": "COMPANY_ID",
       "title": {"en": "French company number (SIREN)", "fr": "Numéro SIREN"},
@@ -151,6 +156,7 @@
     {
       "schema": 1,
       "id": "fr.nif",
+      "display": "Tax ID (FR)",
       "country": "FR",
       "category": "TAX_ID_PERSON",
       "title": {"en": "French tax identification number (NIF/SPI)", "fr": "Numéro fiscal (NIF, SPI)"},

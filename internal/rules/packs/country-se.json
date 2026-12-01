@@ -15,6 +15,7 @@
     {
       "schema": 1,
       "id": "se.personnummer",
+      "display": "Personal ID (SE)",
       "country": "SE",
       "category": "NATIONAL_ID",
       "title": {"en": "Swedish personal identity number (personnummer)", "sv": "Personnummer"},
@@ -42,6 +43,7 @@
     {
       "schema": 1,
       "id": "se.orgnr",
+      "display": "Business ID (SE)",
       "country": "SE",
       "category": "COMPANY_ID",
       "title": {"en": "Swedish organisation number", "sv": "Organisationsnummer"},
@@ -69,6 +71,7 @@
     {
       "schema": 1,
       "id": "se.vat",
+      "display": "VAT (SE)",
       "country": "SE",
       "category": "VAT",
       "title": {"en": "Swedish VAT number", "sv": "Momsregistreringsnummer"},
@@ -96,6 +99,7 @@
     {
       "schema": 1,
       "id": "se.postnummer",
+      "display": "Postal code (SE)",
       "country": "SE",
       "category": "POSTAL",
       "title": {"en": "Swedish postal code", "sv": "Postnummer"},

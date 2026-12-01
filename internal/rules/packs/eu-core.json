@@ -8,7 +8,7 @@
   "languages": ["en", "de", "fr", "nl", "es", "it", "pt", "fi", "sv", "da", "pl", "cs", "sk", "sl", "hu", "ro", "bg", "el", "et", "lv", "lt", "hr", "mt"],
   "specs": [
     {
-      "schema": 1, "id": "eu.vat.at", "country": "AT", "category": "VAT",
+      "schema": 1, "id": "eu.vat.at", "display": "VAT (AT)", "country": "AT", "category": "VAT",
       "title": {"en": "Austrian VAT number (UID)", "de": "Umsatzsteuer-Identifikationsnummer"},
       "pattern": "\\bATU ?\\d{8}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_at"}, "confidence": "high",
@@ -27,7 +27,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.be", "country": "BE", "category": "VAT",
+      "schema": 1, "id": "eu.vat.be", "display": "VAT (BE)", "country": "BE", "category": "VAT",
       "title": {"en": "Belgian VAT number (BTW/TVA)", "nl": "BTW-nummer", "fr": "Numéro de TVA"},
       "pattern": "\\bBE ?[01]\\d{3}[. ]?\\d{3}[. ]?\\d{3}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_be"}, "confidence": "high",
@@ -46,7 +46,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.bg", "country": "BG", "category": "VAT",
+      "schema": 1, "id": "eu.vat.bg", "display": "VAT (BG)", "country": "BG", "category": "VAT",
       "title": {"en": "Bulgarian VAT number (DDS)", "bg": "ДДС номер"},
       "pattern": "\\bBG ?\\d{9,10}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_bg"}, "confidence": "high",
@@ -65,7 +65,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.cy", "country": "CY", "category": "VAT",
+      "schema": 1, "id": "eu.vat.cy", "display": "VAT (CY)", "country": "CY", "category": "VAT",
       "title": {"en": "Cypriot VAT number (FPA)", "el": "Αριθμός ΦΠΑ"},
       "pattern": "\\bCY ?\\d{8}[A-Z]\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_cy"}, "confidence": "high",
@@ -84,7 +84,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.cz", "country": "CZ", "category": "VAT",
+      "schema": 1, "id": "eu.vat.cz", "display": "VAT (CZ)", "country": "CZ", "category": "VAT",
       "title": {"en": "Czech VAT number (DIČ)", "cs": "Daňové identifikační číslo"},
       "pattern": "\\bCZ ?\\d{8,10}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_cz"}, "confidence": "high",
@@ -103,7 +103,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.de", "country": "DE", "category": "VAT",
+      "schema": 1, "id": "eu.vat.de", "display": "EU VAT (DE)", "country": "DE", "category": "VAT",
       "title": {"en": "German VAT number (USt-IdNr.)", "de": "Umsatzsteuer-Identifikationsnummer"},
       "pattern": "\\bDE ?\\d{9}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_de"}, "confidence": "high",
@@ -122,7 +122,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.dk", "country": "DK", "category": "VAT",
+      "schema": 1, "id": "eu.vat.dk", "display": "VAT (DK)", "country": "DK", "category": "VAT",
       "title": {"en": "Danish VAT number (CVR/moms)", "da": "Momsnummer"},
       "pattern": "\\bDK ?\\d{8}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_dk"}, "confidence": "high",
@@ -141,7 +141,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.ee", "country": "EE", "category": "VAT",
+      "schema": 1, "id": "eu.vat.ee", "display": "VAT (EE)", "country": "EE", "category": "VAT",
       "title": {"en": "Estonian VAT number (KMKR)", "et": "Käibemaksukohustuslase number"},
       "pattern": "\\bEE ?\\d{9}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_ee"}, "confidence": "high",
@@ -160,7 +160,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.el", "country": "GR", "category": "VAT",
+      "schema": 1, "id": "eu.vat.el", "display": "VAT (GR)", "country": "GR", "category": "VAT",
       "title": {"en": "Greek VAT number (AFM, VIES prefix EL)", "el": "ΑΦΜ"},
       "pattern": "\\bEL ?\\d{9}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_el"}, "confidence": "high",
@@ -179,7 +179,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.es", "country": "ES", "category": "VAT",
+      "schema": 1, "id": "eu.vat.es", "display": "EU VAT (ES)", "country": "ES", "category": "VAT",
       "title": {"en": "Spanish VAT number (NIF/CIF)", "es": "NIF-IVA"},
       "pattern": "\\bES ?[A-Z0-9]\\d{7}[A-Z0-9]\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_es"}, "confidence": "high",
@@ -198,7 +198,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.fi", "country": "FI", "category": "VAT",
+      "schema": 1, "id": "eu.vat.fi", "display": "EU VAT (FI)", "country": "FI", "category": "VAT",
       "title": {"en": "Finnish VAT number (ALV)", "fi": "ALV-tunnus"},
       "pattern": "\\bFI ?\\d{8}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_fi"}, "confidence": "high",
@@ -217,7 +217,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.fr", "country": "FR", "category": "VAT",
+      "schema": 1, "id": "eu.vat.fr", "display": "EU VAT (FR)", "country": "FR", "category": "VAT",
       "title": {"en": "French VAT number (TVA)", "fr": "Numéro de TVA intracommunautaire"},
       "pattern": "\\bFR ?[A-HJ-NP-Z0-9]{2} ?\\d{9}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_fr"}, "confidence": "high",
@@ -236,7 +236,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.hr", "country": "HR", "category": "VAT",
+      "schema": 1, "id": "eu.vat.hr", "display": "VAT (HR)", "country": "HR", "category": "VAT",
       "title": {"en": "Croatian VAT number (PDV-ID, OIB)", "hr": "PDV identifikacijski broj"},
       "pattern": "\\bHR ?\\d{11}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_hr"}, "confidence": "high",
@@ -255,7 +255,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.hu", "country": "HU", "category": "VAT",
+      "schema": 1, "id": "eu.vat.hu", "display": "VAT (HU)", "country": "HU", "category": "VAT",
       "title": {"en": "Hungarian VAT number (ÁFA)", "hu": "Közösségi adószám"},
       "pattern": "\\bHU ?\\d{8}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_hu"}, "confidence": "high",
@@ -274,7 +274,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.ie", "country": "IE", "category": "VAT",
+      "schema": 1, "id": "eu.vat.ie", "display": "VAT (IE)", "country": "IE", "category": "VAT",
       "title": {"en": "Irish VAT number"},
       "pattern": "\\bIE ?(?:\\d[A-Z+*]\\d{5}[A-Z]|\\d{7}[A-W][A-IW]?)\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_ie"}, "confidence": "high",
@@ -293,7 +293,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.it", "country": "IT", "category": "VAT",
+      "schema": 1, "id": "eu.vat.it", "display": "EU VAT (IT)", "country": "IT", "category": "VAT",
       "title": {"en": "Italian VAT number (partita IVA)", "it": "Partita IVA"},
       "pattern": "\\bIT ?\\d{11}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_it"}, "confidence": "high",
@@ -312,7 +312,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.lt", "country": "LT", "category": "VAT",
+      "schema": 1, "id": "eu.vat.lt", "display": "VAT (LT)", "country": "LT", "category": "VAT",
       "title": {"en": "Lithuanian VAT number (PVM)", "lt": "PVM mokėtojo kodas"},
       "pattern": "\\bLT ?(?:\\d{9}|\\d{12})\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_lt"}, "confidence": "high",
@@ -331,7 +331,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.lu", "country": "LU", "category": "VAT",
+      "schema": 1, "id": "eu.vat.lu", "display": "VAT (LU)", "country": "LU", "category": "VAT",
       "title": {"en": "Luxembourg VAT number (TVA)", "fr": "Numéro de TVA"},
       "pattern": "\\bLU ?\\d{8}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_lu"}, "confidence": "high",
@@ -350,7 +350,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.lv", "country": "LV", "category": "VAT",
+      "schema": 1, "id": "eu.vat.lv", "display": "VAT (LV)", "country": "LV", "category": "VAT",
       "title": {"en": "Latvian VAT number (PVN)", "lv": "PVN reģistrācijas numurs"},
       "pattern": "\\bLV ?\\d{11}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_lv"}, "confidence": "high",
@@ -369,7 +369,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.mt", "country": "MT", "category": "VAT",
+      "schema": 1, "id": "eu.vat.mt", "display": "VAT (MT)", "country": "MT", "category": "VAT",
       "title": {"en": "Maltese VAT number", "mt": "Numru tal-VAT"},
       "pattern": "\\bMT ?\\d{8}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_mt"}, "confidence": "high",
@@ -388,7 +388,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.nl", "country": "NL", "category": "VAT",
+      "schema": 1, "id": "eu.vat.nl", "display": "EU VAT (NL)", "country": "NL", "category": "VAT",
       "title": {"en": "Dutch VAT number (BTW)", "nl": "BTW-nummer"},
       "pattern": "\\bNL ?\\d{9}B\\d{2}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_nl"}, "confidence": "high",
@@ -407,7 +407,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.pl", "country": "PL", "category": "VAT",
+      "schema": 1, "id": "eu.vat.pl", "display": "EU VAT (PL)", "country": "PL", "category": "VAT",
       "title": {"en": "Polish VAT number (NIP)", "pl": "Numer NIP"},
       "pattern": "\\bPL ?\\d{3}[- ]?\\d{3}[- ]?\\d{2}[- ]?\\d{2}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_pl"}, "confidence": "high",
@@ -426,7 +426,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.pt", "country": "PT", "category": "VAT",
+      "schema": 1, "id": "eu.vat.pt", "display": "VAT (PT)", "country": "PT", "category": "VAT",
       "title": {"en": "Portuguese VAT number (NIF)", "pt": "Número de IVA"},
       "pattern": "\\bPT ?\\d{9}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_pt"}, "confidence": "high",
@@ -445,7 +445,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.ro", "country": "RO", "category": "VAT",
+      "schema": 1, "id": "eu.vat.ro", "display": "VAT (RO)", "country": "RO", "category": "VAT",
       "title": {"en": "Romanian VAT number (CUI)", "ro": "Cod de înregistrare în scopuri de TVA"},
       "pattern": "\\bRO ?[1-9]\\d{1,9}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_ro"}, "confidence": "high",
@@ -464,7 +464,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.se", "country": "SE", "category": "VAT",
+      "schema": 1, "id": "eu.vat.se", "display": "EU VAT (SE)", "country": "SE", "category": "VAT",
       "title": {"en": "Swedish VAT number (momsnummer)", "sv": "Momsregistreringsnummer"},
       "pattern": "\\bSE ?\\d{12}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_se"}, "confidence": "high",
@@ -483,7 +483,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.si", "country": "SI", "category": "VAT",
+      "schema": 1, "id": "eu.vat.si", "display": "VAT (SI)", "country": "SI", "category": "VAT",
       "title": {"en": "Slovenian VAT number (DDV)", "sl": "Identifikacijska številka za DDV"},
       "pattern": "\\bSI ?\\d{8}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_si"}, "confidence": "high",
@@ -502,7 +502,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.sk", "country": "SK", "category": "VAT",
+      "schema": 1, "id": "eu.vat.sk", "display": "VAT (SK)", "country": "SK", "category": "VAT",
       "title": {"en": "Slovak VAT number (IČ DPH)", "sk": "IČ DPH"},
       "pattern": "\\bSK ?\\d{10}\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_sk"}, "confidence": "high",
@@ -521,7 +521,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.vat.xi", "country": "XI", "category": "VAT",
+      "schema": 1, "id": "eu.vat.xi", "display": "VAT (XI)", "country": "XI", "category": "VAT",
       "title": {"en": "Northern Ireland VAT number (XI)"},
       "pattern": "\\bXI ?(?:\\d{9}|\\d{12}|GD\\d{3}|HA\\d{3})\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_xi"}, "confidence": "high",
@@ -540,7 +540,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.eori", "country": "EU", "category": "COMPANY_ID", "label": "EORI",
+      "schema": 1, "id": "eu.eori", "display": "EORI (EU)", "country": "EU", "category": "COMPANY_ID", "label": "EORI",
       "title": {"en": "EORI number (customs registration)", "de": "EORI-Nummer"},
       "pattern": "\\b(?:AT|BE|BG|CY|CZ|DE|DK|EE|ES|FI|FR|GB|GR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)[A-Z0-9]{4,15}\\b", "normalize": "alnum_upper",
       "validator": {"name": "eori"}, "confidence": "medium",
@@ -559,7 +559,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.lei", "country": "EU", "category": "COMPANY_ID", "label": "LEI",
+      "schema": 1, "id": "eu.lei", "display": "LEI (EU)", "country": "EU", "category": "COMPANY_ID", "label": "LEI",
       "title": {"en": "Legal Entity Identifier (LEI)", "de": "Rechtsträgerkennung"},
       "pattern": "\\b[A-Z0-9]{18}[0-9]{2}\\b", "normalize": "alnum_upper",
       "validator": {"name": "lei"}, "confidence": "high",
@@ -578,7 +578,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.sepa_creditor_id", "country": "EU", "category": "BANK", "label": "SEPA_CREDITOR_ID",
+      "schema": 1, "id": "eu.sepa_creditor_id", "display": "SEPA creditor ID (EU)", "country": "EU", "category": "BANK", "label": "SEPA_CREDITOR_ID",
       "title": {"en": "SEPA creditor identifier", "de": "Gläubiger-Identifikationsnummer"},
       "pattern": "\\b[A-Z]{2}\\d{2}[A-Z0-9]{4,31}\\b", "normalize": "alnum_upper",
       "validator": {"name": "sepa_creditor_id"}, "confidence": "medium",
@@ -597,7 +597,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.rf_reference", "country": "EU", "category": "PAYMENT_REF", "label": "RF_REFERENCE",
+      "schema": 1, "id": "eu.rf_reference", "display": "Creditor reference (EU, RF)", "country": "EU", "category": "PAYMENT_REF", "label": "RF_REFERENCE",
       "title": {"en": "ISO 11649 creditor reference (RF)", "fi": "RF-viite"},
       "pattern": "\\bRF\\d{2}(?: ?[A-Z0-9]{1,4}){1,6}\\b", "normalize": "alnum_upper",
       "validator": {"name": "rf_reference"}, "confidence": "medium",
@@ -616,7 +616,7 @@
       }
     },
     {
-      "schema": 1, "id": "eu.bic", "country": "EU", "category": "BANK", "label": "BIC",
+      "schema": 1, "id": "eu.bic", "display": "BIC / SWIFT (EU)", "country": "EU", "category": "BANK", "label": "BIC",
       "title": {"en": "BIC / SWIFT code", "de": "BIC / SWIFT-Code"},
       "pattern": "\\b[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\\b", "normalize": "alnum_upper",
       "validator": {"name": "bic"}, "confidence": "low",

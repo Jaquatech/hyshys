@@ -15,6 +15,7 @@
     {
       "schema": 1,
       "id": "fi.hetu",
+      "display": "Personal ID (FI)",
       "country": "FI",
       "category": "NATIONAL_ID",
       "label": "HETU",
@@ -44,6 +45,7 @@
     {
       "schema": 1,
       "id": "fi.ytunnus",
+      "display": "Business ID (FI)",
       "country": "FI",
       "category": "COMPANY_ID",
       "label": "BUSINESS_ID",
@@ -73,6 +75,7 @@
     {
       "schema": 1,
       "id": "fi.alv",
+      "display": "VAT (FI)",
       "country": "FI",
       "category": "VAT",
       "title": {"en": "Finnish VAT number (ALV)", "fi": "ALV-tunnus"},
@@ -100,6 +103,7 @@
     {
       "schema": 1,
       "id": "fi.veronumero",
+      "display": "Tax ID (FI)",
       "country": "FI",
       "category": "TAX_ID_PERSON",
       "title": {"en": "Finnish individual tax number (veronumero)", "fi": "Veronumero"},

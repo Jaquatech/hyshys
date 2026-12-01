@@ -78,9 +78,9 @@ func (s *Store) InstallPacks(packs []spec.Pack) (InstallReport, error) {
 			switch {
 			case err == sql.ErrNoRows:
 				if _, err := tx.Exec(
-					`INSERT INTO rules(name, kind, pattern, label, enabled, pack_id, spec_id, country, category, confidence, retired)
-					 VALUES (?, 'builtin', ?, ?, 0, ?, ?, ?, ?, ?, 0)`,
-					sp.ID, sp.ID, label, packID, sp.ID, sp.Country, sp.Category, sp.Confidence,
+					`INSERT INTO rules(name, kind, pattern, label, enabled, pack_id, spec_id, country, category, confidence, retired, display_name, title)
+					 VALUES (?, 'builtin', ?, ?, 0, ?, ?, ?, ?, ?, 0, ?, ?)`,
+					sp.ID, sp.ID, label, packID, sp.ID, sp.Country, sp.Category, sp.Confidence, sp.Display, packTitle(sp.Title),
 				); err != nil {
 					return rep, fmt.Errorf("store: install spec %s: %w", sp.ID, err)
 				}
@@ -90,8 +90,8 @@ func (s *Store) InstallPacks(packs []spec.Pack) (InstallReport, error) {
 			default:
 				if _, err := tx.Exec(
 					`UPDATE rules SET name = ?, pattern = ?, label = ?, pack_id = ?, country = ?, category = ?,
-					   confidence = ?, retired = 0 WHERE id = ?`,
-					sp.ID, sp.ID, label, packID, sp.Country, sp.Category, sp.Confidence, id,
+					   confidence = ?, retired = 0, display_name = ?, title = ? WHERE id = ?`,
+					sp.ID, sp.ID, label, packID, sp.Country, sp.Category, sp.Confidence, sp.Display, packTitle(sp.Title), id,
 				); err != nil {
 					return rep, fmt.Errorf("store: update spec %s: %w", sp.ID, err)
 				}

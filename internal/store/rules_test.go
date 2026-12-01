@@ -25,20 +25,20 @@ func TestListRulesSeedsBuiltins(t *testing.T) {
 		t.Fatalf("ListRules: %v", err)
 	}
 	want := []RuleRow{
-		{ID: 1, Name: "Email address", Kind: "builtin", Pattern: "email", Label: "EMAIL", Enabled: true},
-		{ID: 2, Name: "IPv4 address", Kind: "builtin", Pattern: "ipv4", Label: "IPV4", Enabled: true},
-		{ID: 3, Name: "Private key block", Kind: "builtin", Pattern: "private_key", Label: "PRIVATE_KEY", Enabled: true},
-		{ID: 4, Name: "JSON web token", Kind: "builtin", Pattern: "jwt", Label: "JWT", Enabled: true},
-		{ID: 5, Name: "API key / token", Kind: "builtin", Pattern: "api_key", Label: "API_KEY", Enabled: true},
-		{ID: 6, Name: "AWS access key", Kind: "builtin", Pattern: "aws_key", Label: "AWS_KEY", Enabled: true},
-		{ID: 7, Name: "Password / secret assignment", Kind: "builtin", Pattern: "secret_assign", Label: "SECRET", Enabled: true},
+		{ID: 1, Name: "Email", Kind: "builtin", Pattern: "email", Label: "EMAIL", Enabled: true},
+		{ID: 2, Name: "IPv4", Kind: "builtin", Pattern: "ipv4", Label: "IPV4", Enabled: true},
+		{ID: 3, Name: "Private key", Kind: "builtin", Pattern: "private_key", Label: "PRIVATE_KEY", Enabled: true},
+		{ID: 4, Name: "JWT", Kind: "builtin", Pattern: "jwt", Label: "JWT", Enabled: true},
+		{ID: 5, Name: "API key", Kind: "builtin", Pattern: "api_key", Label: "API_KEY", Enabled: true},
+		{ID: 6, Name: "AWS key", Kind: "builtin", Pattern: "aws_key", Label: "AWS_KEY", Enabled: true},
+		{ID: 7, Name: "Password / secret", Kind: "builtin", Pattern: "secret_assign", Label: "SECRET", Enabled: true},
 		{ID: 8, Name: "IBAN", Kind: "builtin", Pattern: "iban", Label: "IBAN", Enabled: true},
-		{ID: 9, Name: "Payment card number", Kind: "builtin", Pattern: "card", Label: "CARD", Enabled: true},
-		{ID: 10, Name: "Finnish personal ID (HETU)", Kind: "builtin", Pattern: "hetu", Label: "HETU", Enabled: true},
-		{ID: 11, Name: "Finnish business ID", Kind: "builtin", Pattern: "ytunnus", Label: "BUSINESS_ID", Enabled: true},
-		{ID: 12, Name: "Phone number", Kind: "builtin", Pattern: "phone", Label: "PHONE", Enabled: true},
+		{ID: 9, Name: "Payment card", Kind: "builtin", Pattern: "card", Label: "CARD", Enabled: true},
+		{ID: 10, Name: "Personal ID (FI)", Kind: "builtin", Pattern: "hetu", Label: "HETU", Enabled: true},
+		{ID: 11, Name: "Business ID (FI)", Kind: "builtin", Pattern: "ytunnus", Label: "BUSINESS_ID", Enabled: true},
+		{ID: 12, Name: "Phone", Kind: "builtin", Pattern: "phone", Label: "PHONE", Enabled: true},
 		{ID: 13, Name: "Person name", Kind: "builtin", Pattern: "name", Label: "NAME", Enabled: false},
-		{ID: 14, Name: "Organization name", Kind: "builtin", Pattern: "org", Label: "ORG", Enabled: false},
+		{ID: 14, Name: "Organization", Kind: "builtin", Pattern: "org", Label: "ORG", Enabled: false},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ListRules() = %+v, want %+v", got, want)
@@ -84,7 +84,7 @@ func TestReopenKeepsDisabledBuiltin(t *testing.T) {
 	if len(got) != len(builtinRules) {
 		t.Fatalf("ListRules() returned %d rows, want %d", len(got), len(builtinRules))
 	}
-	email := findRule(t, got, "Email address")
+	email := findRule(t, got, "Email")
 	if email.Pattern != "email" || email.Enabled {
 		t.Fatalf("email row = %+v, want pattern email and disabled", email)
 	}
