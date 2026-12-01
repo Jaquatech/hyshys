@@ -77,7 +77,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	live, debug := buildHandlers(cfg, st, sessions, set)
+	events := store.NewEventQueue(st)
+	defer events.Close() // runs before st.Close; also covers early returns
+	live, debug := buildHandlers(cfg, st, events, sessions, set)
 	liveSrv := newServer(cfg.LiveAddr, live)
 	debugSrv := newServer(cfg.DebugAddr, debug)
 
@@ -111,6 +113,7 @@ func run() error {
 	}
 	stop()
 	shutdown(liveSrv, debugSrv)
+	events.Close() // write every queued event before the database closes
 	<-purgeDone
 	<-rulesDone
 	return serveErr
@@ -139,7 +142,8 @@ func logRules(set *ruleset.Set) {
 }
 
 // buildHandlers returns the two top-level handlers, one per listener. Both read rules from set on every request.
-func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, set *ruleset.Set) (live, debug http.Handler) {
+// events receives the live events (the queued logger in run; tests may pass st to write synchronously).
+func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger, sessions *session.Store, set *ruleset.Set) (live, debug http.Handler) {
 	opts := proxy.Options{
 		Upstream:         cfg.Upstream,
 		Rules:            rules.Builtin(),
@@ -156,7 +160,7 @@ func buildHandlers(cfg config.Config, st *store.Store, sessions *session.Store, 
 		},
 		Sessions:   sessions,
 		Hint:       cfg.PlaceholderHint,
-		Log:        st,
+		Log:        events,
 		ClientKeys: cfg.ClientKeys,
 		KeyFor:     set.KeyFor,
 		HasKeys: func(client string) bool {

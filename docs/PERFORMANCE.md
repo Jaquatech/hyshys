@@ -243,3 +243,25 @@ see above) is unchanged and out of scope.
 `BenchmarkNear` against `BenchmarkNearRegexp` (`internal/rules/context`) chose the matcher: an Aho-Corasick automaton
 takes about 1.3 us per call with no allocation, one alternation RE2 on the folded window about 10.5 us with 6
 allocations (60 keywords, windows of about 70 bytes).
+
+## Event log (fx18)
+
+`BenchmarkEventLogParallel` (`internal/store/eventqueue_test.go`) writes one event per call with `RunParallel` on a
+real SQLite file database in a temporary directory. `direct` calls `Store.LogEvent` (one transaction per event, the
+old request path); `queued` calls `EventQueue.LogEvent` (the request only queues the event, one writer stores up to
+100 events per transaction). The timer includes the writer: the queued run ends with `Close`, which waits until every
+queued event is stored. Run: `go test ./internal/store -run '^$' -bench EventLogParallel -benchmem`.
+
+`SetParallelism(50)` starts 50 goroutines per `GOMAXPROCS`, so this machine ran 1,400 goroutines (28 x 50), not 50.
+Machine: Intel Core i7-14700KF (20 cores, 28 threads, `GOMAXPROCS` 28), Windows 10, Go 1.27.4. One run, `-benchmem`.
+
+| Benchmark | ns/op | Events per second (1e9 / ns/op) | B/op | allocs/op |
+|---|---:|---:|---:|---:|
+| `EventLogParallel/direct` | 3,804,019 | about 263 | 2,685 | 57 |
+| `EventLogParallel/queued` | 55,786 | about 17,900 | 2,069 | 41 |
+
+`ns/op` is the wall time divided by the number of events, so it is the cost per event for the whole process, not the
+time one request waits. The queued run is about 68 times faster per event. The per-request wait is only the send on the
+queue, which is not measured separately here. Each write is one `events` row with its `event_rules` rows, so the queue
+saves the per-event commit, not the rows. The queue holds 1,000 events; when it is full `LogEvent` blocks, so a burst
+longer than the queue slows requests down to the writer's speed. One run only: expect noise of several percent.

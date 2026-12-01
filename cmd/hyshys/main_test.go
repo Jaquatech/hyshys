@@ -72,6 +72,7 @@ type harness struct {
 	t      *testing.T
 	up     *fakeUpstream
 	st     *store.Store
+	events *store.EventQueue
 	set    *ruleset.Set
 	dbPath string
 	live   *httptest.Server
@@ -106,8 +107,10 @@ func newHarnessMode(t *testing.T, mode string) *harness {
 	if _, err := set.Refresh(); err != nil {
 		t.Fatalf("load rules: %v", err)
 	}
-	live, debug := buildHandlers(cfg, st, session.NewStore(30*time.Minute, nil), set)
-	h := &harness{t: t, up: up, st: st, set: set, dbPath: dbPath}
+	events := store.NewEventQueue(st)
+	t.Cleanup(func() { events.Close() }) // runs before st.Close (cleanups run last in, first out)
+	live, debug := buildHandlers(cfg, st, events, session.NewStore(30*time.Minute, nil), set)
+	h := &harness{t: t, up: up, st: st, set: set, dbPath: dbPath, events: events}
 	h.live = httptest.NewServer(live)
 	t.Cleanup(h.live.Close)
 	h.debug = httptest.NewServer(debug)
@@ -544,6 +547,7 @@ func TestBlockModeRefusesWhileRulesBroken(t *testing.T) {
 	if requests, _, _ := h.up.snapshot(); requests != 0 {
 		t.Errorf("upstream called %d times, want 0", requests)
 	}
+	h.events.Flush()
 	rows := readRows(t, h.dbPath, `SELECT status, error, error_detail FROM events`)
 	if len(rows) != 1 || rows[0][0] != "503" || rows[0][1] != "rejected" || rows[0][2] != "rule build error" {
 		t.Errorf("events = %v, want one rejected/rule build error", rows)
