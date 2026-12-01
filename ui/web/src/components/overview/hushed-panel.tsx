@@ -3,7 +3,7 @@ import { Token } from "@/components/ui/token";
 import type { LabelStat } from "@/lib/api-overview";
 import { groupHits } from "@/lib/label-groups";
 
-// "What was hushed": one stacked bar and a row per group (People and contact, Network, Secrets, Money, Your rules).
+// "What was hushed": one stacked bar and a row per group (People and contact, Network, Secrets, Money, Company, Your rules).
 export function HushedPanel({ byLabel }: { byLabel: LabelStat[] }) {
   const groups = groupHits(byLabel);
   const total = groups.reduce((sum, g) => sum + g.hits, 0);

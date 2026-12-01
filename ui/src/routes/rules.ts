@@ -14,6 +14,9 @@ interface RuleRow {
   pack: string | null; // pack id of a pack rule, else null
   country: string | null;
   retired: number; // 1: the spec is gone from every pack (the proxy keeps the row)
+  display_name: string | null; // pack rule: list name from the spec; '' or NULL when none
+  title: string | null; // pack rule: the spec's English title
+  category: string | null; // pack rule: the spec's category (NATIONAL_ID, VAT ...)
 }
 
 const LABEL_RE = /^[A-Z][A-Z0-9_]{0,23}$/;
@@ -30,6 +33,9 @@ const toRule = (r: RuleRow) => ({
   pack: r.pack ?? null,
   country: r.country ?? null,
   retired: r.retired === 1,
+  display_name: r.display_name || null,
+  title: r.title || null,
+  category: r.category || null,
 });
 
 export function validateName(v: unknown): string {

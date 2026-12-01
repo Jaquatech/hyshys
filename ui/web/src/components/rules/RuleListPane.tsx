@@ -1,14 +1,23 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Power, PowerOff, Trash2, X } from "lucide-react";
 import { useCanWrite } from "@/components/auth/auth-context";
-import { isPackRule, RULE_FILTERS, type RuleFilter } from "@/components/rules/rule-inbox";
+import {
+  isPackRule,
+  RULE_FILTERS,
+  ruleName,
+  ruleStatus,
+  type ListSelects,
+  type RuleFilter,
+} from "@/components/rules/rule-inbox";
+import { GroupToggle, ViewSelects } from "@/components/rules/ViewSelects";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sparkline } from "@/components/rules/Sparkline";
-import { Switch } from "@/components/ui/switch";
 import { Token } from "@/components/ui/token";
+import type { RuleSet } from "@/lib/api-rule-sets";
 import type { RuleHits } from "@/lib/api-rules";
+import { groupOfRule, type LabelGroupId } from "@/lib/label-groups";
 import { groupRules, hitKey, placeholderExample } from "@/lib/rule-hits";
 import type { Rule, RuleKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -24,18 +33,27 @@ const KIND_TEXT = { builtin: "built-in", regex: "regex", keyword: "keyword" } as
 interface RuleListPaneProps {
   // The rules to show: already sorted and filtered.
   rules: Rule[];
+  // Every rule, for the countries of the Country select.
+  allRules: Rule[];
+  // The rule sets, for the "In sets" status. Null while they are not loaded.
+  ruleSets: RuleSet[] | null;
   selectedId: number | null;
   query: string;
   onQueryChange: (query: string) => void;
   filter: RuleFilter;
   onFilterChange: (filter: RuleFilter) => void;
+  selects: ListSelects;
+  onSelectsChange: (selects: ListSelects) => void;
+  // Groups whose rows are hidden right now (empty while a search or a filter is active).
+  folded: ReadonlySet<LabelGroupId>;
+  // Folds or unfolds a group; works on the stored choice, which a search or filter does not change.
+  onToggleGroup: (id: LabelGroupId) => void;
   checked: ReadonlySet<number>;
   onCheck: (id: number, checked: boolean) => void;
   onSelectAll: (ids: number[]) => void;
   onClearChecked: () => void;
   onSelect: (id: number) => void;
   onMove: (delta: 1 | -1) => void;
-  onToggle: (rule: Rule, enabled: boolean) => void;
   onBulkEnable: () => void;
   onBulkDisable: () => void;
   onBulkDelete: () => void;
@@ -51,18 +69,23 @@ interface RuleListPaneProps {
 // The left column of the inbox: search, filter chips, the toolbar (always shown), the rows.
 export function RuleListPane({
   rules,
+  allRules,
+  ruleSets,
   selectedId,
   query,
   onQueryChange,
   filter,
   onFilterChange,
+  selects,
+  onSelectsChange,
+  folded,
+  onToggleGroup,
   checked,
   onCheck,
   onSelectAll,
   onClearChecked,
   onSelect,
   onMove,
-  onToggle,
   onBulkEnable,
   onBulkDisable,
   onBulkDelete,
@@ -73,8 +96,10 @@ export function RuleListPane({
 }: RuleListPaneProps) {
   const canWrite = useCanWrite();
   const selectAllRef = useRef<HTMLInputElement>(null);
-  const checkedVisible = rules.filter((r) => checked.has(r.id)).length;
-  const allVisibleChecked = rules.length > 0 && checkedVisible === rules.length;
+  // The rows on screen: rules in a folded group are not, so "select all" does not touch what cannot be seen.
+  const shown = rules.filter((r) => !folded.has(groupOfRule(r)));
+  const checkedVisible = shown.filter((r) => checked.has(r.id)).length;
+  const allVisibleChecked = shown.length > 0 && checkedVisible === shown.length;
   const indeterminate = checkedVisible > 0 && !allVisibleChecked;
   const noneChecked = checked.size === 0;
 
@@ -99,12 +124,14 @@ export function RuleListPane({
         <Input
           type="search"
           aria-label="Search rules"
-          placeholder="Search name, label or pattern"
+          placeholder="Search name, title, ID, label or pattern"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
         />
         {action}
       </div>
+
+      <ViewSelects rules={allRules} value={selects} onChange={onSelectsChange} />
 
       <div role="group" aria-label="Filter" className="flex flex-wrap gap-1.5">
         {RULE_FILTERS.map((chip) => (
@@ -137,8 +164,8 @@ export function RuleListPane({
           type="checkbox"
           aria-label="Select all visible rules"
           checked={allVisibleChecked}
-          disabled={rules.length === 0}
-          onChange={() => (allVisibleChecked ? onClearChecked() : onSelectAll(rules.map((r) => r.id)))}
+          disabled={shown.length === 0}
+          onChange={() => (allVisibleChecked ? onClearChecked() : onSelectAll(shown.map((r) => r.id)))}
           className="size-4 accent-primary"
         />
         <span className="mr-auto min-w-0 truncate font-medium">
@@ -191,15 +218,16 @@ export function RuleListPane({
         >
           {groupRules(rules, hits).map(({ group, rules: members, hits: groupHits }) => (
             <div key={group.id} role="group" aria-label={group.name} className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-0.5">
-              <div className="flex min-w-0 items-center gap-2 px-2.5 pb-1 pt-2.5 text-xs text-muted-foreground">
-                <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: group.color }} />
-                <span className="min-w-0 truncate font-semibold uppercase tracking-wide">{group.name}</span>
-                <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
-                  {groupHits.toLocaleString("en")} {groupHits === 1 ? "hit" : "hits"} in 24 h
-                </span>
-              </div>
-              {members.map((rule) => {
+              <GroupToggle
+                group={group}
+                folded={folded.has(group.id)}
+                count={members.length}
+                onToggle={() => onToggleGroup(group.id)}
+                extra={`${groupHits.toLocaleString("en")} ${groupHits === 1 ? "hit" : "hits"} in 24 h`}
+              />
+              {!folded.has(group.id) && members.map((rule) => {
                 const selected = rule.id === selectedId;
+                const status = ruleStatus(rule, ruleSets);
                 return (
                   <div
                     key={rule.id}
@@ -216,7 +244,7 @@ export function RuleListPane({
                       <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
-                          aria-label={`Select ${rule.name}`}
+                          aria-label={`Select ${ruleName(rule)}`}
                           checked={checked.has(rule.id)}
                           onChange={(e) => onCheck(rule.id, e.target.checked)}
                           className="size-4 accent-primary"
@@ -224,30 +252,17 @@ export function RuleListPane({
                       </span>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium" title={rule.name}>
-                        {rule.name}
+                      <p className="truncate whitespace-nowrap text-sm font-medium" title={ruleName(rule)}>
+                        {ruleName(rule)}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <Token>{placeholderExample(rule.label)}</Token>
                         <Badge variant={KIND_VARIANT[rule.kind]}>{isPackRule(rule) ? rule.pack : KIND_TEXT[rule.kind]}</Badge>
-                        {rule.retired === true && <Badge variant="outline">retired</Badge>}
                       </div>
                     </div>
                     <Sparkline series={hits[hitKey(rule)]} />
-                    {canWrite ? (
-                      <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <Switch
-                          aria-label={`Enabled: ${rule.name}`}
-                          checked={rule.enabled}
-                          disabled={rule.retired === true}
-                          onCheckedChange={(enabled) => onToggle(rule, enabled)}
-                        />
-                      </span>
-                    ) : (
-                      <span className="w-9 shrink-0 text-center text-xs text-muted-foreground">
-                        {rule.enabled ? "On" : "Off"}
-                      </span>
-                    )}
+                    {/* Text, not a switch: the list only shows the state; the detail pane and the bulk bar change it. */}
+                    <span className={cn("w-12 shrink-0 text-right text-xs font-medium", status.className)}>{status.text}</span>
                   </div>
                 );
               })}

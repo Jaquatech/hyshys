@@ -27,6 +27,10 @@ export interface Rule {
   // Pack rules only (kind builtin, name and pattern are the spec id). Missing or null for other rules.
   pack?: string | null;
   country?: string | null;
+  // ui14: the list name from the spec (shown instead of `name`), the spec's English title and its category.
+  display_name?: string | null;
+  title?: string | null;
+  category?: string | null;
   // The spec is gone from every pack: the rule is never used and cannot be switched on or added to a set.
   retired?: boolean;
 }

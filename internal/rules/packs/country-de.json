@@ -15,6 +15,7 @@
     {
       "schema": 1,
       "id": "de.vat",
+      "display": "VAT (DE)",
       "country": "DE",
       "category": "VAT",
       "title": {"en": "German VAT number (USt-IdNr.)", "de": "Umsatzsteuer-Identifikationsnummer"},
@@ -42,6 +43,7 @@
     {
       "schema": 1,
       "id": "de.idnr",
+      "display": "Tax ID (DE, IdNr)",
       "country": "DE",
       "category": "TAX_ID_PERSON",
       "title": {"en": "German tax identification number (IdNr)", "de": "Steuerliche Identifikationsnummer"},
@@ -70,6 +72,7 @@
     {
       "schema": 1,
       "id": "de.rvnr",
+      "display": "Social security (DE)",
       "country": "DE",
       "category": "SOCIAL_SECURITY",
       "title": {"en": "German pension insurance number", "de": "Rentenversicherungsnummer"},
@@ -95,6 +98,7 @@
     {
       "schema": 1,
       "id": "de.handelsregister",
+      "display": "Business ID (DE, Handelsregister)",
       "country": "DE",
       "category": "COMPANY_ID",
       "title": {"en": "German commercial register number", "de": "Handelsregisternummer"},
@@ -120,6 +124,7 @@
     {
       "schema": 1,
       "id": "de.stnr",
+      "display": "Tax ID (DE, Steuernummer)",
       "country": "DE",
       "category": "TAX_ID_PERSON",
       "title": {"en": "German tax number (Steuernummer)", "de": "Steuernummer"},
@@ -145,6 +150,7 @@
     {
       "schema": 1,
       "id": "de.leitweg",
+      "display": "E-invoice routing ID (DE, Leitweg-ID)",
       "country": "DE",
       "category": "OTHER",
       "label": "LEITWEG_ID",
@@ -171,6 +177,7 @@
     {
       "schema": 1,
       "id": "de.id_card",
+      "display": "ID card (DE)",
       "country": "DE",
       "category": "DOCUMENT",
       "title": {"en": "German identity card number", "de": "Personalausweisnummer"},
@@ -196,6 +203,7 @@
     {
       "schema": 1,
       "id": "de.passport",
+      "display": "Passport (DE)",
       "country": "DE",
       "category": "DOCUMENT",
       "title": {"en": "German passport number", "de": "Reisepassnummer"},

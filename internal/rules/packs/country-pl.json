@@ -15,6 +15,7 @@
     {
       "schema": 1,
       "id": "pl.pesel",
+      "display": "Personal ID (PL)",
       "country": "PL",
       "category": "NATIONAL_ID",
       "title": {"en": "Polish PESEL", "pl": "PESEL"},
@@ -42,6 +43,7 @@
     {
       "schema": 1,
       "id": "pl.nip",
+      "display": "VAT (PL)",
       "country": "PL",
       "category": "VAT",
       "title": {"en": "Polish tax number (NIP)", "pl": "Numer identyfikacji podatkowej (NIP)"},
@@ -69,6 +71,7 @@
     {
       "schema": 1,
       "id": "pl.regon",
+      "display": "Business ID (PL, REGON)",
       "country": "PL",
       "category": "COMPANY_ID",
       "title": {"en": "Polish business register number (REGON)", "pl": "REGON"},
@@ -94,6 +97,7 @@
     {
       "schema": 1,
       "id": "pl.krs",
+      "display": "Business ID (PL, KRS)",
       "country": "PL",
       "category": "COMPANY_ID",
       "title": {"en": "Polish court register number (KRS)", "pl": "Numer KRS"},
@@ -119,6 +123,7 @@
     {
       "schema": 1,
       "id": "pl.id_card",
+      "display": "ID card (PL)",
       "country": "PL",
       "category": "DOCUMENT",
       "title": {"en": "Polish ID card number", "pl": "Numer dowodu osobistego"},
@@ -144,6 +149,7 @@
     {
       "schema": 1,
       "id": "pl.passport",
+      "display": "Passport (PL)",
       "country": "PL",
       "category": "DOCUMENT",
       "title": {"en": "Polish passport number", "pl": "Numer paszportu"},

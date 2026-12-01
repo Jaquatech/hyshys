@@ -27,25 +27,26 @@ func (r RuleRow) IsPack() bool { return r.SpecID != "" }
 // so rows the user disabled stay disabled.
 // The order matches rules.Builtin(), which is the priority order.
 var builtinRules = []RuleRow{
-	{Name: "Email address", Kind: "builtin", Pattern: "email", Label: "EMAIL", Enabled: true},
-	{Name: "IPv4 address", Kind: "builtin", Pattern: "ipv4", Label: "IPV4", Enabled: true},
-	{Name: "Private key block", Kind: "builtin", Pattern: "private_key", Label: "PRIVATE_KEY", Enabled: true},
-	{Name: "JSON web token", Kind: "builtin", Pattern: "jwt", Label: "JWT", Enabled: true},
-	{Name: "API key / token", Kind: "builtin", Pattern: "api_key", Label: "API_KEY", Enabled: true},
-	{Name: "AWS access key", Kind: "builtin", Pattern: "aws_key", Label: "AWS_KEY", Enabled: true},
-	{Name: "Password / secret assignment", Kind: "builtin", Pattern: "secret_assign", Label: "SECRET", Enabled: true},
+	{Name: "Email", Kind: "builtin", Pattern: "email", Label: "EMAIL", Enabled: true},
+	{Name: "IPv4", Kind: "builtin", Pattern: "ipv4", Label: "IPV4", Enabled: true},
+	{Name: "Private key", Kind: "builtin", Pattern: "private_key", Label: "PRIVATE_KEY", Enabled: true},
+	{Name: "JWT", Kind: "builtin", Pattern: "jwt", Label: "JWT", Enabled: true},
+	{Name: "API key", Kind: "builtin", Pattern: "api_key", Label: "API_KEY", Enabled: true},
+	{Name: "AWS key", Kind: "builtin", Pattern: "aws_key", Label: "AWS_KEY", Enabled: true},
+	{Name: "Password / secret", Kind: "builtin", Pattern: "secret_assign", Label: "SECRET", Enabled: true},
 	{Name: "IBAN", Kind: "builtin", Pattern: "iban", Label: "IBAN", Enabled: true},
-	{Name: "Payment card number", Kind: "builtin", Pattern: "card", Label: "CARD", Enabled: true},
-	{Name: "Finnish personal ID (HETU)", Kind: "builtin", Pattern: "hetu", Label: "HETU", Enabled: true},
-	{Name: "Finnish business ID", Kind: "builtin", Pattern: "ytunnus", Label: "BUSINESS_ID", Enabled: true},
-	{Name: "Phone number", Kind: "builtin", Pattern: "phone", Label: "PHONE", Enabled: true},
+	{Name: "Payment card", Kind: "builtin", Pattern: "card", Label: "CARD", Enabled: true},
+	{Name: "Personal ID (FI)", Kind: "builtin", Pattern: "hetu", Label: "HETU", Enabled: true},
+	{Name: "Business ID (FI)", Kind: "builtin", Pattern: "ytunnus", Label: "BUSINESS_ID", Enabled: true},
+	{Name: "Phone", Kind: "builtin", Pattern: "phone", Label: "PHONE", Enabled: true},
 	// Word-list detectors: seeded disabled until the owner turns them on. Priority comes from rules.Builtin(),
 	// not from the row order here, so they still rank before phone.
 	{Name: "Person name", Kind: "builtin", Pattern: "name", Label: "NAME", Enabled: false},
-	{Name: "Organization name", Kind: "builtin", Pattern: "org", Label: "ORG", Enabled: false},
+	{Name: "Organization", Kind: "builtin", Pattern: "org", Label: "ORG", Enabled: false},
 }
 
-// seedBuiltins inserts the built-in rules that are missing from the rules table.
+// seedBuiltins inserts the built-in rules that are missing from the rules table and gives existing ones the
+// current list names.
 func seedBuiltins(conn *sql.DB) error {
 	for _, r := range builtinRules {
 		if _, err := conn.Exec(
@@ -55,6 +56,14 @@ func seedBuiltins(conn *sql.DB) error {
 			r.Name, r.Kind, r.Pattern, r.Label, r.Enabled, r.Pattern,
 		); err != nil {
 			return fmt.Errorf("seed rule %s: %w", r.Pattern, err)
+		}
+		// Rows from an older version carry the old long names. Hits are recorded by pattern, so history is
+		// not affected. Only built-in rows (no spec id) are renamed; the name is set only when it differs.
+		if _, err := conn.Exec(
+			`UPDATE rules SET name = ? WHERE kind = 'builtin' AND spec_id IS NULL AND pattern = ? AND name <> ?`,
+			r.Name, r.Pattern, r.Name,
+		); err != nil {
+			return fmt.Errorf("rename rule %s: %w", r.Pattern, err)
 		}
 	}
 	return nil

@@ -109,6 +109,16 @@ the browser marks `Sec-Fetch-Site: cross-site`, with `403`.
 Detection rules are stored in the database and edited there (through the admin API). The proxy reloads them
 about every second, so a change applies without a restart. Rules that fail to build are logged by name and skipped.
 
+The Rules page lists the rules by group: People and contact, Network, Secrets, Money, Company and Your rules (by the
+rule's label; a pack rule with an unlisted label by its category). Rules have short list names (`Email`, `Payment card`,
+`VAT (FI)`); a pack rule's detail pane also shows the full title and the spec id. A Country select (the countries present,
+`EU` for the EU-wide pack rules; the built-in HETU and Y-tunnus rules count as FI), a Group select, the chips (All, Custom,
+Built-in, Packs, Disabled) and the search (name, title, spec id, label, pattern, country code) combine. Group headings
+fold and unfold, and the browser remembers which are folded; a search or filter shows its matches inside folded groups.
+Each row says **On**, **In sets** (a pack rule that is off but belongs to a rule set other than `default`), **Off** or
+**Retired**; the switch is in the detail pane of the selected rule, and the bulk bar enables or disables checked rules.
+The Rule sets page has the same groups, selects, search and folding; filtering or folding never changes what a save sends.
+
 The built-in "Password / secret assignment" rule (`secret_assign`) finds `password=...` and `password: ...`, and also the
 JSON and dict forms (`{"password":"..."}`, `{'password': '...'}`, and the same inside tool call arguments), with
 prefixed key names such as `client_secret`, `db_password` and `x-api-key`. Only the value is replaced.

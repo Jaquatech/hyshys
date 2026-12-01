@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS rules (
   country    TEXT,
   category   TEXT,
   confidence TEXT,
-  retired    INTEGER NOT NULL DEFAULT 0  -- 1: the spec is gone from every pack; the row is kept, never enabled
+  retired    INTEGER NOT NULL DEFAULT 0, -- 1: the spec is gone from every pack; the row is kept, never enabled
+  display_name TEXT NOT NULL DEFAULT '', -- pack rule: the spec's list name ('' when it has none)
+  title        TEXT NOT NULL DEFAULT ''  -- pack rule: the spec's English title
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useState, type KeyboardEvent } from "react";
 import { Lock, MoreHorizontal, Plus, X } from "lucide-react";
 import {
   isDefault,
@@ -7,11 +7,22 @@ import {
   suggestions,
   type Column,
 } from "@/components/rule-sets/rule-set-model";
-import { isPackRule, PACK_OFF_TEXT, sortRules } from "@/components/rules/rule-inbox";
+import {
+  isPackRule,
+  matchesView,
+  NO_SELECTS,
+  PACK_OFF_TEXT,
+  ruleName,
+  sortRules,
+  type ListSelects,
+} from "@/components/rules/rule-inbox";
+import { GroupToggle, ViewSelects } from "@/components/rules/ViewSelects";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { KnownClient, RuleSet } from "@/lib/api-rule-sets";
+import { groupRules } from "@/lib/rule-hits";
 import type { Rule } from "@/lib/types";
+import { effectiveFolded, RULE_SETS_FOLD_KEY, useFoldedGroups } from "@/lib/use-folded-groups";
 
 export const DEFAULT_LOCK_TIP = "default always has every rule";
 
@@ -55,8 +66,16 @@ export function RuleSetMatrix({
 }: RuleSetMatrixProps) {
   const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const sorted = sortRules(rules);
+  const [query, setQuery] = useState("");
+  const [selects, setSelects] = useState<ListSelects>(NO_SELECTS);
+  const { folded: storedFolded, toggle: toggleGroup } = useFoldedGroups(RULE_SETS_FOLD_KEY);
   const options = suggestions(known, []);
+  // Only the rows shown are filtered. The drafts hold every set's rule ids, so a hidden rule keeps its ticks and a
+  // save sends them unchanged.
+  const shownRules = sortRules(rules).filter((rule) => matchesView(rule, query, selects));
+  const groups = groupRules(shownRules, {});
+  const filtering = query.trim() !== "" || selects.country !== "" || selects.group !== "";
+  const folded = effectiveFolded(storedFolded, filtering);
 
   useEffect(() => {
     if (menu === null) return;
@@ -86,6 +105,17 @@ export function RuleSetMatrix({
           <option key={name} value={name} />
         ))}
       </datalist>
+      <div className="grid gap-2 border-b border-border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <input
+          type="search"
+          aria-label="Search rules"
+          placeholder="Search name, title, ID, label or pattern"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="h-8 min-w-0 rounded-[9px] border border-line bg-ink/40 px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-hush"
+        />
+        <ViewSelects rules={rules} value={selects} onChange={setSelects} />
+      </div>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">Which rules protect the clients of each rule set</caption>
         <thead>
@@ -235,7 +265,26 @@ export function RuleSetMatrix({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((rule) => (
+          {shownRules.length === 0 && (
+            <tr className="border-t border-border">
+              <td colSpan={columns.length + 2} className="p-3 text-sm text-muted-foreground">
+                No rules match this search.
+              </td>
+            </tr>
+          )}
+          {groups.map(({ group, rules: members }) => (
+            <Fragment key={group.id}>
+              <tr className="border-t border-border bg-background/30">
+                <td colSpan={columns.length + 2} className="px-1">
+                  <GroupToggle
+                    group={group}
+                    folded={folded.has(group.id)}
+                    count={members.length}
+                    onToggle={() => toggleGroup(group.id)}
+                  />
+                </td>
+              </tr>
+              {!folded.has(group.id) && members.map((rule) => (
             <tr
               key={rule.id}
               // A pack rule that is off still works in the sets that include it, so only a retired one is dimmed.
@@ -243,7 +292,7 @@ export function RuleSetMatrix({
             >
               <th scope="row" className="sticky left-0 z-10 bg-card p-3 text-left font-normal">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="min-w-0 truncate font-medium">{rule.name}</span>
+                  <span className="min-w-0 max-w-full truncate font-medium" title={ruleName(rule)}>{ruleName(rule)}</span>
                   <code className="font-mono text-xs text-muted-foreground">{rule.label}</code>
                   <Badge className="shrink-0" variant={rule.kind === "builtin" ? "outline" : "violet"}>
                     {isPackRule(rule) ? rule.pack : KIND_TEXT[rule.kind]}
@@ -267,7 +316,7 @@ export function RuleSetMatrix({
                   : column.draft.ruleIds.includes(rule.id);
                 // A retired rule cannot be added; one a set already holds can still be removed.
                 const noAdd = rule.retired === true && !checked;
-                const label = `${rule.name} in ${column.draft.name || "the new rule set"}`;
+                const label = `${ruleName(rule)} in ${column.draft.name || "the new rule set"}`;
                 return (
                   <td
                     key={column.key}
@@ -293,6 +342,8 @@ export function RuleSetMatrix({
               })}
               <td className="border-l border-border" />
             </tr>
+              ))}
+            </Fragment>
           ))}
         </tbody>
       </table>

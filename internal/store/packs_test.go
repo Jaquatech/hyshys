@@ -180,6 +180,79 @@ INSERT INTO rule_set_rules(rule_set_id, rule_id) VALUES (2, 1), (2, 3);
 INSERT INTO client_rule_sets(client, rule_set_id) VALUES ('agent', 2);
 `
 
+// The display name and the English title are written at install and updated at every start; the name stays
+// the spec id, and a second install with the same packs changes nothing.
+func TestInstallPacksDisplayNameAndTitle(t *testing.T) {
+	s, path := openTemp(t)
+	raw := rawDB(t, path)
+	p := testPack("p", "1", "fi.a", "fi.b")
+	p.Specs[0].Display = "Tax ID (FI)"
+	p.Specs[0].Title = map[string]string{"fi": "Vero", "en": "Finnish tax ID"}
+	p.Specs[1].Title = map[string]string{"fi": "Vain suomeksi"}
+	if _, err := s.InstallPacks([]spec.Pack{p}); err != nil {
+		t.Fatal(err)
+	}
+	get := func(id string) (name, display, title string) {
+		if err := raw.QueryRow(`SELECT name, display_name, title FROM rules WHERE spec_id = ?`, id).Scan(&name, &display, &title); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if n, d, ti := get("fi.a"); n != "fi.a" || d != "Tax ID (FI)" || ti != "Finnish tax ID" {
+		t.Errorf("fi.a = %q %q %q", n, d, ti)
+	}
+	if _, d, ti := get("fi.b"); d != "" || ti != "Vain suomeksi" {
+		t.Errorf("fi.b display %q title %q", d, ti)
+	}
+	first := dump(t, raw)
+	p.Specs[0].Display = "Tax ID (Finland)"
+	if _, err := s.InstallPacks([]spec.Pack{p}); err != nil {
+		t.Fatal(err)
+	}
+	if _, d, _ := get("fi.a"); d != "Tax ID (Finland)" {
+		t.Errorf("display after update = %q", d)
+	}
+	p.Specs[0].Display = "Tax ID (FI)"
+	if _, err := s.InstallPacks([]spec.Pack{p}); err != nil {
+		t.Fatal(err)
+	}
+	if again := dump(t, raw); again != first {
+		t.Errorf("same packs changed the rows:\n%s\n--\n%s", first, again)
+	}
+}
+
+// A database from before the columns gets them (empty), and the pack metadata fills them on the next install.
+func TestMigrationAddsDisplayColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(preRulePacksSchema); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	raw := rawDB(t, path)
+	var n int
+	if err := raw.QueryRow(`SELECT COUNT(*) FROM rules WHERE display_name <> '' OR title <> ''`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("rows with display or title after migration: %d, %v", n, err)
+	}
+	p := testPack("p", "1", "fi.a")
+	p.Specs[0].Display = "Tax ID (FI)"
+	if _, err := s.InstallPacks([]spec.Pack{p}); err != nil {
+		t.Fatal(err)
+	}
+	var d string
+	if err := raw.QueryRow(`SELECT display_name FROM rules WHERE spec_id = 'fi.a'`).Scan(&d); err != nil || d != "Tax ID (FI)" {
+		t.Errorf("display = %q, %v", d, err)
+	}
+}
+
 func TestMigrationFromOldSchemaKeepsData(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.db")
 	old, err := sql.Open("sqlite", path)
@@ -210,6 +283,16 @@ func TestMigrationFromOldSchemaKeepsData(t *testing.T) {
 	}
 	if r := byPattern["phone"]; r.Enabled {
 		t.Errorf("the user's disabled phone rule came back on")
+	}
+	// Built-in rows get the list names; the custom rule keeps its name.
+	if r := byPattern["email"]; r.Name != "Email" {
+		t.Errorf("email row name = %q, want Email", r.Name)
+	}
+	if r := byPattern["phone"]; r.Name != "Phone" {
+		t.Errorf("phone row name = %q, want Phone", r.Name)
+	}
+	if r := byPattern[`ACME-\d+`]; r.Name != "Mine" {
+		t.Errorf("custom rule name = %q, want Mine", r.Name)
 	}
 	if r := byPattern[`ACME-\d+`]; r.Kind != "regex" || r.Label != "CODE" || !r.Enabled {
 		t.Errorf("user rule = %+v", r)

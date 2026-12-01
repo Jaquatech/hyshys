@@ -23,6 +23,15 @@ yet**: the built-in rules are unchanged whatever the packs say. Check them with
 Both are validated as booleans by the strict loader and kept on the loaded pack. The compiler and the engine do not
 read them, and existing packs without them stay valid.
 
+## `display` (ui14)
+| Field | Meaning |
+|---|---|
+| `display` | Optional string, at most 40 characters (the validator rejects a longer one). The list name of the spec in the admin UI (`VAT (FI)`, `Personal ID (FI)`). Every embedded spec has one and no two embedded specs share one; a pack in `HYSHYS_PACK_DIR` may leave it out, and the UI then shows the spec id. |
+
+The proxy stores it as `rules.display_name` (empty when absent) and the spec's English `title` as `rules.title`, both
+updated at every start. The rule's `name` stays the spec id: hits are recorded by it. Style: `<Type> (<country>)`, with
+the standard in brackets when a country has several (`Business ID (FR, SIRET)`); EU-wide types end in `(EU)`.
+
 ## Built-in aliases (eu03b)
 | Field | Meaning |
 |---|---|
@@ -113,7 +122,8 @@ define, stops the start with an error that names the file.
 
 Each pack gets a row in `rule_packs` (pack id, version, kind, English title, `reviewed`). Each spec gets one row in
 `rules`: `kind = 'builtin'`, `pattern` and `name` = the spec id, `label` = the spec's label (else its category),
-`pack_id`, `spec_id`, `country`, `category`, `confidence`, `retired`. There is no new rule kind.
+`pack_id`, `spec_id`, `country`, `category`, `confidence`, `retired`, `display_name` and `title` (ui14). There is no new
+rule kind.
 
 - **Everything starts off.** A new pack rule is inserted with `enabled = 0`, `eu-core` too; there is no default-on list.
   After an update nothing new is masked. `default_off` needs no special handling for that reason.

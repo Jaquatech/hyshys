@@ -13,9 +13,13 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"hyshys/internal/rules/validators"
 )
+
+// MaxDisplay is the longest Spec.Display in characters.
+const MaxDisplay = 40
 
 // SchemaVersion is the only schema this package reads.
 const SchemaVersion = 1
@@ -27,6 +31,7 @@ type Spec struct {
 	Country       string            `json:"country"`
 	Category      string            `json:"category"`
 	Label         string            `json:"label,omitempty"`
+	Display       string            `json:"display,omitempty"` // list name in the admin UI, at most MaxDisplay characters
 	Title         map[string]string `json:"title,omitempty"`
 	Pattern       string            `json:"pattern"`
 	Normalize     string            `json:"normalize,omitempty"`
@@ -224,6 +229,9 @@ func validateSpec(s *Spec) []error {
 	}
 	if s.Label != "" && !labelRe.MatchString(s.Label) {
 		add("label %q must match [A-Z0-9_]+", s.Label)
+	}
+	if n := utf8.RuneCountInString(s.Display); n > MaxDisplay {
+		add("display is %d characters, at most %d", n, MaxDisplay)
 	}
 	if s.Pattern == "" {
 		add("pattern is required")

@@ -24,6 +24,8 @@ var ruleColumns = []struct{ name, typ string }{
 	{"category", "TEXT"},
 	{"confidence", "TEXT"},
 	{"retired", "INTEGER NOT NULL DEFAULT 0"},
+	{"display_name", "TEXT NOT NULL DEFAULT ''"},
+	{"title", "TEXT NOT NULL DEFAULT ''"},
 }
 
 // migrateRules adds the missing pack columns to rules and the unique index on spec_id. Existing rows are kept
