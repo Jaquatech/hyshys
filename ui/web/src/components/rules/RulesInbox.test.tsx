@@ -87,7 +87,15 @@ describe("RulesInbox list", () => {
     renderInbox();
 
     expect(await rowNames()).toEqual(["Email", "Card", "Acme", "Project codes"]);
-    expect(screen.getByText("Earlier rules win when matches overlap.")).toBeInTheDocument();
+    expect(screen.queryByText("Earlier rules win when matches overlap.")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^(All|Active|Custom|Built-in|Packs|Off)$/ }).map((b) => b.textContent)).toEqual([
+      "All",
+      "Active",
+      "Custom",
+      "Built-in",
+      "Packs",
+      "Off",
+    ]);
 
     fireEvent.click(screen.getByRole("button", { name: "Custom" }));
     expect(await rowNames()).toEqual(["Acme", "Project codes"]);
@@ -95,23 +103,26 @@ describe("RulesInbox list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Built-in" }));
     expect(await rowNames()).toEqual(["Email", "Card"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Disabled" }));
+    fireEvent.click(screen.getByRole("button", { name: "Off" }));
     expect(await rowNames()).toEqual(["Card"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Active" }));
+    expect(await rowNames()).toEqual(["Email", "Acme", "Project codes"]);
   });
 
-  it("shows the groups with their 24 h hit totals, a sparkline and the placeholder example per rule", async () => {
+  it("shows the groups with their 24 h hit totals and the placeholder example per rule, with no hit chart", async () => {
     stubApi(routes({ [HITS_ROUTE]: () => ({ status: 200, body: HITS }) }));
     renderInbox();
     await list();
 
     const people = await screen.findByRole("group", { name: "People and contact" });
     expect(await within(people).findByText("12 hits in 24 h")).toBeInTheDocument();
-    expect(within(people).getByRole("img", { name: "12 hits in 24 hours" })).toBeInTheDocument();
+    expect(within(people).queryByRole("img")).not.toBeInTheDocument();
     expect(within(people).getByText("<EMAIL_1>")).toBeInTheDocument();
     expect((await list()).className).toContain("min-w-0");
     const money = screen.getByRole("group", { name: "Money" });
     expect(within(money).getByText("0 hits in 24 h")).toBeInTheDocument();
-    expect(within(money).getByRole("img", { name: "0 hits in 24 hours" })).toBeInTheDocument();
+    expect(within(money).queryByRole("img")).not.toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "Your rules" })).getByText("1 hit in 24 h")).toBeInTheDocument();
   });
 

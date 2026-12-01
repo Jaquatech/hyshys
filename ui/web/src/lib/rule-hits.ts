@@ -37,10 +37,17 @@ export interface RuleGroup {
 }
 
 // Groups rules by the group of their label, in the order of LABEL_GROUPS. Groups without a rule are left out.
-// The order inside a group is the input order, so pass rules already sorted (engine order).
+// Inside a group the rules are sorted by list name (case-insensitive, locale-aware), equal names by id. This is the
+// display order only; matching priority in the proxy is unchanged.
 export function groupRules(rules: readonly Rule[], hits: RuleHits): RuleGroup[] {
   return LABEL_GROUPS.map((group) => {
-    const members = rules.filter((rule) => groupOfRule(rule) === group.id);
+    const members = rules
+      .filter((rule) => groupOfRule(rule) === group.id)
+      .sort(
+        (a, b) =>
+          (a.display_name || a.name).localeCompare(b.display_name || b.name, undefined, { sensitivity: "base" }) ||
+          a.id - b.id,
+      );
     return { group, rules: members, hits: members.reduce((sum, rule) => sum + totalHits(hits[hitKey(rule)]), 0) };
   }).filter((g) => g.rules.length > 0);
 }

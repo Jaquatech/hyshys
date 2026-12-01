@@ -134,7 +134,9 @@ describe("Rule sets page with pack rows", () => {
     renderSets();
     const table = await screen.findByRole("table", {}, SLOW);
     expect(within(table).getByText("country-fi")).toBeInTheDocument();
-    expect(within(table).getByText("Off in the default set; used in the rule sets that include it.")).toBeInTheDocument();
+    // The note is shown once above the table, not on the row.
+    expect(within(table).queryByText("Off in the default set; used in the rule sets that include it.")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Pack rules that are off are used only in the rule sets that include them.")).toHaveLength(1);
     expect(within(table).getByText("Retired: no longer in any pack, never used.")).toBeInTheDocument();
   });
 
