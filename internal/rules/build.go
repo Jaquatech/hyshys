@@ -39,6 +39,16 @@ func Build(defs []Def) ([]Rule, []error) {
 	return out, errs
 }
 
+// IsBuiltinName reports whether name (case-insensitive) is a built-in rule.
+func IsBuiltinName(name string) bool {
+	for _, b := range Builtin() {
+		if strings.EqualFold(b.Name, name) {
+			return true
+		}
+	}
+	return false
+}
+
 func buildOne(def Def) (Rule, error) {
 	switch def.Kind {
 	case "builtin":

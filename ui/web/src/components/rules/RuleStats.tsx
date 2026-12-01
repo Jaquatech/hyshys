@@ -1,11 +1,19 @@
 import { Badge } from "@/components/ui/badge";
+import { isPackRule, PACK_OFF_TEXT } from "@/components/rules/rule-inbox";
 import type { RuleSet } from "@/lib/api-rule-sets";
 import { totalHits } from "@/lib/rule-hits";
 import type { Rule } from "@/lib/types";
 
 // Names of the sets that use a rule. A disabled rule is in no set (it is not used until enabled); `default` always
-// has every enabled rule.
+// has every enabled rule. A pack rule differs: a set that lists it uses it whether or not it is on, `default` has it
+// only when it is on, and a retired one is in no set.
 export function setsUsing(rule: Rule, sets: readonly RuleSet[]): string[] {
+  if (isPackRule(rule)) {
+    if (rule.retired) return [];
+    return sets
+      .filter((s) => (s.all_rules ? rule.enabled : s.rule_ids.includes(rule.id)))
+      .map((s) => s.name);
+  }
   if (!rule.enabled) return [];
   return sets.filter((s) => s.all_rules || s.rule_ids.includes(rule.id)).map((s) => s.name);
 }
@@ -32,7 +40,15 @@ export function RuleStats({ rule, series, sets }: RuleStatsProps) {
           <p className="text-xs text-muted-foreground">Used by rule sets</p>
           <ul aria-label="Used by rule sets" className="mt-2 flex flex-wrap gap-1.5">
             {used.length === 0 ? (
-              <li className="text-sm text-muted-foreground">{rule.enabled ? "No rule set" : "None: the rule is disabled"}</li>
+              <li className="text-sm text-muted-foreground">
+                {rule.retired
+                  ? "None: the rule is retired"
+                  : isPackRule(rule)
+                    ? `No rule set. ${PACK_OFF_TEXT}`
+                    : rule.enabled
+                      ? "No rule set"
+                      : "None: the rule is disabled"}
+              </li>
             ) : (
               used.map((name) => (
                 <li key={name}>

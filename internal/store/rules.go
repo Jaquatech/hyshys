@@ -13,7 +13,15 @@ type RuleRow struct {
 	Pattern string
 	Label   string
 	Enabled bool
+
+	// Pack rows only (SpecID != ""): kind is builtin, name and pattern are the spec id.
+	PackID  int64 // rule_packs.id, 0 when none
+	SpecID  string
+	Retired bool // the spec is gone from every pack: never compiled, never in a set
 }
+
+// IsPack reports whether the row is a pack rule.
+func (r RuleRow) IsPack() bool { return r.SpecID != "" }
 
 // builtinRules are seeded on Open. A seed row is added only if no builtin row with the same pattern exists,
 // so rows the user disabled stay disabled.
@@ -54,7 +62,7 @@ func seedBuiltins(conn *sql.DB) error {
 
 // ListRules returns all rules in id order (the order they were created).
 func (s *Store) ListRules() ([]RuleRow, error) {
-	rows, err := s.db.Query(`SELECT id, name, kind, pattern, label, enabled FROM rules ORDER BY id`)
+	rows, err := s.db.Query(`SELECT id, name, kind, pattern, label, enabled, COALESCE(pack_id, 0), COALESCE(spec_id, ''), retired FROM rules ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: list rules: %w", err)
 	}
@@ -63,11 +71,12 @@ func (s *Store) ListRules() ([]RuleRow, error) {
 	var out []RuleRow
 	for rows.Next() {
 		var r RuleRow
-		var enabled int
-		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, &r.Pattern, &r.Label, &enabled); err != nil {
+		var enabled, retired int
+		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, &r.Pattern, &r.Label, &enabled, &r.PackID, &r.SpecID, &retired); err != nil {
 			return nil, fmt.Errorf("store: scan rule: %w", err)
 		}
 		r.Enabled = enabled != 0
+		r.Retired = retired != 0
 		out = append(out, r)
 	}
 	if err := rows.Err(); err != nil {

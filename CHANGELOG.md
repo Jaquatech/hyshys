@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+- Rule packs are installed as rules: the proxy loads the embedded packs and `HYSHYS_PACK_DIR` at start, writes `rule_packs` and one `rules` row per spec (kind `builtin`, `spec_id`, all switched off, so nothing new is masked after an update), compiles the ones that are switched on or in a rule set, and retires a spec that disappears. A pack rule works in every rule set that lists it; `default` has it only when it is on. New columns on `rules` (migrated on open); `/api/rules` also returns `pack`, `country` and `retired`; the Rules and Rule sets pages show pack rows; `POST /rules/test` takes a draft `builtin` rule with a spec id.
+
 ### Changed
 - Live events are written by a background writer (bounded queue of 1000, up to 100 events per transaction, `ts` = time queued) instead of inside the request, so replies no longer wait for the log; events appear a moment after the reply, and events still queued when the process is killed are lost.
 - A live request without a usable `X-HysHys-Session` header gets a throw-away placeholder map instead of the shared `anon-<ip>` one, so conversations behind one address no longer mix; sessions are kept between requests only with the header.

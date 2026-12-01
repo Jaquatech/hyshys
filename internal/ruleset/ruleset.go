@@ -53,6 +53,17 @@ type Set struct {
 	cur atomic.Pointer[state]
 
 	spec []rules.Rule // compiled spec rules added by AddSpecRules (guarded by mu)
+
+	reg atomic.Pointer[registry] // pack registry from SetPacks; nil until set
+}
+
+// meta is what the set builder needs to know about one compiled rule, aligned with the rule list.
+type meta struct {
+	id      int64  // database row id; specRuleID for a rule from AddSpecRules
+	pack    bool   // a pack rule
+	enabled bool   // row switched on
+	builtin bool   // a built-in (not pack, not user) row
+	alias   string // pack rule: the built-in it stands in for
 }
 
 // New returns an empty Set. Call Refresh or Run to load rules.
@@ -128,23 +139,56 @@ func (s *Set) refresh(force bool) (bool, error) {
 
 	// Each enabled row is compiled once. Rows that fail to build are reported and left out of every set.
 	var all []rules.Rule
-	var allIDs []int64
+	var metas []meta
 	var msgs []string
-	for _, r := range enabledByPriority(rows) {
+	var userRows []store.RuleRow // built-in and user rows; pack rows are handled below
+	anyMember := make(map[int64]bool)
+	for _, set := range setRows {
+		for _, id := range set.RuleIDs {
+			anyMember[id] = true
+		}
+	}
+	for _, r := range rows {
+		if !r.IsPack() {
+			userRows = append(userRows, r)
+		}
+	}
+	for _, r := range enabledByPriority(userRows) {
 		compiled, buildErrs := rules.Build([]rules.Def{{Name: r.Name, Kind: r.Kind, Pattern: r.Pattern, Label: r.Label}})
 		for _, e := range buildErrs {
 			msgs = append(msgs, e.Error())
 		}
 		for _, c := range compiled {
 			all = append(all, c)
-			allIDs = append(allIDs, r.ID)
+			metas = append(metas, meta{id: r.ID, enabled: true, builtin: r.Kind == "builtin"})
 		}
 	}
 	if all == nil {
 		all = []rules.Rule{}
 	}
-	if len(s.spec) > 0 {
-		all, allIDs = insertSpecRules(all, allIDs, s.spec)
+
+	// Pack rules (switched on, or in some rule set) and the test-only spec rules go before the first of
+	// name, org, phone that is present.
+	var extra []rules.Rule
+	var extraMeta []meta
+	reg := s.reg.Load()
+	packRows, packMsgs := packRowsInUse(reg, rows, anyMember)
+	msgs = append(msgs, packMsgs...)
+	for _, r := range packRows {
+		c, sp, err := reg.rule(r.SpecID)
+		if err != nil {
+			msgs = append(msgs, fmt.Sprintf("rule %q: %v", r.Name, err))
+			continue
+		}
+		extra = append(extra, c)
+		extraMeta = append(extraMeta, meta{id: r.ID, pack: true, enabled: r.Enabled, alias: sp.BuiltinAlias})
+	}
+	for _, c := range s.spec {
+		extra = append(extra, c)
+		extraMeta = append(extraMeta, meta{id: specRuleID})
+	}
+	if len(extra) > 0 {
+		all, metas = insertSpecRules(all, metas, extra, extraMeta)
 	}
 	// The allow list is part of every compiled rule, so every set, the tester and the proxy honour it.
 	all = rules.WithAllowlist(all, allow)
@@ -157,9 +201,30 @@ func (s *Set) refresh(force bool) (bool, error) {
 		for _, id := range set.RuleIDs {
 			members[id] = true
 		}
+		in := make([]bool, len(all))
+		builtins := make(map[string]bool)
+		for i, r := range all {
+			m := metas[i]
+			switch {
+			case m.id == specRuleID:
+				in[i] = true
+			case m.pack:
+				// Switched on = in every all-rules set; a member of another set works there on or off.
+				in[i] = (set.AllRules && m.enabled) || (!set.AllRules && members[m.id])
+			default:
+				in[i] = set.AllRules || members[m.id]
+				if in[i] && m.builtin {
+					builtins[r.Name] = true
+				}
+			}
+		}
 		picked := make([]rules.Rule, 0, len(all))
 		for i, r := range all {
-			if set.AllRules || allIDs[i] == specRuleID || members[allIDs[i]] {
+			// builtin_alias: the set already has the built-in rule this spec stands in for.
+			if in[i] && metas[i].pack && builtins[metas[i].alias] {
+				continue
+			}
+			if in[i] {
 				picked = append(picked, r)
 			}
 		}
@@ -194,31 +259,22 @@ const specRuleID = -1
 
 // insertSpecRules puts extra into all before the first anchor rule present (at the end when none is),
 // keeping ids aligned with the rules.
-func insertSpecRules(all []rules.Rule, ids []int64, extra []rules.Rule) ([]rules.Rule, []int64) {
-	anchor := ""
+func insertSpecRules(all []rules.Rule, metas []meta, extra []rules.Rule, extraMeta []meta) ([]rules.Rule, []meta) {
+	at := len(all)
+find:
 	for _, name := range specAnchors {
-		for _, r := range all {
+		for i, r := range all {
 			if r.Name == name {
-				anchor = name
-				break
+				at = i
+				break find
 			}
 		}
-		if anchor != "" {
-			break
-		}
 	}
-	merged := rules.InsertBefore(all, anchor, extra...)
-	mergedIDs := make([]int64, 0, len(merged))
-	next := 0
-	for _, r := range merged {
-		if r.Spec != nil {
-			mergedIDs = append(mergedIDs, specRuleID)
-		} else {
-			mergedIDs = append(mergedIDs, ids[next])
-			next++
-		}
-	}
-	return merged, mergedIDs
+	merged := make([]rules.Rule, 0, len(all)+len(extra))
+	merged = append(append(append(merged, all[:at]...), extra...), all[at:]...)
+	mergedMeta := make([]meta, 0, len(merged))
+	mergedMeta = append(append(append(mergedMeta, metas[:at]...), extraMeta...), metas[at:]...)
+	return merged, mergedMeta
 }
 
 // Rules returns the default rule set's rules in priority order. It never returns nil, and the slice must

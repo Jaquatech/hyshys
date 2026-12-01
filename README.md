@@ -92,6 +92,11 @@ startup), `HYSHYS_PLACEHOLDER_HINT` (`on` or `off`, default `on`). With the hint
 the live listener adds a system message that tells the model to keep placeholders such as `<EMAIL_1>` intact when it
 replaced something in the request; a client can switch it off per request with the header `X-HysHys-Hint: off`.
 `HYSHYS_ON_RULE_ERROR` (`warn` or `block`, default `warn`): see "Failure modes" below.
+`HYSHYS_PACK_DIR` (optional): a folder of rule pack files (`*.json`). A pack there replaces the embedded pack with the
+same pack id, other packs are added; a file that does not load stops the start with an error that names it. The packs
+(embedded and from this folder) are installed as rules at start. **Pack rules start switched off**, so an update masks
+nothing new: switch a pack rule on on the Rules page to use it in the `default` set, or tick it in a rule set to use it
+there (it works in that set whether or not it is on). Details in `docs/PACKS.md`.
 `HYSHYS_CLIENT_KEYS` maps proxy keys to client names (`key=client`, comma-separated); a request whose Bearer token matches
 a key is named by it, which lets tools that cannot send `X-HysHys-Client` be identified. `HYSHYS_UPSTREAM_KEY` is the key
 sent upstream in place of such a proxy key; without it no Authorization is sent.

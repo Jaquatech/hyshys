@@ -279,14 +279,22 @@ func (h *handler) testRules(req rulesTestRequest, saved []rules.Rule) ([]rules.R
 	if req.Rules == nil {
 		return saved, []string{}
 	}
-	defs := make([]rules.Def, 0, len(req.Rules))
+	var draft []rules.Rule
+	errs := make([]string, 0)
 	for _, d := range req.Rules {
-		defs = append(defs, rules.Def{Name: d.Name, Kind: d.Kind, Pattern: d.Pattern, Label: d.Label})
-	}
-	draft, buildErrs := rules.Build(defs)
-	errs := make([]string, 0, len(buildErrs))
-	for _, e := range buildErrs {
-		errs = append(errs, e.Error())
+		def := rules.Def{Name: d.Name, Kind: d.Kind, Pattern: d.Pattern, Label: d.Label}
+		// A built-in name wins; otherwise a builtin draft may name a pack spec id (kept in draft order).
+		if d.Kind == "builtin" && h.o.SpecRule != nil && !rules.IsBuiltinName(d.Pattern) {
+			if r, ok := h.o.SpecRule(d.Pattern); ok {
+				draft = append(draft, r)
+				continue
+			}
+		}
+		built, buildErrs := rules.Build([]rules.Def{def})
+		draft = append(draft, built...)
+		for _, e := range buildErrs {
+			errs = append(errs, e.Error())
+		}
 	}
 	if req.IncludeSaved {
 		// Draft rules come first, so they have priority over the saved ones.

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { DatabaseSync } from "node:sqlite";
 import { badRequest, notFound, objectBody, parseId, readString } from "../http.js";
+import { ruleColumns } from "../pack-columns.js";
 import { readHours } from "./stats.js";
 
 interface RuleRow {
@@ -10,6 +11,9 @@ interface RuleRow {
   pattern: string;
   label: string;
   enabled: number;
+  pack: string | null; // pack id of a pack rule, else null
+  country: string | null;
+  retired: number; // 1: the spec is gone from every pack (the proxy keeps the row)
 }
 
 const LABEL_RE = /^[A-Z][A-Z0-9_]{0,23}$/;
@@ -23,6 +27,9 @@ const toRule = (r: RuleRow) => ({
   pattern: r.pattern,
   label: r.label,
   enabled: r.enabled !== 0,
+  pack: r.pack ?? null,
+  country: r.country ?? null,
+  retired: r.retired === 1,
 });
 
 export function validateName(v: unknown): string {
@@ -150,8 +157,15 @@ export function ruleHits(
 }
 
 export function registerRules(app: FastifyInstance, db: DatabaseSync): void {
-  const list = db.prepare("SELECT id, name, kind, pattern, label, enabled FROM rules ORDER BY id");
-  const find = db.prepare("SELECT id, name, kind, pattern, label, enabled FROM rules WHERE id = ?");
+  // Prepared per call: the pack columns may appear while the API runs (the proxy migrates the file on start).
+  const list = () => {
+    const c = ruleColumns(db);
+    return db.prepare(`SELECT ${c.select} FROM ${c.from} ORDER BY r.id`);
+  };
+  const find = (id: number) => {
+    const c = ruleColumns(db);
+    return db.prepare(`SELECT ${c.select} FROM ${c.from} WHERE r.id = ?`).get(id);
+  };
   const insert = db.prepare("INSERT INTO rules (name, kind, pattern, label, enabled) VALUES (?, ?, ?, ?, ?)");
   const update = db.prepare(
     "UPDATE rules SET name = COALESCE(?, name), pattern = COALESCE(?, pattern), " +
@@ -160,12 +174,12 @@ export function registerRules(app: FastifyInstance, db: DatabaseSync): void {
   const remove = db.prepare("DELETE FROM rules WHERE id = ?");
 
   const get = (id: number): RuleRow => {
-    const row = find.get(id) as unknown as RuleRow | undefined;
+    const row = find(id) as unknown as RuleRow | undefined;
     if (!row) throw notFound("rule not found");
     return row;
   };
 
-  app.get("/api/rules", async () => (list.all() as unknown as RuleRow[]).map(toRule));
+  app.get("/api/rules", async () => (list().all() as unknown as RuleRow[]).map(toRule));
 
   app.get("/api/rules/hits", async (req) =>
     ruleHits(db, readHours(req.query), readBuckets(req.query), Math.floor(Date.now() / 1000)),
@@ -203,6 +217,7 @@ export function registerRules(app: FastifyInstance, db: DatabaseSync): void {
     const pattern = Object.hasOwn(body, "pattern") ? validatePattern(row.kind, body.pattern) : null;
     const label = Object.hasOwn(body, "label") ? validateLabel(body.label) : null;
     const enabled = Object.hasOwn(body, "enabled") ? (validateEnabled(body.enabled) ? 1 : 0) : null;
+    if (enabled === 1 && row.retired === 1) throw badRequest("a retired pack rule cannot be switched on");
 
     update.run(name, pattern, label, enabled, id);
     return toRule(get(id));

@@ -7,7 +7,7 @@ import {
   suggestions,
   type Column,
 } from "@/components/rule-sets/rule-set-model";
-import { sortRules } from "@/components/rules/rule-inbox";
+import { isPackRule, PACK_OFF_TEXT, sortRules } from "@/components/rules/rule-inbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { KnownClient, RuleSet } from "@/lib/api-rule-sets";
@@ -236,21 +236,37 @@ export function RuleSetMatrix({
         </thead>
         <tbody>
           {sorted.map((rule) => (
-            <tr key={rule.id} className={"border-t border-border " + (rule.enabled ? "" : "opacity-60")}>
+            <tr
+              key={rule.id}
+              // A pack rule that is off still works in the sets that include it, so only a retired one is dimmed.
+              className={"border-t border-border " + ((isPackRule(rule) ? rule.retired !== true : rule.enabled) ? "" : "opacity-60")}
+            >
               <th scope="row" className="sticky left-0 z-10 bg-card p-3 text-left font-normal">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="min-w-0 truncate font-medium">{rule.name}</span>
                   <code className="font-mono text-xs text-muted-foreground">{rule.label}</code>
                   <Badge className="shrink-0" variant={rule.kind === "builtin" ? "outline" : "violet"}>
-                    {KIND_TEXT[rule.kind]}
+                    {isPackRule(rule) ? rule.pack : KIND_TEXT[rule.kind]}
                   </Badge>
+                  {rule.retired === true && <Badge variant="outline">retired</Badge>}
                 </div>
-                {!rule.enabled && <p className="text-xs text-muted-foreground">Disabled: not used until enabled on Rules.</p>}
+                {rule.retired === true ? (
+                  <p className="text-xs text-muted-foreground">Retired: no longer in any pack, never used.</p>
+                ) : isPackRule(rule) ? (
+                  !rule.enabled && <p className="text-xs text-muted-foreground">{PACK_OFF_TEXT}</p>
+                ) : (
+                  !rule.enabled && <p className="text-xs text-muted-foreground">Disabled: not used until enabled on Rules.</p>
+                )}
               </th>
               {columns.map((column) => {
                 const locked = column.base !== null && isDefault(column.base);
                 const readOnly = column.base !== null && column.base.id === null;
-                const checked = locked || column.draft.ruleIds.includes(rule.id);
+                // The default set has every rule except pack rules that are off (or retired).
+                const checked = locked
+                  ? !isPackRule(rule) || (rule.enabled && rule.retired !== true)
+                  : column.draft.ruleIds.includes(rule.id);
+                // A retired rule cannot be added; one a set already holds can still be removed.
+                const noAdd = rule.retired === true && !checked;
                 const label = `${rule.name} in ${column.draft.name || "the new rule set"}`;
                 return (
                   <td
@@ -263,7 +279,7 @@ export function RuleSetMatrix({
                         type="checkbox"
                         aria-label={label}
                         checked={checked}
-                        disabled={locked || readOnly}
+                        disabled={locked || readOnly || noAdd}
                         onChange={() => onToggle(column.key, rule.id)}
                         className="size-4 accent-primary"
                       />
@@ -281,8 +297,8 @@ export function RuleSetMatrix({
         </tbody>
       </table>
       <p className="border-t border-border p-3 text-xs text-muted-foreground">
-        Ticks decide which rules protect a set&apos;s clients. A set can only remove protection: default always has every
-        rule, so a client on another set is hushed by fewer rules, never more.
+        Ticks decide which rules protect a set&apos;s clients. default always has every rule except pack rules that are
+        off, so a client on another set is hushed by fewer rules, unless the set adds a pack rule.
       </p>
     </div>
   );
