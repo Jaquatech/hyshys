@@ -286,7 +286,14 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 	}
 	id := sessionID(r)
 
-	sess := h.o.Sessions.Get(sessionKey(who, r))
+	// Without a usable session header the request gets a throw-away map: a chat request carries its whole
+	// history, and a shared per-address map would mix conversations.
+	var sess *session.Session
+	if hasSessionHeader(r) {
+		sess = h.o.Sessions.Get(sessionKey(who, r))
+	} else {
+		sess = h.o.Sessions.Detached()
+	}
 	sc := newScrubber(h.rulesFor(who.Client), sess)
 	doc, err := wr.open(h, req).Open(req.messages)
 	if err == nil {
@@ -569,9 +576,23 @@ func readUpstream(body io.Reader) ([]byte, error) {
 	return data, nil
 }
 
+// headerSessionID returns the X-HysHys-Session value when it is usable (not blank, not too long).
+func headerSessionID(r *http.Request) (string, bool) {
+	id := strings.TrimSpace(r.Header.Get("X-HysHys-Session"))
+	if id != "" && utf8.RuneCountInString(id) <= maxSessionID {
+		return id, true
+	}
+	return "", false
+}
+
+func hasSessionHeader(r *http.Request) bool {
+	_, ok := headerSessionID(r)
+	return ok
+}
+
 // sessionID is the X-HysHys-Session header when it is usable, else one derived from the client address.
 func sessionID(r *http.Request) string {
-	if id := strings.TrimSpace(r.Header.Get("X-HysHys-Session")); id != "" && utf8.RuneCountInString(id) <= maxSessionID {
+	if id, ok := headerSessionID(r); ok {
 		return id
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)

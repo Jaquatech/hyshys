@@ -6,6 +6,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ## [Unreleased]
 
 ### Changed
+- A live request without a usable `X-HysHys-Session` header gets a throw-away placeholder map instead of the shared `anon-<ip>` one, so conversations behind one address no longer mix; sessions are kept between requests only with the header.
 - Compiled pack rules search large texts only in the byte runs that can hold a match (`Rule.Windows`, same results as a full scan); the added time of all country packs on 1 MB drops from about +80 to +110 ms to under +25 ms.
 
 ## [0.5.9] - 2026-11-30

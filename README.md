@@ -197,6 +197,12 @@ one client never gets another client's original values restored into its reply. 
 clients identified by a proxy key. A client named only by the `X-HysHys-Client` header can be impersonated by anyone
 who can reach the proxy, unless "Require API key" is on.
 
+Sessions are kept between requests only when the request has an `X-HysHys-Session` header (kept 30 minutes). Without a
+usable header (missing, blank or too long) a request gets a throw-away placeholder map that serves its own scrubbing and
+its own reply and is dropped afterwards, so separate conversations behind one address never mix. A chat request carries
+its whole history, so this is enough for normal use. A client that stored a reply with an unrestored placeholder needs
+the header to have it restored later.
+
 #### Require API key
 
 The Clients page has a "Require API key" switch, stored in the `settings` table as `require_api_key` (`1` on, `0` off;
