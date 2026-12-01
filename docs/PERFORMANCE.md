@@ -174,6 +174,35 @@ passes its prefilter scans the 1 MB at about 40 MB/s (about 25 ms of CPU per rul
 further needs the anchor windows that `email` and `ipv4` have (`Rule.Anchor`, `internal/rules`), which is outside this
 task. Not loaded into the proxy yet, so no request pays this today.
 
+The table above is the "before" of perf01 (windows). Run again before the change on the machine used for the table
+below: added time +7.1 ms (clean), +83.7 ms (PII), +80.1 ms (numbers); the machine was faster than the first one.
+
+### Pack rule windows (perf01)
+
+A compiled spec rule now carries `Rule.Windows` (`internal/rules/windows.go`, `WindowsFromPattern`). From the parsed
+pattern (`regexp/syntax`) it derives the bytes a match can hold, the minimum match length and the minimum number of
+digits. In a text of 32 KiB or more `Find` and `FindDetailed` find the maximal runs of those bytes, skip runs that are
+too short or hold too few digits, and run the regex only on the other runs, each with one byte of context on each side
+(so `\b` sees the same neighbour as in the full text); touching windows are merged. The spans are identical to
+`Re.FindAllStringIndex`. When the analysis is not certain the rule keeps the full scan: a class or literal that can
+match a non-ASCII rune (also through case folding: `(?i)[A-Z]` matches U+212A and U+017F), `.`, a negated class, `^`,
+`$`, `\A`, `\z`, a pattern that can match nothing or the empty string, or an unknown operator. Of the embedded pack specs
+only three have no windows: `de.handelsregister` and `fr.rcs` (`\p{L}` and non-ASCII capitals in the pattern) and
+`es.nie` (`(?i)` with `[A-Z]`, which also matches U+212A).
+
+Same machine, medians of 5 runs (`-benchtime 20x -count 5`), strict profile, 1 MB. "Packs" is the built-in rules
+plus the 8 country packs; "All" is the built-in rules plus eu-core and all 8 country packs (no target).
+
+| Text | Built-in only | With 8 packs | Added | All packs (eu-core + countries) | Added |
+|---|---|---|---|---|---|
+| 1 MB clean prose (no digits) | 37.4 ms | 39.2 ms | +1.8 ms | 39.8 ms | +2.4 ms |
+| 1 MB prose, one PII line per 10 KB | 43.4 ms | 52.3 ms | +8.9 ms | 53.0 ms | +9.6 ms |
+| 1 MB prose full of numbers, no PII | 94.0 ms | 117.0 ms | +23.0 ms | 121.3 ms | +27.3 ms |
+
+The limit of 60 ms is **met** on all three texts (before: +7.1, +83.7, +80.1 ms). The differential tests
+(`internal/rules/windows_test.go`, `internal/rules/packs/windows_test.go`) compare the windowed spans with a full scan
+for every spec, and also check that a window cut one byte short would be noticed.
+
 ## IBAN rule (eu02b)
 
 `keepIBAN` now calls the registry `iban` validator (country in the table, registry length, BBAN structure, mod 97)

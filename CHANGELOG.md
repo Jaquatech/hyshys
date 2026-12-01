@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Changed
+- Compiled pack rules search large texts only in the byte runs that can hold a match (`Rule.Windows`, same results as a full scan); the added time of all country packs on 1 MB drops from about +80 to +110 ms to under +25 ms.
+
 ## [0.5.9] - 2026-11-30
 
 ### Fixed

@@ -1,6 +1,7 @@
 package packs
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,7 +34,11 @@ func benchText(size, every int) string {
 }
 
 // allCountryRules is the built-in rules with the eight country packs in front of name (strict profile).
-func allCountryRules(tb testing.TB) []rules.Rule {
+func allCountryRules(tb testing.TB) []rules.Rule { return packRules(tb, "country") }
+
+// packRules is the built-in rules with the embedded packs in front of name (strict profile): only the packs of
+// the given kinds, or all of them (eu-core and the countries) when none is given.
+func packRules(tb testing.TB, kinds ...string) []rules.Rule {
 	tb.Helper()
 	ps, err := Embedded()
 	if err != nil {
@@ -41,7 +46,7 @@ func allCountryRules(tb testing.TB) []rules.Rule {
 	}
 	var extra []rules.Rule
 	for _, p := range ps {
-		if p.Kind != "country" {
+		if len(kinds) > 0 && !slices.Contains(kinds, p.Kind) {
 			continue
 		}
 		rs, errs := spec.CompilePack(p, spec.CompileOptions{Sensitivity: spec.SensitivityStrict})
@@ -63,6 +68,7 @@ func BenchmarkCountryPacks(b *testing.B) {
 	}{
 		{"builtin", rules.Builtin()},
 		{"packs", allCountryRules(b)},
+		{"all", packRules(b)}, // built-ins plus eu-core and all country packs
 	}
 	for _, tx := range []struct {
 		name        string
