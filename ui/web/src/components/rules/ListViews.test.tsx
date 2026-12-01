@@ -98,13 +98,13 @@ describe("Rules page: names, filters and folding", () => {
     await listbox();
     const groups = screen.getAllByRole("group").filter((g) => g.getAttribute("aria-label") !== "Filter");
     expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["People and contact", "Company", "Your rules"]);
+    // Sorted by name inside a group; the off twin fi.hetu is hidden.
     expect(await rowNames()).toEqual([
       "Email",
       "Personal ID (FI)",
-      "Personal ID (FI)",
+      "Extra long EORI rule name (EU, xxxxxx)",
       "VAT (FI)",
       "VAT (NL)",
-      "Extra long EORI rule name (EU, xxxxxx)",
       "Acme",
     ]);
   });
@@ -118,14 +118,14 @@ describe("Rules page: names, filters and folding", () => {
 
     fireEvent.change(country, { target: { value: "FI" } });
     // The built-in hetu counts as FI.
-    expect(await rowNames()).toEqual(["Personal ID (FI)", "Personal ID (FI)", "VAT (FI)"]);
+    expect(await rowNames()).toEqual(["Personal ID (FI)", "VAT (FI)"]);
 
     fireEvent.change(country, { target: { value: "EU" } });
     expect(await rowNames()).toEqual(["Extra long EORI rule name (EU, xxxxxx)"]);
 
     fireEvent.change(country, { target: { value: "" } });
     fireEvent.change(screen.getByRole("combobox", { name: "Group" }), { target: { value: "company" } });
-    expect(await rowNames()).toEqual(["VAT (FI)", "VAT (NL)", "Extra long EORI rule name (EU, xxxxxx)"]);
+    expect(await rowNames()).toEqual(["Extra long EORI rule name (EU, xxxxxx)", "VAT (FI)", "VAT (NL)"]);
 
     // Combined with search and a chip.
     fireEvent.change(screen.getByRole("searchbox", { name: "Search rules" }), { target: { value: "dutch" } });
@@ -144,9 +144,9 @@ describe("Rules page: names, filters and folding", () => {
     fireEvent.change(search, { target: { value: "" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Packs" }));
-    expect(await rowNames()).toEqual(["Personal ID (FI)", "VAT (FI)", "VAT (NL)", "Extra long EORI rule name (EU, xxxxxx)"]);
+    expect(await rowNames()).toEqual(["Personal ID (FI)", "Extra long EORI rule name (EU, xxxxxx)", "VAT (FI)", "VAT (NL)"]);
     fireEvent.click(screen.getByRole("button", { name: "Built-in" }));
-    expect(await rowNames()).toEqual(["Email", "Personal ID (FI)"]);
+    expect(await rowNames()).toEqual(["Email"]);
   });
 
   it("shows On, In sets and Off as words, and no switch in the rows", async () => {
@@ -180,7 +180,7 @@ describe("Rules page: names, filters and folding", () => {
 
     fireEvent.click(groupButton("Company"));
     expect(groupButton("Company")).toHaveAttribute("aria-expanded", "false");
-    expect(await rowNames()).toEqual(["Email", "Personal ID (FI)", "Personal ID (FI)", "Acme"]);
+    expect(await rowNames()).toEqual(["Email", "Personal ID (FI)", "Acme"]);
     expect(window.localStorage.getItem(RULES_FOLD_KEY)).toBe('["company"]');
 
     // A search shows its matches, folded or not.
@@ -188,7 +188,7 @@ describe("Rules page: names, filters and folding", () => {
     fireEvent.change(search, { target: { value: "nl.btw" } });
     expect(await rowNames()).toEqual(["VAT (NL)"]);
     fireEvent.change(search, { target: { value: "" } });
-    expect(await rowNames()).toEqual(["Email", "Personal ID (FI)", "Personal ID (FI)", "Acme"]);
+    expect(await rowNames()).toEqual(["Email", "Personal ID (FI)", "Acme"]);
 
     // A new visit still has it folded.
     first.unmount();
@@ -196,7 +196,7 @@ describe("Rules page: names, filters and folding", () => {
     await listbox();
     expect(groupButton("Company")).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(groupButton("Company"));
-    expect(await rowNames()).toHaveLength(7);
+    expect(await rowNames()).toHaveLength(6);
     expect(window.localStorage.getItem(RULES_FOLD_KEY)).toBe("[]");
   });
 
@@ -212,7 +212,7 @@ describe("Rules page: names, filters and folding", () => {
     await listbox();
     fireEvent.click(groupButton("Company"));
     expect(groupButton("Company")).toHaveAttribute("aria-expanded", "false");
-    expect(await rowNames()).toHaveLength(4);
+    expect(await rowNames()).toHaveLength(3);
   });
 
   it("the arrow keys skip rules in a folded group", async () => {
@@ -227,7 +227,8 @@ describe("Rules page: names, filters and folding", () => {
   });
 
   it("detail pane of a pack rule: display name, full title, spec id, and the built-in note", async () => {
-    stubApi(routes());
+    // The twin is on, so it is listed and can be selected.
+    stubApi(routes({ "GET /api/rules": () => ({ status: 200, body: rules.map((r) => (r.id === 20 ? { ...r, enabled: true } : r)) }) }));
     renderRules("/rules?rule=20");
     expect(await screen.findByRole("heading", { level: 2, name: "Personal ID (FI)" }, SLOW)).toBeInTheDocument();
     expect(screen.getByText("Finnish personal identity code (HETU)")).toBeInTheDocument();
@@ -288,7 +289,7 @@ describe("Rules page: names, filters and folding", () => {
     await listbox();
     fireEvent.click(groupButton("Company"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all visible rules" }));
-    expect(screen.getByRole("toolbar", { name: "Bulk actions" })).toHaveTextContent("4 selected");
+    expect(screen.getByRole("toolbar", { name: "Bulk actions" })).toHaveTextContent("3 selected");
   });
 });
 
@@ -310,10 +311,9 @@ describe("Rule sets page: names, filters and folding", () => {
     expect(rowHeads()).toEqual([
       "Email",
       "Personal ID (FI)",
-      "Personal ID (FI)",
+      "Extra long EORI rule name (EU, xxxxxx)",
       "VAT (FI)",
       "VAT (NL)",
-      "Extra long EORI rule name (EU, xxxxxx)",
       "Acme",
     ]);
     fireEvent.change(screen.getByRole("combobox", { name: "Country" }), { target: { value: "NL" } });

@@ -21,6 +21,8 @@ interface BuiltinRuleEditorProps {
   rule: Rule;
   // Every rule, to tell a pack rule that has the name of a built-in rule.
   allRules: Rule[];
+  // The pack id of this built-in rule's twin (country-fi), else null.
+  twinPack?: string | null;
   // null while the list is loading.
   builtins: BuiltinRule[] | null;
   builtinsError: string | null;
@@ -32,6 +34,7 @@ interface BuiltinRuleEditorProps {
 export function BuiltinRuleEditor({
   rule,
   allRules,
+  twinPack = null,
   builtins,
   builtinsError,
   onToggle,
@@ -67,7 +70,11 @@ export function BuiltinRuleEditor({
     <div className="grid min-w-0 gap-5">
       <div className="grid gap-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {pack ? `Pack rule · ${rule.pack}${rule.country ? ` · ${rule.country}` : ""}` : "Built-in detector"}
+          {pack
+            ? `Pack rule · ${rule.pack}${rule.country ? ` · ${rule.country}` : ""}`
+            : twinPack !== null
+              ? `Detector · ${twinPack}`
+              : "Built-in detector"}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">

@@ -6,19 +6,20 @@ import {
   RULE_FILTERS,
   ruleName,
   ruleStatus,
+  twinPack,
   type ListSelects,
   type RuleFilter,
+  type Twins,
 } from "@/components/rules/rule-inbox";
 import { GroupToggle, ViewSelects } from "@/components/rules/ViewSelects";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sparkline } from "@/components/rules/Sparkline";
 import { Token } from "@/components/ui/token";
 import type { RuleSet } from "@/lib/api-rule-sets";
 import type { RuleHits } from "@/lib/api-rules";
 import { groupOfRule, type LabelGroupId } from "@/lib/label-groups";
-import { groupRules, hitKey, placeholderExample } from "@/lib/rule-hits";
+import { groupRules, placeholderExample } from "@/lib/rule-hits";
 import type { Rule, RuleKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,8 @@ interface RuleListPaneProps {
   allRules: Rule[];
   // The rule sets, for the "In sets" status. Null while they are not loaded.
   ruleSets: RuleSet[] | null;
+  // Built-in rule id to its pack twin: the badge shows the twin's pack id.
+  twins: Twins;
   selectedId: number | null;
   query: string;
   onQueryChange: (query: string) => void;
@@ -60,7 +63,7 @@ interface RuleListPaneProps {
   // False when no checked rule is a custom rule: built-ins cannot be deleted.
   canDelete: boolean;
   bulkNote: string | null;
-  // Hits per rule name over 24 h (12 buckets each). Empty while loading or when the call failed.
+  // Hits per rule name over 24 h, for the group headings. Empty while loading or when the call failed.
   hits: RuleHits;
   // Shown on the right of the search box.
   action: ReactNode;
@@ -71,6 +74,7 @@ export function RuleListPane({
   rules,
   allRules,
   ruleSets,
+  twins,
   selectedId,
   query,
   onQueryChange,
@@ -202,8 +206,6 @@ export function RuleListPane({
         )}
       </div>
 
-      <p className="text-xs text-muted-foreground">Earlier rules win when matches overlap.</p>
-
       {rules.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
           No rules match this filter.
@@ -235,7 +237,7 @@ export function RuleListPane({
                     aria-selected={selected}
                     onClick={() => onSelect(rule.id)}
                     className={cn(
-                      "flex min-w-0 cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-accent",
+                      "flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-2 transition-colors hover:bg-accent",
                       selected && "bg-accent",
                       (!rule.enabled || rule.retired === true) && "opacity-60",
                     )}
@@ -255,12 +257,15 @@ export function RuleListPane({
                       <p className="truncate whitespace-nowrap text-sm font-medium" title={ruleName(rule)}>
                         {ruleName(rule)}
                       </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <Token>{placeholderExample(rule.label)}</Token>
-                        <Badge variant={KIND_VARIANT[rule.kind]}>{isPackRule(rule) ? rule.pack : KIND_TEXT[rule.kind]}</Badge>
+                      <div className="mt-1 flex min-w-0 flex-nowrap items-center gap-1.5">
+                        <span className="min-w-0 truncate">
+                          <Token>{placeholderExample(rule.label)}</Token>
+                        </span>
+                        <Badge className="shrink-0" variant={KIND_VARIANT[rule.kind]}>
+                          {isPackRule(rule) ? rule.pack : (twinPack(rule, twins) ?? KIND_TEXT[rule.kind])}
+                        </Badge>
                       </div>
                     </div>
-                    <Sparkline series={hits[hitKey(rule)]} />
                     {/* Text, not a switch: the list only shows the state; the detail pane and the bulk bar change it. */}
                     <span className={cn("w-12 shrink-0 text-right text-xs font-medium", status.className)}>{status.text}</span>
                   </div>

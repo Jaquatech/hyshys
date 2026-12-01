@@ -9,11 +9,13 @@ import {
 } from "@/components/rule-sets/rule-set-model";
 import {
   isPackRule,
+  findTwins,
+  hiddenTwinIds,
   matchesView,
   NO_SELECTS,
-  PACK_OFF_TEXT,
   ruleName,
   sortRules,
+  twinPack,
   type ListSelects,
 } from "@/components/rules/rule-inbox";
 import { GroupToggle, ViewSelects } from "@/components/rules/ViewSelects";
@@ -72,7 +74,17 @@ export function RuleSetMatrix({
   const options = suggestions(known, []);
   // Only the rows shown are filtered. The drafts hold every set's rule ids, so a hidden rule keeps its ticks and a
   // save sends them unchanged.
-  const shownRules = sortRules(rules).filter((rule) => matchesView(rule, query, selects));
+  // A pack twin of a built-in rule is hidden unless it is on or a set other than default holds it, saved or in the
+  // draft (so a row does not vanish when it is unticked before saving).
+  const twins = findTwins(rules);
+  const hiddenTwins = hiddenTwinIds(
+    twins,
+    columns
+      .filter((c) => !(c.base !== null && isDefault(c.base)))
+      .flatMap((c) => [c.draft.ruleIds, ...(c.base !== null ? [c.base.rule_ids] : [])]),
+  );
+  const ctx = { twins, sets: null };
+  const shownRules = sortRules(rules).filter((rule) => !hiddenTwins.has(rule.id) && matchesView(rule, query, selects, ctx));
   const groups = groupRules(shownRules, {});
   const filtering = query.trim() !== "" || selects.country !== "" || selects.group !== "";
   const folded = effectiveFolded(storedFolded, filtering);
@@ -116,6 +128,11 @@ export function RuleSetMatrix({
         />
         <ViewSelects rules={rules} value={selects} onChange={setSelects} />
       </div>
+      {rules.some(isPackRule) && (
+        <p className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
+          Pack rules that are off are used only in the rule sets that include them.
+        </p>
+      )}
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">Which rules protect the clients of each rule set</caption>
         <thead>
@@ -295,15 +312,13 @@ export function RuleSetMatrix({
                   <span className="min-w-0 max-w-full truncate font-medium" title={ruleName(rule)}>{ruleName(rule)}</span>
                   <code className="font-mono text-xs text-muted-foreground">{rule.label}</code>
                   <Badge className="shrink-0" variant={rule.kind === "builtin" ? "outline" : "violet"}>
-                    {isPackRule(rule) ? rule.pack : KIND_TEXT[rule.kind]}
+                    {isPackRule(rule) ? rule.pack : (twinPack(rule, twins) ?? KIND_TEXT[rule.kind])}
                   </Badge>
                   {rule.retired === true && <Badge variant="outline">retired</Badge>}
                 </div>
                 {rule.retired === true ? (
                   <p className="text-xs text-muted-foreground">Retired: no longer in any pack, never used.</p>
-                ) : isPackRule(rule) ? (
-                  !rule.enabled && <p className="text-xs text-muted-foreground">{PACK_OFF_TEXT}</p>
-                ) : (
+                ) : isPackRule(rule) ? null : (
                   !rule.enabled && <p className="text-xs text-muted-foreground">Disabled: not used until enabled on Rules.</p>
                 )}
               </th>

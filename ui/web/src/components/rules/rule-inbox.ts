@@ -14,15 +14,67 @@ export function sortRules(rules: Rule[]): Rule[] {
   return [...rules].sort((a, b) => RANK[a.kind] - RANK[b.kind] || a.id - b.id);
 }
 
-export type RuleFilter = "all" | "custom" | "builtin" | "packs" | "disabled";
+export type RuleFilter = "all" | "active" | "custom" | "builtin" | "packs" | "off";
 
 export const RULE_FILTERS: { id: RuleFilter; label: string }[] = [
   { id: "all", label: "All" },
+  { id: "active", label: "Active" },
   { id: "custom", label: "Custom" },
   { id: "builtin", label: "Built-in" },
   { id: "packs", label: "Packs" },
-  { id: "disabled", label: "Disabled" },
+  { id: "off", label: "Off" },
 ];
+
+// Built-in rule id to its twin: the pack rule whose list name equals the built-in's name (fi.hetu and Personal ID (FI)).
+// The built-in is the one the lists show; its twin is hidden unless it is in use.
+export type Twins = ReadonlyMap<number, Rule>;
+
+export const NO_TWINS: Twins = new Map<number, Rule>();
+
+// Derived from the data: a non-pack built-in rule is paired with the first pack rule that has its name as list name.
+export function findTwins(rules: readonly Rule[]): Twins {
+  const twins = new Map<number, Rule>();
+  for (const pack of rules) {
+    if (!isPackRule(pack) || !pack.display_name) continue;
+    const builtin = rules.find((r) => r.kind === "builtin" && !isPackRule(r) && r.name === pack.display_name);
+    if (builtin !== undefined && !twins.has(builtin.id)) twins.set(builtin.id, pack);
+  }
+  return twins;
+}
+
+// The ids of the twins to hide: those that are off and in no rule set other than default. `memberships` lists the rule
+// ids of every such set (empty while the rule sets are not loaded, so an off twin is hidden).
+export function hiddenTwinIds(twins: Twins, memberships: readonly (readonly number[])[]): Set<number> {
+  const hidden = new Set<number>();
+  for (const twin of twins.values()) {
+    if (!twin.enabled && !memberships.some((ids) => ids.includes(twin.id))) hidden.add(twin.id);
+  }
+  return hidden;
+}
+
+// The rule ids of every set other than default.
+export function setMemberships(sets: readonly Pick<RuleSet, "name" | "rule_ids">[] | null): number[][] {
+  return (sets ?? []).filter((s) => s.name !== DEFAULT_SET).map((s) => s.rule_ids);
+}
+
+// What the lists need besides the rule itself: the twins and the rule sets (for the status words).
+export interface ViewContext {
+  twins: Twins;
+  sets: readonly Pick<RuleSet, "name" | "rule_ids">[] | null;
+}
+
+export const NO_CONTEXT: ViewContext = { twins: NO_TWINS, sets: null };
+
+// The pack id a built-in rule shows as its badge: the twin's pack, null for a rule without a twin.
+export function twinPack(rule: Pick<Rule, "id">, twins: Twins): string | null {
+  return twins.get(rule.id)?.pack ?? null;
+}
+
+// The built-in rule a link to a hidden twin (?rule=<id>) selects instead.
+export function builtinOfTwin(twins: Twins, id: number): number | null {
+  for (const [builtinId, twin] of twins) if (twin.id === id) return builtinId;
+  return null;
+}
 
 // The name the lists show: the pack spec's list name when it has one, else the rule's own name.
 export function ruleName(rule: Pick<Rule, "name" | "display_name">): string {
@@ -57,25 +109,43 @@ export const NO_SELECTS: ListSelects = { country: "", group: "" };
 
 // True when a rule matches the Country and Group selects and the search text (any case): display name, title, spec id
 // (the `name` of a pack rule), label, pattern or country code.
-export function matchesView(rule: Rule, query: string, selects: ListSelects = NO_SELECTS): boolean {
+// A built-in rule is also found by its twin's spec id, title and pack id.
+export function matchesView(
+  rule: Rule,
+  query: string,
+  selects: ListSelects = NO_SELECTS,
+  ctx: ViewContext = NO_CONTEXT,
+): boolean {
   if (selects.country !== "" && ruleCountry(rule) !== selects.country) return false;
   if (selects.group !== "" && groupOfRule(rule) !== selects.group) return false;
   const needle = query.trim().toLowerCase();
   if (needle === "") return true;
-  return [ruleName(rule), rule.name, rule.title, rule.label, rule.pattern, ruleCountry(rule)].some(
+  const twin = ctx.twins.get(rule.id);
+  return [ruleName(rule), rule.name, rule.title, rule.label, rule.pattern, ruleCountry(rule), twin?.name, twin?.title, twin?.pack].some(
     (text) => typeof text === "string" && text.toLowerCase().includes(needle),
   );
 }
 
 // Keeps the rules that pass the chip, the selects and the search text. The input order is kept, so pass rules already
-// sorted. "Built-in" is the built-in detectors without the pack rules; "Packs" is the pack rules.
-export function filterRules(rules: Rule[], filter: RuleFilter, query: string, selects: ListSelects = NO_SELECTS): Rule[] {
+// sorted. "Built-in" is the built-in detectors without the pack rules and without those that have a twin; "Packs" is
+// the pack rules and those built-ins. "Active" and "Off" go by the status word (`ruleStatus`).
+export function filterRules(
+  rules: Rule[],
+  filter: RuleFilter,
+  query: string,
+  selects: ListSelects = NO_SELECTS,
+  ctx: ViewContext = NO_CONTEXT,
+): Rule[] {
   return rules.filter((rule) => {
+    const inPack = isPackRule(rule) || ctx.twins.has(rule.id);
     if (filter === "custom" && rule.kind === "builtin") return false;
-    if (filter === "builtin" && (rule.kind !== "builtin" || isPackRule(rule))) return false;
-    if (filter === "packs" && !isPackRule(rule)) return false;
-    if (filter === "disabled" && rule.enabled) return false;
-    return matchesView(rule, query, selects);
+    if (filter === "builtin" && (rule.kind !== "builtin" || inPack)) return false;
+    if (filter === "packs" && !inPack) return false;
+    if (filter === "active" || filter === "off") {
+      const word = ruleStatus(rule, ctx.sets).text;
+      if ((filter === "active") !== (word === "On" || word === "In sets")) return false;
+    }
+    return matchesView(rule, query, selects, ctx);
   });
 }
 

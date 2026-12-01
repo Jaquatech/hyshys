@@ -9,11 +9,17 @@ import { CustomRuleEditor } from "@/components/rules/CustomRuleEditor";
 import { RuleBuilder } from "@/components/rules/RuleBuilder";
 import { RuleListPane } from "@/components/rules/RuleListPane";
 import {
+  builtinOfTwin,
   filterRules,
+  findTwins,
+  hiddenTwinIds,
   NO_SELECTS,
+  NO_TWINS,
   parseRuleId,
   ruleName,
+  setMemberships,
   sortRules,
+  twinPack,
   type ListSelects,
   type RuleFilter,
 } from "@/components/rules/rule-inbox";
@@ -93,15 +99,20 @@ export function RulesInbox() {
   }, [loadRules, loadBuiltins]);
 
   // Grouped as the list shows them, so the default selection and the arrow keys follow what is on screen.
-  const sorted = rules === null ? [] : displayOrder(sortRules(rules));
-  const visible = filterRules(sorted, filter, query, selects);
+  // A pack twin of a built-in rule is hidden unless it is in use; it is left out of everything below.
+  const twins = rules === null ? NO_TWINS : findTwins(rules);
+  const hiddenTwins = hiddenTwinIds(twins, setMemberships(ruleSets));
+  const sorted = rules === null ? [] : displayOrder(sortRules(rules.filter((r) => !hiddenTwins.has(r.id))));
+  const visible = filterRules(sorted, filter, query, selects, { twins, sets: ruleSets });
   // A search or a filter shows its matches even inside a folded group.
   const filtering = query.trim() !== "" || filter !== "all" || selects.country !== "" || selects.group !== "";
   const folded = effectiveFolded(storedFolded, filtering);
   // The rows on screen, for the arrow keys: rows in a folded group are skipped.
   const navigable = visible.filter((r) => !folded.has(groupOfRule(r)));
   // The rule named in the URL, or the first rule when the URL names none (or a rule that no longer exists).
-  const requestedId = parseRuleId(searchParams.get("rule"));
+  // A link to a hidden twin selects the built-in rule instead.
+  const linkedId = parseRuleId(searchParams.get("rule"));
+  const requestedId = linkedId !== null && hiddenTwins.has(linkedId) ? builtinOfTwin(twins, linkedId) : linkedId;
   const selected = sorted.find((r) => r.id === requestedId) ?? sorted[0] ?? null;
 
   // Changes the selection. The unsaved flag and the notice belong to the old rule, so both are cleared.
@@ -289,6 +300,7 @@ export function RulesInbox() {
         key={selected.id}
         rule={selected}
         allRules={rules ?? []}
+        twinPack={twinPack(selected, twins)}
         builtins={builtins}
         builtinsError={builtinsError}
         onToggle={(rule, enabled) => void toggle(rule, enabled)}
@@ -345,6 +357,7 @@ export function RulesInbox() {
           rules={visible}
           allRules={rules ?? []}
           ruleSets={ruleSets}
+          twins={twins}
           selectedId={selected?.id ?? null}
           query={query}
           onQueryChange={setQuery}
