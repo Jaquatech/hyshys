@@ -113,7 +113,8 @@ The Rules page lists the rules by group: People and contact, Network, Secrets, M
 rule's label; a pack rule with an unlisted label by its category). Rules have short list names (`Email`, `Payment card`,
 `VAT (FI)`); a pack rule's detail pane also shows the full title and the spec id. A Country select (the countries present,
 `EU` for the EU-wide pack rules; the built-in HETU and Y-tunnus rules count as FI), a Group select, the chips (All, Active,
-Custom, Built-in, Packs, Off) and the search (name, title, spec id, label, pattern, country code) combine. Active is the
+Custom, Built-in, Packs, Post, Off; Post shows the rules that run after the pre rules, marked with a "Post" badge; a
+custom rule's stage is chosen in its editor) and the search (name, title, spec id, label, pattern, country code) combine. Active is the
 rows that say On or In sets; Off is the rows that say Off or Retired. Inside a group the rows are sorted by name (display
 only; matching priority is unchanged). A built-in rule that has a pack twin (the pack rule with the same list name, today
 the Finnish HETU and Y-tunnus) shows the pack id as its badge, is listed under Packs and found by the twin's spec id; the

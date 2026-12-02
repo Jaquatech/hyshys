@@ -14,7 +14,7 @@ export function sortRules(rules: Rule[]): Rule[] {
   return [...rules].sort((a, b) => RANK[a.kind] - RANK[b.kind] || a.id - b.id);
 }
 
-export type RuleFilter = "all" | "active" | "custom" | "builtin" | "packs" | "off";
+export type RuleFilter = "all" | "active" | "custom" | "builtin" | "packs" | "post" | "off";
 
 export const RULE_FILTERS: { id: RuleFilter; label: string }[] = [
   { id: "all", label: "All" },
@@ -22,6 +22,7 @@ export const RULE_FILTERS: { id: RuleFilter; label: string }[] = [
   { id: "custom", label: "Custom" },
   { id: "builtin", label: "Built-in" },
   { id: "packs", label: "Packs" },
+  { id: "post", label: "Post" },
   { id: "off", label: "Off" },
 ];
 
@@ -141,6 +142,7 @@ export function filterRules(
     if (filter === "custom" && rule.kind === "builtin") return false;
     if (filter === "builtin" && (rule.kind !== "builtin" || inPack)) return false;
     if (filter === "packs" && !inPack) return false;
+    if (filter === "post" && rule.stage !== "post") return false;
     if (filter === "active" || filter === "off") {
       const word = ruleStatus(rule, ctx.sets).text;
       if ((filter === "active") !== (word === "On" || word === "In sets")) return false;
