@@ -16,6 +16,8 @@ type Def struct {
 	Kind    string
 	Pattern string
 	Label   string
+	// Stage is "", "pre" or "post"; "" and "pre" mean the same. A built-in keeps the stage it declares.
+	Stage string
 }
 
 // maxKeywordPattern is the longest keyword pattern (all phrases, one per line), in bytes.
@@ -50,6 +52,23 @@ func IsBuiltinName(name string) bool {
 }
 
 func buildOne(def Def) (Rule, error) {
+	var stage Stage
+	switch def.Stage {
+	case "", "pre":
+	case "post":
+		stage = StagePost
+	default:
+		return Rule{}, fmt.Errorf("unknown stage")
+	}
+	r, err := buildKind(def)
+	if err != nil || def.Kind == "builtin" {
+		return r, err
+	}
+	r.Stage = stage
+	return r, nil
+}
+
+func buildKind(def Def) (Rule, error) {
 	switch def.Kind {
 	case "builtin":
 		for _, b := range Builtin() {
