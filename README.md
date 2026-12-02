@@ -159,6 +159,13 @@ The Traffic page of the admin UI (`/traffic`) shows what the proxy is doing: a b
     through unchanged. An `error` event in a 200 stream reaches the client unchanged and is logged as `upstream_5xx`.
   - Errors use the Anthropic shape: `{"type":"error","error":{"type":...,"message":...}}`.
 
+### Rule stages
+
+Every rule has a stage: `pre` (the default) or `post`. The pre rules run first, in priority order, and an earlier rule
+wins an overlap. Then the post rules run one after another; each one sees the matches accepted so far, and a post rule
+never replaces a pre match, whatever its place in the list. A post candidate still goes through the rule's checks, the
+allow list and the overlap check. No rule is post yet; the stage is the base for later rules that need the pre matches.
+
 ### Rule sets
 
 A rule set decides which rules clean a client's prompts; clients are matched by their exact name. The set named `default`

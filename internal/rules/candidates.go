@@ -29,11 +29,23 @@ type ruleResult struct {
 // It is the same set a full scan gives; for a large text and a rule with an Anchor it only searches
 // the windows around the anchors.
 func (r Rule) candidates(text string) ruleResult {
+	return r.candidatesAfter(text, nil)
+}
+
+// candidatesAfter is candidates for a rule that may be post: accepted is what the earlier rules matched. A post rule
+// always searches the whole text (no windows).
+func (r Rule) candidatesAfter(text string, accepted []Match) ruleResult {
 	if !r.mayMatch(text) {
 		return ruleResult{}
 	}
 	var spans [][]int
-	if r.Anchor != 0 && r.Group == 0 && r.Class != nil && len(text) >= largeTextSize {
+	if r.Stage == StagePost {
+		if r.FinderPost != nil {
+			spans = r.FinderPost(text, accepted)
+		} else {
+			spans = r.spans(text)
+		}
+	} else if r.Anchor != 0 && r.Group == 0 && r.Class != nil && len(text) >= largeTextSize {
 		spans = r.windowSpans(text)
 	} else if r.Windows != nil && r.Anchor == 0 && r.Group == 0 && r.Finder == nil && len(text) >= largeTextSize {
 		spans = r.Windows.Spans(r.Re, text)

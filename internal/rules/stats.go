@@ -19,13 +19,13 @@ type RuleStat struct {
 
 // FindDetailed is Find with one RuleStat per rule, in rule order. The matches are the same as Find's.
 func FindDetailed(text string, rs []Rule) ([]Match, []RuleStat) {
-	matches := make([]Match, 0)
+	matches, runs := findStaged(text, rs)
 	stats := make([]RuleStat, 0, len(rs))
-	for i, res := range findCandidates(text, rs) {
+	for i, run := range runs {
 		r := rs[i]
-		began := time.Now()
-		st := RuleStat{Name: r.Name, Label: r.Label, ContextRejected: res.rejected}
-		matches, st.Candidates, st.Accepted = addRule(matches, r, text, res.cands)
+		res := run.res
+		st := RuleStat{Name: r.Name, Label: r.Label, ContextRejected: res.rejected,
+			Candidates: run.candidates, Accepted: run.accepted, Duration: run.took}
 		if len(res.needs) > 0 {
 			kw := r.needKeywords()
 			if len(kw) > maxNeeds {
@@ -35,7 +35,6 @@ func FindDetailed(text string, rs []Rule) ([]Match, []RuleStat) {
 				st.Needs = append(st.Needs, NeedContext{Start: sp[0], End: sp[1], Keywords: kw})
 			}
 		}
-		st.Duration = res.took + time.Since(began)
 		stats = append(stats, st)
 	}
 	return matches, stats

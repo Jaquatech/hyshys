@@ -7,6 +7,7 @@ import (
 	"regexp/syntax"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Rule is one detector. Keep is an optional extra filter; nil keeps every match.
@@ -51,7 +52,23 @@ type Rule struct {
 	// needed. It is called from the concurrent search of large texts, so it must not change shared state. Nil for
 	// built-in and database rules.
 	Context func(text string, start, end int) (ok bool, why Why)
+
+	// Stage is StagePre (the zero value) or StagePost. A post rule runs after every pre rule has finished and loses
+	// every overlap to a pre match (see Find).
+	Stage Stage
+	// FinderPost, when set on a post rule, finds the candidate spans instead of Re or Finder. It gets the matches
+	// accepted so far (sorted by Start); the spans are byte offsets, ascending and not overlapping, like Finder's.
+	// A post rule gets the whole text (no window search), so it must be linear in the text.
+	FinderPost func(text string, accepted []Match) [][]int
 }
+
+// Stage says when a rule runs: pre (the default) or post.
+type Stage string
+
+const (
+	StagePre  Stage = ""
+	StagePost Stage = "post"
+)
 
 // Why says what made a candidate acceptable. Tier is "T1" (a keyword near the value), "T2" (a field name from the
 // structure of the text: JSON key, key=value, tag, table header). Keyword is the keyword as written in the spec;
@@ -323,12 +340,61 @@ func Builtin() []Rule {
 
 // Find applies rules in order and returns the accepted matches sorted by Start.
 // A match is accepted only if it does not overlap an already accepted match.
+// Pre rules run first, in the order given (concurrently for a large text); then the post rules, one after another in
+// the order given, each seeing the matches accepted so far. A pre rule wins an overlap over a post rule whatever the
+// slice order.
 func Find(text string, rules []Rule) []Match {
-	matches := make([]Match, 0)
-	for i, res := range findCandidates(text, rules) {
-		matches, _, _ = addRule(matches, rules[i], text, res.cands)
-	}
+	matches, _ := findStaged(text, rules)
 	return matches
+}
+
+// ruleRun is what one rule did in findStaged.
+type ruleRun struct {
+	res        ruleResult
+	candidates int
+	accepted   int
+	took       time.Duration // candidate search plus merge
+}
+
+// findStaged runs the pre rules, then the post rules, and returns the matches and one ruleRun per rule in the order
+// of rs.
+func findStaged(text string, rs []Rule) ([]Match, []ruleRun) {
+	runs := make([]ruleRun, len(rs))
+	matches := make([]Match, 0)
+	var pre, post []int
+	for i, r := range rs {
+		if r.Stage == StagePost {
+			post = append(post, i)
+		} else {
+			pre = append(pre, i)
+		}
+	}
+	preRules := rs
+	if len(post) > 0 {
+		preRules = make([]Rule, len(pre))
+		for k, i := range pre {
+			preRules[k] = rs[i]
+		}
+	}
+	for k, res := range findCandidates(text, preRules) {
+		i := k
+		if len(post) > 0 {
+			i = pre[k]
+		}
+		began := time.Now()
+		run := ruleRun{res: res}
+		matches, run.candidates, run.accepted = addRule(matches, rs[i], text, res.cands)
+		run.took = res.took + time.Since(began)
+		runs[i] = run
+	}
+	for _, i := range post {
+		began := time.Now()
+		run := ruleRun{res: rs[i].candidatesAfter(text, matches)}
+		matches, run.candidates, run.accepted = addRule(matches, rs[i], text, run.res.cands)
+		run.took = time.Since(began)
+		runs[i] = run
+	}
+	return matches, runs
 }
 
 // addRule merges the accepted candidates (from Rule.candidates, so regex and Keep already ran) into accepted, which must be
