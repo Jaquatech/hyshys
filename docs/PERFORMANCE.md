@@ -103,6 +103,15 @@ widened from each anchor over bytes that can be part of a match, so a match neve
 equals a full scan (see `windowSpans`). The race detector needs cgo and a C compiler, which this machine does not have;
 run `go test -race ./internal/rules` where one is available.
 
+## Unknown-secret post rules (st03)
+
+`go test ./internal/rules -run XXX -bench SecretUnknown` runs `secret_unknown` (strict) and `secret_unknown_any` (loose)
+alone on 1 MB of multilingual prose with no secrets (`BenchmarkSecretUnknown1MB`, `BenchmarkSecretUnknownAny1MB`;
+the prose is dense in words of 12 or more letters, so it is a hard case). On the i7-14700KF: strict about 20.5 ms
+(3 allocations), loose about 53 ms (about 315,000 allocations, almost all inside the tokenizer). Both are a little over
+the targets of 20 ms and 40 ms; the 2.0 threshold was not tuned to fit. The strict rule checks the key word before it
+tokenizes, so its cost is the scan and the key word lookup; the loose rule tokenizes every candidate.
+
 ## Findings
 
 - **Dense PII is linear now.** The quadratic `overlaps` scan is gone. Each rule now merges its accepted

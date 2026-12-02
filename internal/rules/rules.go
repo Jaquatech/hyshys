@@ -335,6 +335,8 @@ func Builtin() []Rule {
 			Prefilter: prefilterPhone,
 			Keep:      keepPhone,
 		},
+		secretUnknownRule(),
+		secretUnknownAnyRule(),
 	}
 }
 

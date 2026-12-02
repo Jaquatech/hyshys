@@ -30,7 +30,7 @@ func randomLargeText(rng *rand.Rand) string {
 
 func TestFindMatchesReferenceLarge(t *testing.T) {
 	rng := rand.New(rand.NewSource(2))
-	rules := Builtin()
+	rules := preBuiltin() // findReference knows no post rules
 	for i := 0; i < 200; i++ {
 		text := randomLargeText(rng)
 		want, wantStats := findReference(text, rules)

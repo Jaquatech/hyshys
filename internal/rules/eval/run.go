@@ -50,11 +50,12 @@ func ProfileByName(name string, packs []spec.Pack) (Profile, error) {
 	return p, nil
 }
 
-// builtinsEnabled are the built-in rules the proxy seeds as enabled: all but name and org.
+// builtinsEnabled are the built-in rules the proxy seeds as enabled: all but name, org and the two unknown-secret
+// post rules (st03).
 func builtinsEnabled() []rules.Rule {
 	var out []rules.Rule
 	for _, r := range rules.Builtin() {
-		if r.Name == "name" || r.Name == "org" {
+		if r.Name == "name" || r.Name == "org" || r.Name == "secret_unknown" || r.Name == "secret_unknown_any" {
 			continue
 		}
 		out = append(out, r)

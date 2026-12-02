@@ -39,6 +39,8 @@ func TestListRulesSeedsBuiltins(t *testing.T) {
 		{ID: 12, Name: "Phone", Kind: "builtin", Pattern: "phone", Label: "PHONE", Enabled: true},
 		{ID: 13, Name: "Person name", Kind: "builtin", Pattern: "name", Label: "NAME", Enabled: false},
 		{ID: 14, Name: "Organization", Kind: "builtin", Pattern: "org", Label: "ORG", Enabled: false},
+		{ID: 15, Name: "Unknown secret (key word)", Kind: "builtin", Pattern: "secret_unknown", Label: "SECRET", Enabled: false},
+		{ID: 16, Name: "Unknown secret (any)", Kind: "builtin", Pattern: "secret_unknown_any", Label: "SECRET", Enabled: false},
 	}
 	for i := range want {
 		want[i].Stage = "pre" // the column default
@@ -128,7 +130,7 @@ func TestOpenAddsMissingBuiltinsToOldDatabase(t *testing.T) {
 	}
 	// The others are appended in seed order; name and org are created disabled.
 	for _, r := range got {
-		if (r.Pattern == "name" || r.Pattern == "org") && r.Enabled {
+		if (r.Pattern == "name" || r.Pattern == "org" || r.Pattern == "secret_unknown" || r.Pattern == "secret_unknown_any") && r.Enabled {
 			t.Fatalf("%s must be seeded disabled: %+v", r.Pattern, r)
 		}
 	}
@@ -137,7 +139,7 @@ func TestOpenAddsMissingBuiltinsToOldDatabase(t *testing.T) {
 		patterns = append(patterns, r.Pattern)
 	}
 	wantPatterns := []string{"email", "ipv4", "phone", "private_key", "jwt", "api_key", "aws_key",
-		"secret_assign", "iban", "card", "hetu", "ytunnus", "name", "org"}
+		"secret_assign", "iban", "card", "hetu", "ytunnus", "name", "org", "secret_unknown", "secret_unknown_any"}
 	if !reflect.DeepEqual(patterns, wantPatterns) {
 		t.Fatalf("patterns = %v, want %v", patterns, wantPatterns)
 	}

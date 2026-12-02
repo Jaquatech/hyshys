@@ -135,6 +135,21 @@ Two built-in rules find names with word lists and patterns, and are **off until 
 - `org` (label `ORG`): one to four capitalised words followed by a legal-form suffix such as Oy, Ab, Ltd, Inc or GmbH
   (`Softico Oy`, `Acme Holdings Ltd`). The match includes the suffix.
 
+Two built-in **post** rules find secrets in formats no pattern rule knows. A random string needs many tokens for its
+length, so a string of 12 or more characters (`A-Za-z0-9+/_-.`) with fewer than 2 characters per token under the
+`o200k_base` tokenizer (embedded vocabulary, no network) is flagged as `SECRET`. Both are **off until you enable them**:
+
+- `secret_unknown` ("Unknown secret (key word)", strict): also needs a key word (key, secret, token, password, bearer,
+  and their Finnish, German, French, Spanish, Italian, Dutch, Polish, Swedish, Portuguese, Czech and Hungarian
+  counterparts; the list is `internal/rules/data/secret_cues.txt`) within 40 bytes before the string.
+- `secret_unknown_any` ("Unknown secret (any)", loose): no key word needed, so it flags more, and more wrongly.
+
+Both skip a UUID, a placeholder such as `<EMAIL_1>`, anything an earlier rule already matched (a key found by `api_key`
+is not examined again) and the allow list, and a 40 or 64 character hex string (a git SHA, a SHA-256) unless a key word
+stands right before it. Both also flag base64 of at least 16 bytes that decodes to mostly readable text. Only the string
+itself is replaced. Known limits: weak passwords (`Summer2024`) and names are not found, a hash next to the word `key`
+is flagged, and the loose rule flags any random-looking string, such as an identifier or a long token in a log line.
+
 Deny list: a `keyword` rule may hold many phrases, one per line (tick "Keep as one rule" in the New rule form, so a
 customer list can be pasted). Each phrase matches case-insensitively on word boundaries.
 
