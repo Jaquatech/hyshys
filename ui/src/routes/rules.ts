@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { DatabaseSync } from "node:sqlite";
 import { badRequest, notFound, objectBody, parseId, readString } from "../http.js";
-import { ruleColumns } from "../pack-columns.js";
+import { hasStageColumn, ruleColumns } from "../pack-columns.js";
 import { readHours } from "./stats.js";
 
 interface RuleRow {
@@ -17,11 +17,12 @@ interface RuleRow {
   display_name: string | null; // pack rule: list name from the spec; '' or NULL when none
   title: string | null; // pack rule: the spec's English title
   category: string | null; // pack rule: the spec's category (NATIONAL_ID, VAT ...)
+  stage: string; // "pre" or "post"
 }
 
 const LABEL_RE = /^[A-Z][A-Z0-9_]{0,23}$/;
 const UNSUPPORTED = "pattern uses syntax the proxy engine does not support";
-const EDITABLE = ["name", "pattern", "label", "enabled"];
+const EDITABLE = ["name", "pattern", "label", "enabled", "stage"];
 
 const toRule = (r: RuleRow) => ({
   id: r.id,
@@ -36,6 +37,7 @@ const toRule = (r: RuleRow) => ({
   display_name: r.display_name || null,
   title: r.title || null,
   category: r.category || null,
+  stage: r.stage === "post" ? "post" : "pre",
 });
 
 export function validateName(v: unknown): string {
@@ -50,6 +52,18 @@ export function validateLabel(v: unknown): string {
     throw badRequest("label must start with A-Z and use only A-Z, 0-9, _ (max 24 characters)");
   }
   return v;
+}
+
+export function validateStage(v: unknown): "pre" | "post" {
+  if (v !== "pre" && v !== "post") throw badRequest("stage must be pre or post");
+  return v;
+}
+
+// An older database has no stage column until the proxy has migrated it; "post" cannot be stored before that.
+function requireStageColumn(db: DatabaseSync, stage: string): void {
+  if (stage === "post" && !hasStageColumn(db)) {
+    throw badRequest("the database has no stage column yet: start the proxy once so it can migrate, then retry");
+  }
 }
 
 export function validateEnabled(v: unknown): boolean {
@@ -200,7 +214,13 @@ export function registerRules(app: FastifyInstance, db: DatabaseSync): void {
     const label = validateLabel(body.label);
     const pattern = validatePattern(body.kind, body.pattern);
     const enabled = body.enabled === undefined ? true : validateEnabled(body.enabled);
-    const result = insert.run(name, body.kind, pattern, label, enabled ? 1 : 0);
+    const stage = body.stage === undefined ? "pre" : validateStage(body.stage);
+    requireStageColumn(db, stage);
+    const result = hasStageColumn(db)
+      ? db
+          .prepare("INSERT INTO rules (name, kind, pattern, label, enabled, stage) VALUES (?, ?, ?, ?, ?, ?)")
+          .run(name, body.kind, pattern, label, enabled ? 1 : 0, stage)
+      : insert.run(name, body.kind, pattern, label, enabled ? 1 : 0);
     reply.code(201);
     return toRule(get(Number(result.lastInsertRowid)));
   });
@@ -215,9 +235,16 @@ export function registerRules(app: FastifyInstance, db: DatabaseSync): void {
     }
 
     const row = get(id);
-    if (row.kind === "builtin" && fields.some((f) => f !== "enabled")) {
+    const stage = Object.hasOwn(body, "stage") ? validateStage(body.stage) : null;
+    // A built-in or pack rule keeps the engine's stage: sending the value it already has is accepted.
+    if (row.kind === "builtin" && stage !== null && stage !== row.stage) {
+      throw badRequest("stage of this rule cannot be changed");
+    }
+    if (row.kind === "builtin" && fields.some((f) => f !== "enabled" && f !== "stage")) {
       throw badRequest("built-in rules can only be enabled or disabled");
     }
+    const writeStage = row.kind === "builtin" ? null : stage;
+    if (writeStage !== null) requireStageColumn(db, writeStage);
 
     const name = Object.hasOwn(body, "name") ? validateName(body.name) : null;
     const pattern = Object.hasOwn(body, "pattern") ? validatePattern(row.kind, body.pattern) : null;
@@ -226,6 +253,9 @@ export function registerRules(app: FastifyInstance, db: DatabaseSync): void {
     if (enabled === 1 && row.retired === 1) throw badRequest("a retired pack rule cannot be switched on");
 
     update.run(name, pattern, label, enabled, id);
+    if (writeStage !== null && writeStage !== row.stage && hasStageColumn(db)) {
+      db.prepare("UPDATE rules SET stage = ? WHERE id = ?").run(writeStage, id);
+    }
     return toRule(get(id));
   });
 

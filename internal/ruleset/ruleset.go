@@ -154,7 +154,7 @@ func (s *Set) refresh(force bool) (bool, error) {
 		}
 	}
 	for _, r := range enabledByPriority(userRows) {
-		compiled, buildErrs := rules.Build([]rules.Def{{Name: r.Name, Kind: r.Kind, Pattern: r.Pattern, Label: r.Label}})
+		compiled, buildErrs := rules.Build([]rules.Def{{Name: r.Name, Kind: r.Kind, Pattern: r.Pattern, Label: r.Label, Stage: r.Stage}})
 		for _, e := range buildErrs {
 			msgs = append(msgs, e.Error())
 		}

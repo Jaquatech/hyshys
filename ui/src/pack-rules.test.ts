@@ -94,7 +94,7 @@ test("the admin API works on a database the proxy has not migrated yet", () =>
       assert.equal((await createSet(app, { name: "small", rule_ids: [1] })).statusCode, 201);
     },
     (db) => {
-      for (const c of ["pack_id", "spec_id", "country", "category", "confidence", "retired", "display_name", "title"]) {
+      for (const c of ["pack_id", "spec_id", "country", "category", "confidence", "retired", "display_name", "title", "stage"]) {
         db.exec(`ALTER TABLE rules DROP COLUMN ${c}`);
       }
     },
@@ -133,3 +133,63 @@ test("a rule set takes a pack rule but refuses a retired rule it does not alread
     assert.equal(keep.statusCode, 200);
     assert.equal((await createSet(app, { name: "other", rule_ids: [old] })).statusCode, 400);
   }, withPackRows));
+
+// Rule stage (st02a)
+const customRule = { name: "Ticket", kind: "regex", pattern: "TCK-[0-9]+", label: "TICKET" };
+
+test("stage round trip on a custom regex rule: default pre, post, read back, pre again", () =>
+  withEnv(async ({ app }) => {
+    const created = await app.inject({ method: "POST", url: "/api/rules", payload: customRule });
+    assert.equal(created.statusCode, 201);
+    assert.equal(created.json().stage, "pre");
+    const id = created.json().id;
+    const post = await app.inject({ method: "PUT", url: `/api/rules/${id}`, payload: { stage: "post" } });
+    assert.equal(post.statusCode, 200);
+    assert.equal(post.json().stage, "post");
+    const list = (await app.inject({ method: "GET", url: "/api/rules" })).json() as Record<string, unknown>[];
+    assert.equal(list.find((r) => r.id === id)!.stage, "post");
+    const back = await app.inject({ method: "PUT", url: `/api/rules/${id}`, payload: { stage: "pre" } });
+    assert.equal(back.json().stage, "pre");
+    const direct = await app.inject({ method: "POST", url: "/api/rules", payload: { ...customRule, name: "T2", stage: "post" } });
+    assert.equal(direct.json().stage, "post");
+    const kw = await app.inject({
+      method: "POST",
+      url: "/api/rules",
+      payload: { name: "K", kind: "keyword", pattern: "Acme", label: "ORG", stage: "post" },
+    });
+    assert.equal(kw.json().stage, "post");
+  }));
+
+test("stage of a built-in or pack rule cannot be changed; same value is accepted; bad value is 400", () =>
+  withEnv(async ({ app, db }) => {
+    const email = idOf(db, "Email address");
+    const alv = idOf(db, "fi.alv");
+    for (const id of [email, alv]) {
+      const res = await app.inject({ method: "PUT", url: `/api/rules/${id}`, payload: { stage: "post" } });
+      assert.equal(res.statusCode, 400);
+      assert.match(JSON.stringify(res.json()), /stage of this rule cannot be changed/);
+      const same = await app.inject({ method: "PUT", url: `/api/rules/${id}`, payload: { stage: "pre" } });
+      assert.equal(same.statusCode, 200);
+      assert.equal(same.json().stage, "pre");
+    }
+    const bad = await app.inject({ method: "PUT", url: `/api/rules/${email}`, payload: { stage: "late" } });
+    assert.equal(bad.statusCode, 400);
+    const badPost = await app.inject({ method: "POST", url: "/api/rules", payload: { ...customRule, stage: "late" } });
+    assert.equal(badPost.statusCode, 400);
+    assert.match(JSON.stringify(badPost.json()), /stage must be pre or post/);
+  }, withPackRows));
+
+test("without the stage column rules report pre and post is refused", () =>
+  withEnv(
+    async ({ app }) => {
+      const list = (await app.inject({ method: "GET", url: "/api/rules" })).json() as Record<string, unknown>[];
+      assert.ok(list.every((r) => r.stage === "pre"));
+      const post = await app.inject({ method: "POST", url: "/api/rules", payload: { ...customRule, stage: "post" } });
+      assert.equal(post.statusCode, 400);
+      const pre = await app.inject({ method: "POST", url: "/api/rules", payload: { ...customRule, stage: "pre" } });
+      assert.equal(pre.statusCode, 201);
+      const put = await app.inject({ method: "PUT", url: `/api/rules/${pre.json().id}`, payload: { stage: "post" } });
+      assert.equal(put.statusCode, 400);
+    },
+    (db) => db.exec("ALTER TABLE rules DROP COLUMN stage"),
+  ));

@@ -40,6 +40,9 @@ func TestListRulesSeedsBuiltins(t *testing.T) {
 		{ID: 13, Name: "Person name", Kind: "builtin", Pattern: "name", Label: "NAME", Enabled: false},
 		{ID: 14, Name: "Organization", Kind: "builtin", Pattern: "org", Label: "ORG", Enabled: false},
 	}
+	for i := range want {
+		want[i].Stage = "pre" // the column default
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ListRules() = %+v, want %+v", got, want)
 	}
@@ -157,7 +160,7 @@ func TestListRulesReturnsCustomRowAfterBuiltins(t *testing.T) {
 		t.Fatalf("ListRules() returned %d rows, want %d", len(got), len(builtinRules)+1)
 	}
 	custom := findRule(t, got, "Project id")
-	want := RuleRow{ID: int64(len(builtinRules) + 1), Name: "Project id", Kind: "regex", Pattern: `PROJ-\d{4}`, Label: "PROJECT", Enabled: true}
+	want := RuleRow{ID: int64(len(builtinRules) + 1), Name: "Project id", Kind: "regex", Pattern: `PROJ-\d{4}`, Label: "PROJECT", Enabled: true, Stage: "pre"}
 	if custom != want {
 		t.Fatalf("custom row = %+v, want %+v", custom, want)
 	}
