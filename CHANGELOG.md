@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+- Rule stage in the database and the admin API: `rules.stage` (`pre` default, `post`; added to existing databases on start). `GET /api/rules` returns `stage`; `POST` and `PUT /api/rules` accept it for custom regex and keyword rules (400 "stage must be pre or post" for other values, 400 "stage of this rule cannot be changed" on a built-in or pack rule). The proxy compiles a post rule so it runs after all pre rules and loses overlaps to them. An admin API that starts before the migration reports `pre` and refuses `post`.
+
 ### Changed
 - Playground: the Matches table and "Time per rule" show the rule's list name (for example "Personal ID (ES, DNI)", "Payment card") instead of the engine name; the tooltip keeps the engine name. Draft rules, custom rules with the same name, unknown names and a failed rule list show the name as sent.
 

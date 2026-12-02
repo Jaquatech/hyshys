@@ -7,6 +7,11 @@ function ruleTableColumns(db: DatabaseSync): Set<string> {
   return new Set(cols.map((c) => c.name));
 }
 
+// The stage column (st02a) may be missing too: rules then report "pre" and "post" cannot be stored.
+export function hasStageColumn(db: DatabaseSync): boolean {
+  return ruleTableColumns(db).has("stage");
+}
+
 export function hasPackColumns(db: DatabaseSync): boolean {
   return ruleTableColumns(db).has("pack_id");
 }
@@ -17,7 +22,8 @@ export function hasPackColumns(db: DatabaseSync): boolean {
 export function ruleColumns(db: DatabaseSync): { select: string; from: string } {
   const have = ruleTableColumns(db);
   const extra = (col: string) => (have.has(col) ? `r.${col} AS ${col}` : `NULL AS ${col}`);
-  const tail = `, ${extra("display_name")}, ${extra("title")}, ${extra("category")}`;
+  const stage = have.has("stage") ? "r.stage AS stage" : "'pre' AS stage";
+  const tail = `, ${extra("display_name")}, ${extra("title")}, ${extra("category")}, ${stage}`;
   if (have.has("pack_id")) {
     return {
       select:

@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS rules (
   confidence TEXT,
   retired    INTEGER NOT NULL DEFAULT 0, -- 1: the spec is gone from every pack; the row is kept, never enabled
   display_name TEXT NOT NULL DEFAULT '', -- pack rule: the spec's list name ('' when it has none)
-  title        TEXT NOT NULL DEFAULT ''  -- pack rule: the spec's English title
+  title        TEXT NOT NULL DEFAULT '', -- pack rule: the spec's English title
+  stage        TEXT NOT NULL DEFAULT 'pre' CHECK (stage IN ('pre','post')) -- post rules run after all pre rules
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

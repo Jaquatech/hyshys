@@ -13,6 +13,7 @@ type RuleRow struct {
 	Pattern string
 	Label   string
 	Enabled bool
+	Stage   string // "pre" or "post"; built-in and pack rows are always pre here (the engine decides)
 
 	// Pack rows only (SpecID != ""): kind is builtin, name and pattern are the spec id.
 	PackID  int64 // rule_packs.id, 0 when none
@@ -71,7 +72,7 @@ func seedBuiltins(conn *sql.DB) error {
 
 // ListRules returns all rules in id order (the order they were created).
 func (s *Store) ListRules() ([]RuleRow, error) {
-	rows, err := s.db.Query(`SELECT id, name, kind, pattern, label, enabled, COALESCE(pack_id, 0), COALESCE(spec_id, ''), retired FROM rules ORDER BY id`)
+	rows, err := s.db.Query(`SELECT id, name, kind, pattern, label, enabled, COALESCE(pack_id, 0), COALESCE(spec_id, ''), retired, stage FROM rules ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: list rules: %w", err)
 	}
@@ -81,7 +82,7 @@ func (s *Store) ListRules() ([]RuleRow, error) {
 	for rows.Next() {
 		var r RuleRow
 		var enabled, retired int
-		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, &r.Pattern, &r.Label, &enabled, &r.PackID, &r.SpecID, &retired); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, &r.Pattern, &r.Label, &enabled, &r.PackID, &r.SpecID, &retired, &r.Stage); err != nil {
 			return nil, fmt.Errorf("store: scan rule: %w", err)
 		}
 		r.Enabled = enabled != 0
