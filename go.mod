@@ -1,14 +1,14 @@
 module hyshys
 
-go 1.26
+go 1.23
 
 require (
-	github.com/tiktoken-go/tokenizer v0.10.0
+	github.com/tiktoken-go/tokenizer v0.7.0
 	modernc.org/sqlite v1.34.5
 )
 
 require (
-	github.com/dlclark/regexp2/v2 v2.5.1 // indirect
+	github.com/dlclark/regexp2 v1.11.5 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
