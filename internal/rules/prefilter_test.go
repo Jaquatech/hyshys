@@ -126,6 +126,9 @@ func TestBuiltinPrefiltersAcceptTheirPositiveSamples(t *testing.T) {
 		"phone":         "Call +358 40 123 4567 now",
 		"name":          "Ask Matti Meikäläinen today",
 		"org":           "Acme Holdings Ltd",
+
+		"secret_unknown":     "token: 8fK2mQz9XvB4nL7pR1sT",
+		"secret_unknown_any": "token: 8fK2mQz9XvB4nL7pR1sT",
 	}
 	for _, r := range Builtin() {
 		text, ok := samples[r.Name]

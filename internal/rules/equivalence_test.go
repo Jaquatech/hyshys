@@ -96,7 +96,7 @@ func randomText(rng *rand.Rand) string {
 
 func TestFindMatchesReference(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
-	rules := Builtin()
+	rules := preBuiltin() // findReference knows no post rules
 	withMatches := 0
 	for i := 0; i < 200; i++ {
 		text := randomText(rng)

@@ -44,6 +44,9 @@ var builtinRules = []RuleRow{
 	// not from the row order here, so they still rank before phone.
 	{Name: "Person name", Kind: "builtin", Pattern: "name", Label: "NAME", Enabled: false},
 	{Name: "Organization", Kind: "builtin", Pattern: "org", Label: "ORG", Enabled: false},
+	// Post rules (st03): found by how badly a string tokenizes. Seeded disabled.
+	{Name: "Unknown secret (key word)", Kind: "builtin", Pattern: "secret_unknown", Label: "SECRET", Enabled: false},
+	{Name: "Unknown secret (any)", Kind: "builtin", Pattern: "secret_unknown_any", Label: "SECRET", Enabled: false},
 }
 
 // seedBuiltins inserts the built-in rules that are missing from the rules table and gives existing ones the

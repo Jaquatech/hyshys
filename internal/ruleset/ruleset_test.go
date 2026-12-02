@@ -143,8 +143,8 @@ func TestRefreshLoadsBuiltinsAndSkipsWhenUnchanged(t *testing.T) {
 func TestRefreshPriorityOrder(t *testing.T) {
 	s, raw := openStore(t)
 	set := New(s)
-	// name and org are seeded disabled; enable them so the whole builtin tail is checked.
-	mustExec(t, raw, `UPDATE rules SET enabled = 1 WHERE pattern IN ('name', 'org')`)
+	// name, org and the secret_unknown rules are seeded disabled; enable them so the whole builtin tail is checked.
+	mustExec(t, raw, `UPDATE rules SET enabled = 1 WHERE pattern IN ('name', 'org', 'secret_unknown', 'secret_unknown_any')`)
 	mustRefresh(t, set)
 
 	// Insert regex first, keyword second: keywords must still come first.
