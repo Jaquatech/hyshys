@@ -5,6 +5,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
 ### Changed
 - Rules page: every rule row shows a `Pre` or `Post` badge, and the detail of a built-in or pack rule always shows `Stage: Pre|Post (set by the detector)`.
 
