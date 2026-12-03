@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StageField } from "@/components/rules/StageField";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { createRule, testRules, updateRule } from "@/lib/api";
@@ -31,7 +32,7 @@ import {
   type BuilderInput,
   type Choice,
 } from "@/lib/rulebuilder";
-import type { Rule, TestMatch, TestResponse } from "@/lib/types";
+import type { Rule, RuleStage, TestMatch, TestResponse } from "@/lib/types";
 import { cn, errorMessage } from "@/lib/utils";
 
 type Step = 1 | 2 | 3;
@@ -108,6 +109,7 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
   // null means "not typed yet": the name and label then follow the suggestion.
   const [nameInput, setNameInput] = useState<string | null>(editing?.name ?? null);
   const [labelInput, setLabelInput] = useState<string | null>(editing?.label ?? null);
+  const [stage, setStage] = useState<RuleStage>(editing?.stage === "post" ? "post" : "pre");
   const [attempted, setAttempted] = useState(false);
   const [sample, setSample] = useState("");
   const [includeSaved, setIncludeSaved] = useState(false);
@@ -195,7 +197,7 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
       if (editing !== null) {
         const draft = drafts[0];
         if (draft === undefined) return;
-        await updateRule(editing.id, { name: draft.name, pattern: draft.pattern, label: draft.label });
+        await updateRule(editing.id, { name: draft.name, pattern: draft.pattern, label: draft.label, stage });
       } else {
         for (const draft of pending) {
           await createRule({
@@ -204,6 +206,7 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
             pattern: draft.pattern,
             label: draft.label,
             enabled: true,
+            stage,
           });
           savedKeys.current.add(draftKeyOf(draft));
         }
@@ -381,6 +384,7 @@ function BuilderForm({ editing, onSaved, onClose }: BuilderFormProps) {
             </Field>
           )}
           <LabelField id="rb-label" value={label} onChange={setLabelInput} />
+          <StageField idPrefix="rb-stage" value={stage} onChange={setStage} />
 
           {detailsError !== null && (
             <p role="alert" className="text-sm text-destructive">

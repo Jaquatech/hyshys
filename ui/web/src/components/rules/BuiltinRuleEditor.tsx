@@ -114,6 +114,7 @@ export function BuiltinRuleEditor({
       ) : (
         <p className="text-sm">{builtinDescription(rule.pattern)}</p>
       )}
+      {rule.stage === "post" && <p className="text-sm">Stage: Post (set by the detector)</p>}
       {info !== null && (
         <p className="text-sm text-muted-foreground">
           {info.validated ? "Uses checksum or date validation." : "No checksum or date validation."}

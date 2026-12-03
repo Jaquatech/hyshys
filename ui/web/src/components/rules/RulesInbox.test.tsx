@@ -88,12 +88,13 @@ describe("RulesInbox list", () => {
 
     expect(await rowNames()).toEqual(["Email", "Card", "Acme", "Project codes"]);
     expect(screen.queryByText("Earlier rules win when matches overlap.")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^(All|Active|Custom|Built-in|Packs|Off)$/ }).map((b) => b.textContent)).toEqual([
+    expect(screen.getAllByRole("button", { name: /^(All|Active|Custom|Built-in|Packs|Post|Off)$/ }).map((b) => b.textContent)).toEqual([
       "All",
       "Active",
       "Custom",
       "Built-in",
       "Packs",
+      "Post",
       "Off",
     ]);
 
@@ -472,6 +473,7 @@ describe("RulesInbox custom editor", () => {
       pattern: "PROJ-\\d{4}",
       label: "PROJECT",
       enabled: true,
+      stage: "pre",
     });
   });
 

@@ -59,8 +59,8 @@ describe("RuleBuilder", () => {
 
     await waitFor(() => expect(creates(calls)).toHaveLength(2));
     expect(creates(calls).map((c) => c.body)).toEqual([
-      { name: "Acme", kind: "keyword", pattern: "Acme", label: "CUSTOM", enabled: true },
-      { name: "Falcon", kind: "keyword", pattern: "Falcon", label: "CUSTOM", enabled: true },
+      { name: "Acme", kind: "keyword", pattern: "Acme", label: "CUSTOM", enabled: true, stage: "pre" },
+      { name: "Falcon", kind: "keyword", pattern: "Falcon", label: "CUSTOM", enabled: true, stage: "pre" },
     ]);
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
@@ -194,7 +194,7 @@ describe("RuleBuilder", () => {
       expect.objectContaining({
         method: "PUT",
         path: "/api/rules/8",
-        body: { name: "Acme", pattern: "Acme", label: "CODENAME" },
+        body: { name: "Acme", pattern: "Acme", label: "CODENAME", stage: "pre" },
       }),
     );
     expect(creates(calls)).toHaveLength(0);

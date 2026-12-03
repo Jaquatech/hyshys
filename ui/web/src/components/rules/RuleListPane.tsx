@@ -264,6 +264,11 @@ export function RuleListPane({
                         <Badge className="shrink-0" variant={KIND_VARIANT[rule.kind]}>
                           {isPackRule(rule) ? rule.pack : (twinPack(rule, twins) ?? KIND_TEXT[rule.kind])}
                         </Badge>
+                        {rule.stage === "post" && (
+                          <Badge className="shrink-0" variant="outline">
+                            Post
+                          </Badge>
+                        )}
                       </div>
                     </div>
                     {/* Text, not a switch: the list only shows the state; the detail pane and the bulk bar change it. */}

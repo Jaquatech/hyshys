@@ -33,7 +33,11 @@ export interface Rule {
   category?: string | null;
   // The spec is gone from every pack: the rule is never used and cannot be switched on or added to a set.
   retired?: boolean;
+  // st02b: when the rule runs. Missing means pre.
+  stage?: RuleStage;
 }
+
+export type RuleStage = "pre" | "post";
 
 export interface RuleCreate {
   name: string;
@@ -41,6 +45,7 @@ export interface RuleCreate {
   pattern: string;
   label: string;
   enabled?: boolean;
+  stage?: RuleStage;
 }
 
 export interface RuleUpdate {
@@ -48,6 +53,7 @@ export interface RuleUpdate {
   pattern?: string;
   label?: string;
   enabled?: boolean;
+  stage?: RuleStage;
 }
 
 // A debug row. original/cleaned/matches are JSON columns, returned parsed (or as the raw string).

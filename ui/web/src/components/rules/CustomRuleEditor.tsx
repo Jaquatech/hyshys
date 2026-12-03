@@ -7,11 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StageField } from "@/components/rules/StageField";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { updateRule } from "@/lib/api";
 import { coerceLabel, LABEL_MAX } from "@/lib/rulebuilder";
-import type { Rule, RuleCreate, RuleUpdate } from "@/lib/types";
+import type { Rule, RuleCreate, RuleStage, RuleUpdate } from "@/lib/types";
 import { errorMessage } from "@/lib/utils";
 
 interface CustomRuleEditorProps {
@@ -37,6 +38,8 @@ export function CustomRuleEditor({
   const [label, setLabel] = useState(rule.label);
   const [pattern, setPattern] = useState(rule.pattern);
   const [enabled, setEnabled] = useState(rule.enabled);
+  const savedStage: RuleStage = rule.stage === "post" ? "post" : "pre";
+  const [stage, setStage] = useState<RuleStage>(savedStage);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
@@ -50,7 +53,7 @@ export function CustomRuleEditor({
   const trimmedName = name.trim();
   const trimmedPattern = pattern.trim();
   const dirty =
-    trimmedName !== rule.name || label !== rule.label || trimmedPattern !== rule.pattern || enabled !== rule.enabled;
+    trimmedName !== rule.name || label !== rule.label || trimmedPattern !== rule.pattern || enabled !== rule.enabled || stage !== savedStage;
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -70,6 +73,7 @@ export function CustomRuleEditor({
     if (label !== rule.label) patch.label = label;
     if (trimmedPattern !== rule.pattern) patch.pattern = trimmedPattern;
     if (enabled !== rule.enabled) patch.enabled = enabled;
+    if (stage !== savedStage) patch.stage = stage;
     setSaving(true);
     setSaveError(null);
     try {
@@ -87,7 +91,7 @@ export function CustomRuleEditor({
     setCopying(true);
     setCopyError(null);
     try {
-      await onDuplicate(rule.name, { kind, pattern: rule.pattern, label: rule.label, enabled: true }, null);
+      await onDuplicate(rule.name, { kind, pattern: rule.pattern, label: rule.label, enabled: true, stage: savedStage }, null);
     } catch (err) {
       setCopyError(`Could not duplicate: ${errorMessage(err)}`);
     } finally {
@@ -154,6 +158,7 @@ export function CustomRuleEditor({
             />
           )}
         </Field>
+        <StageField idPrefix={`rule-stage-${rule.id}`} value={stage} onChange={setStage} readOnly={!canWrite} />
         {canWrite ? (
           <div className="flex items-center gap-2">
             <Switch id={`rule-enabled-${rule.id}`} checked={enabled} onCheckedChange={setEnabled} />
