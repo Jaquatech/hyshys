@@ -19,7 +19,8 @@ import (
 //   - secret_unknown (strict) also needs a key word within cueWindow bytes before the candidate;
 //   - secret_unknown_any (loose) does not.
 //
-// Both flag base64 that decodes to readable text. The match is the candidate span only.
+// Both flag base64 that decodes to readable text. The match is the candidate span only. A candidate may hold the
+// symbols ! # $ % ^ & * @ ~ (st04b): such a run is masked whole, so a password is not left half visible.
 
 //go:embed data/secret_cues.txt
 var secretCuesFile string
@@ -53,7 +54,7 @@ var (
 
 	uuidRe = regexp.MustCompile(`^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$`)
 	// candidateRe describes the candidates (shown for the rules; they use the hand-written scan below).
-	candidateRe = regexp.MustCompile(`[A-Za-z0-9+/_.\-]{12,}`)
+	candidateRe = regexp.MustCompile(`[A-Za-z0-9+/_.\-!#$%^&*@~]{12,}`)
 )
 
 func readCues() []string {
@@ -159,44 +160,97 @@ func base64Text(s string) bool {
 	return printable*10 >= len(b)*9
 }
 
-// secretCandidates returns the spans of the candidate runs: [A-Za-z0-9+/_.-] of minCandidate or more characters
-// after the leading and trailing '.' and '-' are cut, that overlap no accepted match and are not placeholders.
-// accepted is sorted by Start.
-func secretCandidates(text string, accepted []Match, visit func(start, end int)) {
+// wideClass is candidateClass plus the symbols that can stand inside a password: ! # $ % ^ & * @ ~.
+var wideClass = func() (t [256]bool) {
+	t = candidateClass
+	for _, c := range "!#$%^&*@~" {
+		t[c] = true
+	}
+	return
+}()
+
+type span struct{ s, e int }
+
+// secretCandidates walks the wide runs of text (candidate characters plus the password symbols). A run without
+// symbols gives one candidate: minCandidate or more characters after the leading and trailing '.' and '-' are cut.
+// A run with symbols gives one whole candidate (cut of '.', '-', '*', '~', '#' at both ends) with the plain segments
+// inside it as segs; the caller masks the whole when it or a segment is flagged. A run that overlaps an accepted
+// match or is a placeholder falls back to its plain segments, one visit each. cueAt is the start of the run: the key
+// word is looked for before it. accepted is sorted by Start.
+func secretCandidates(text string, accepted []Match, visit func(cueAt int, whole span, segs []span)) {
 	next := 0
+	overlaps := func(start, end int) bool {
+		for next < len(accepted) && accepted[next].End <= start {
+			next++
+		}
+		return next < len(accepted) && accepted[next].Start < end
+	}
+	// plain calls each for the plain segments inside [lo, hi).
+	plain := func(lo, hi int, each func(span)) {
+		for i := lo; i < hi; {
+			if !candidateClass[text[i]] {
+				i++
+				continue
+			}
+			j := i + 1
+			for j < hi && candidateClass[text[j]] {
+				j++
+			}
+			start, end := i, j
+			i = j
+			if end-start < minCandidate {
+				continue
+			}
+			for start < end && (text[start] == '.' || text[start] == '-') {
+				start++
+			}
+			for end > start && (text[end-1] == '.' || text[end-1] == '-') {
+				end--
+			}
+			if end-start < minCandidate || overlaps(start, end) || isPlaceholderLike(text[start:end]) {
+				continue
+			}
+			each(span{start, end})
+		}
+	}
+	var segs []span
 	for i := 0; i < len(text); {
-		if !candidateClass[text[i]] {
+		if !wideClass[text[i]] {
 			i++
 			continue
 		}
 		j := i + 1
-		for j < len(text) && candidateClass[text[j]] {
+		symbols := !candidateClass[text[i]]
+		for j < len(text) && wideClass[text[j]] {
+			symbols = symbols || !candidateClass[text[j]]
 			j++
 		}
-		start, end := i, j
+		runStart, runEnd := i, j
 		i = j
-		if end-start < minCandidate {
+		if runEnd-runStart < minCandidate {
 			continue
 		}
-		for start < end && (text[start] == '.' || text[start] == '-') {
+		if !symbols {
+			plain(runStart, runEnd, func(w span) { visit(runStart, w, nil) })
+			continue
+		}
+		start, end := runStart, runEnd
+		for start < end && strings.IndexByte(".-*~#", text[start]) >= 0 {
 			start++
 		}
-		for end > start && (text[end-1] == '.' || text[end-1] == '-') {
+		for end > start && strings.IndexByte(".-*~#", text[end-1]) >= 0 {
 			end--
 		}
 		if end-start < minCandidate {
 			continue
 		}
-		for next < len(accepted) && accepted[next].End <= start {
-			next++
-		}
-		if next < len(accepted) && accepted[next].Start < end {
+		if overlaps(start, end) || isPlaceholderLike(text[start:end]) {
+			plain(runStart, runEnd, func(w span) { visit(runStart, w, nil) })
 			continue
 		}
-		if isPlaceholderLike(text[start:end]) {
-			continue
-		}
-		visit(start, end)
+		segs = segs[:0]
+		plain(start, end, func(w span) { segs = append(segs, w) })
+		visit(runStart, span{start, end}, segs)
 	}
 }
 
@@ -221,33 +275,40 @@ func isPlaceholderLike(s string) bool {
 func secretFinder(strict bool) func(text string, accepted []Match) [][]int {
 	return func(text string, accepted []Match) [][]int {
 		var out [][]int
-		secretCandidates(text, accepted, func(start, end int) {
-			s := text[start:end]
-			if len(s) == 36 && uuidRe.MatchString(s) {
-				return
-			}
+		secretCandidates(text, accepted, func(cueAt int, whole span, segs []span) {
 			cue := -1 // not looked up yet
 			hasCue := func() bool {
 				if cue < 0 {
 					cue = 0
-					if cueBefore(text, start) {
+					if cueBefore(text, cueAt) {
 						cue = 1
 					}
 				}
 				return cue == 1
 			}
-			if (len(s) == 40 || len(s) == 64) && isHex(s) && !hasCue() {
-				return
+			flagged := func(w span) bool {
+				s := text[w.s:w.e]
+				if len(s) == 36 && uuidRe.MatchString(s) {
+					return false
+				}
+				if (len(s) == 40 || len(s) == 64) && isHex(s) && !hasCue() {
+					return false
+				}
+				if base64Text(s) {
+					return true
+				}
+				if strict && !hasCue() {
+					return false
+				}
+				r := charsPerToken(s)
+				return r > 0 && r < minCharsPerToken
 			}
-			if base64Text(s) {
-				out = append(out, []int{start, end})
-				return
+			ok := flagged(whole)
+			for _, w := range segs {
+				ok = ok || flagged(w)
 			}
-			if strict && !hasCue() {
-				return
-			}
-			if r := charsPerToken(s); r > 0 && r < minCharsPerToken {
-				out = append(out, []int{start, end})
+			if ok {
+				out = append(out, []int{whole.s, whole.e})
 			}
 		})
 		return out
@@ -258,7 +319,7 @@ func secretFinder(strict bool) func(text string, accepted []Match) [][]int {
 func prefilterSecretUnknown(text string) bool {
 	run := 0
 	for i := 0; i < len(text); i++ {
-		if candidateClass[text[i]] {
+		if wideClass[text[i]] {
 			run++
 			if run >= minCandidate {
 				return true
@@ -274,7 +335,7 @@ func secretUnknownRule() Rule {
 	return Rule{
 		Name: "secret_unknown", Label: "SECRET", Stage: StagePost, Re: candidateRe, FinderPost: secretFinder(true),
 		Prefilter: prefilterSecretUnknown,
-		Desc:      "A key word (key, secret, token, password ... in many languages) within 40 bytes before a string of 12 or more characters that tokenizes badly (fewer than 2 characters per token), or base64 that decodes to readable text",
+		Desc:      "A key word (key, secret, token, password ... in many languages) within 40 bytes before a string of 12 or more characters (letters, digits, + / _ - . and the symbols ! # $ % ^ & * @ ~) that tokenizes badly (fewer than 2 characters per token), or base64 that decodes to readable text",
 	}
 }
 
@@ -282,6 +343,6 @@ func secretUnknownAnyRule() Rule {
 	return Rule{
 		Name: "secret_unknown_any", Label: "SECRET", Stage: StagePost, Re: candidateRe, FinderPost: secretFinder(false),
 		Prefilter: prefilterSecretUnknown,
-		Desc:      "Any string of 12 or more characters that tokenizes badly (fewer than 2 characters per token), with or without a key word, or base64 that decodes to readable text",
+		Desc:      "Any string of 12 or more characters (letters, digits, + / _ - . and the symbols ! # $ % ^ & * @ ~) that tokenizes badly (fewer than 2 characters per token), with or without a key word, or base64 that decodes to readable text",
 	}
 }

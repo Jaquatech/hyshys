@@ -170,6 +170,60 @@ func TestSecretUnknownTrimsEdges(t *testing.T) {
 	}
 }
 
+// st04b: a password with symbols is masked whole. Values are invented.
+func TestSecretUnknownSymbols(t *testing.T) {
+	cases := []struct{ text, want string }{
+		{"password for the test box is Xq7#vR2mKp9zLw4T", "Xq7#vR2mKp9zLw4T"},
+		{"password: Xq7#vR2mKp9zLw4T!", "Xq7#vR2mKp9zLw4T!"},
+		{"password: **Xq7#vR2mKp9zLw4T**", "Xq7#vR2mKp9zLw4T"},
+	}
+	for _, name := range []string{"secret_unknown", "secret_unknown_any"} {
+		for _, c := range cases {
+			got := Find(c.text, secretRules(t, name))
+			if len(got) != 1 || got[0].Value != c.want {
+				t.Errorf("%s %q: got %v", name, c.text, values(got))
+			}
+		}
+	}
+}
+
+func TestSecretUnknownSymbolsLooseOnly(t *testing.T) {
+	text := "backup value Zt8qLm3VxR6nPw2KjH5d"
+	if got := Find(text, secretRules(t, "secret_unknown_any")); len(got) != 1 {
+		t.Errorf("loose: got %v", values(got))
+	}
+	if got := Find(text, secretRules(t, "secret_unknown")); len(got) != 0 {
+		t.Errorf("strict: got %v", values(got))
+	}
+}
+
+func TestSecretUnknownSymbolsNegatives(t *testing.T) {
+	texts := []string{
+		"This is **important** to know",
+		"# Documentation heading",
+		"Tämä on tavallinen suomenkielinen lause, jossa ei ole mitään salaista!",
+		"Please remember to internationalize everything carefully!",
+		"commit 3b18e512dba79e4c8300dd08aeb37f8e728b8dad",
+	}
+	for _, name := range []string{"secret_unknown", "secret_unknown_any"} {
+		for _, text := range texts {
+			if got := Find(text, secretRules(t, name)); len(got) != 0 {
+				t.Errorf("%s %q: found %v", name, text, values(got))
+			}
+		}
+	}
+}
+
+func TestSecretUnknownSymbolsAccepted(t *testing.T) {
+	text := "mail jane.doe@example.com#Xq7vR2mKp9zLw4T end"
+	rs := append(secretRules(t, "secret_unknown_any"), Builtin()[:1]...)
+	for _, m := range Find(text, rs) {
+		if m.Rule == "secret_unknown_any" && strings.Contains(m.Value, "example.com") {
+			t.Fatalf("accepted email matched again: %+v", m)
+		}
+	}
+}
+
 // secretProse is multilingual prose without secrets, about 1 MB when repeated.
 const secretProse = "The responsibilities of the international organization were reviewed. " +
 	"Tietokoneohjelmistojen kehittäminen vaatii kokonaisvaltaista suunnittelua. " +

@@ -6,6 +6,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ## [Unreleased]
 
 ### Fixed
+- `secret_unknown` and `secret_unknown_any` mask a whole password that contains symbols (`! # $ % ^ & * @ ~`) instead of only the part after the last symbol.
 - The built-in post rules `secret_unknown` and `secret_unknown_any` are stored with stage `post` (new and existing databases), so the admin UI shows them as Post. Their `enabled` flag is not touched.
 
 ### Added
