@@ -113,6 +113,20 @@ by the owner, are at most 25 ms (strict) and 60 ms (loose) per 1 MB of prose; me
 The 2.0 threshold was not tuned to fit. The strict rule checks the key word before it
 tokenizes, so its cost is the scan and the key word lookup; the loose rule tokenizes every candidate.
 
+### Password symbols (st04b)
+
+Candidates are now wide runs (the candidate characters plus `! # $ % ^ & * @ ~`); a run with symbols is flagged
+whole when it or one of its plain segments is. Same machine, same day, 1 MB of prose, 3 runs each:
+
+| | before | after |
+|---|---|---|
+| strict | 20.3 ms | 21.8 ms |
+| loose | 79.5 ms | 81.8 ms |
+
+Strict stays under the 25 ms limit. **Loose is over the 60 ms limit, but it was already 79.5 ms before this change
+on this machine today** (the 53 ms above was measured earlier); the change adds about 3 %. Allocations are
+unchanged (279,847 loose), all in the tokenizer.
+
 ## Findings
 
 - **Dense PII is linear now.** The quadratic `overlaps` scan is gone. Each rule now merges its accepted
