@@ -43,7 +43,7 @@ func TestListRulesSeedsBuiltins(t *testing.T) {
 		{ID: 16, Name: "Unknown secret (any)", Kind: "builtin", Pattern: "secret_unknown_any", Label: "SECRET", Enabled: false},
 	}
 	for i := range want {
-		want[i].Stage = "pre" // the column default
+		want[i].Stage = wantBuiltinStage(want[i].Pattern)
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ListRules() = %+v, want %+v", got, want)

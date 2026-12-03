@@ -13,7 +13,7 @@ type RuleRow struct {
 	Pattern string
 	Label   string
 	Enabled bool
-	Stage   string // "pre" or "post"; built-in and pack rows are always pre here (the engine decides)
+	Stage   string // "pre" or "post"; built-in rows carry the engine's stage (seedBuiltins corrects them), pack rows are pre
 
 	// Pack rows only (SpecID != ""): kind is builtin, name and pattern are the spec id.
 	PackID  int64 // rule_packs.id, 0 when none
@@ -45,19 +45,23 @@ var builtinRules = []RuleRow{
 	{Name: "Person name", Kind: "builtin", Pattern: "name", Label: "NAME", Enabled: false},
 	{Name: "Organization", Kind: "builtin", Pattern: "org", Label: "ORG", Enabled: false},
 	// Post rules (st03): found by how badly a string tokenizes. Seeded disabled.
-	{Name: "Unknown secret (key word)", Kind: "builtin", Pattern: "secret_unknown", Label: "SECRET", Enabled: false},
-	{Name: "Unknown secret (any)", Kind: "builtin", Pattern: "secret_unknown_any", Label: "SECRET", Enabled: false},
+	{Name: "Unknown secret (key word)", Kind: "builtin", Pattern: "secret_unknown", Label: "SECRET", Enabled: false, Stage: "post"},
+	{Name: "Unknown secret (any)", Kind: "builtin", Pattern: "secret_unknown_any", Label: "SECRET", Enabled: false, Stage: "post"},
 }
 
 // seedBuiltins inserts the built-in rules that are missing from the rules table and gives existing ones the
 // current list names.
 func seedBuiltins(conn *sql.DB) error {
 	for _, r := range builtinRules {
+		stage := r.Stage
+		if stage == "" {
+			stage = "pre"
+		}
 		if _, err := conn.Exec(
-			`INSERT INTO rules(name, kind, pattern, label, enabled)
-			 SELECT ?, ?, ?, ?, ?
+			`INSERT INTO rules(name, kind, pattern, label, enabled, stage)
+			 SELECT ?, ?, ?, ?, ?, ?
 			 WHERE NOT EXISTS (SELECT 1 FROM rules WHERE kind = 'builtin' AND pattern = ?)`,
-			r.Name, r.Kind, r.Pattern, r.Label, r.Enabled, r.Pattern,
+			r.Name, r.Kind, r.Pattern, r.Label, r.Enabled, stage, r.Pattern,
 		); err != nil {
 			return fmt.Errorf("seed rule %s: %w", r.Pattern, err)
 		}
@@ -68,6 +72,13 @@ func seedBuiltins(conn *sql.DB) error {
 			r.Name, r.Pattern, r.Name,
 		); err != nil {
 			return fmt.Errorf("rename rule %s: %w", r.Pattern, err)
+		}
+		// Built-in rows from before st04a say pre for the post rules; enabled is never touched.
+		if _, err := conn.Exec(
+			`UPDATE rules SET stage = ? WHERE kind = 'builtin' AND spec_id IS NULL AND pattern = ? AND stage <> ?`,
+			stage, r.Pattern, stage,
+		); err != nil {
+			return fmt.Errorf("stage rule %s: %w", r.Pattern, err)
 		}
 	}
 	return nil

@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Fixed
+- The built-in post rules `secret_unknown` and `secret_unknown_any` are stored with stage `post` (new and existing databases), so the admin UI shows them as Post. Their `enabled` flag is not touched.
+
 ### Added
 - Two built-in post rules, `secret_unknown` ("Unknown secret (key word)") and `secret_unknown_any` ("Unknown secret (any)"), both label `SECRET` and seeded switched off: they flag strings of 12 or more characters that tokenize badly (under 2 characters per `o200k_base` token; pure Go tokenizer `github.com/tiktoken-go/tokenizer`, vocabulary embedded and loaded on first use) and base64 that decodes to readable text. The strict rule also needs a key word (`internal/rules/data/secret_cues.txt`, 12 languages) within 40 bytes before the string. UUIDs, placeholders, earlier matches and the allow list are skipped; a 40 or 64 character hex string needs a key word. Known limits in README.
 - Rule stage in the database and the admin API: `rules.stage` (`pre` default, `post`; added to existing databases on start). `GET /api/rules` returns `stage`; `POST` and `PUT /api/rules` accept it for custom regex and keyword rules (400 "stage must be pre or post" for other values, 400 "stage of this rule cannot be changed" on a built-in or pack rule). The proxy compiles a post rule so it runs after all pre rules and loses overlaps to them. An admin API that starts before the migration reports `pre` and refuses `post`.
