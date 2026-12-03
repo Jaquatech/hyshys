@@ -52,6 +52,10 @@ describe("rule stage in the Rules page", () => {
 
     await waitFor(() => expect(names()).toHaveLength(4));
     const options = within(list).getAllByRole("option");
+    for (const o of options) {
+      const count = ["Pre", "Post"].filter((t) => within(o).queryByText(t) !== null).length;
+      expect(count).toBe(1);
+    }
     const badged = options.filter((o) => within(o).queryByText("Post") !== null).map((o) => o.querySelector("p")?.textContent);
     expect(badged.sort()).toEqual(["Late codes", "secret_unknown"]);
 
@@ -67,10 +71,11 @@ describe("rule stage in the Rules page", () => {
     expect(screen.queryByLabelText("Stage")).not.toBeInTheDocument();
   });
 
-  it("shows no stage line on a pre built-in rule", async () => {
+  it("shows the Pre stage line on a pre built-in rule", async () => {
     stubApi(routes());
     renderInbox("/rules?rule=1");
     await screen.findByRole("heading", { level: 2, name: "Email" });
+    expect(screen.getByText("Stage: Pre (set by the detector)")).toBeInTheDocument();
     expect(screen.queryByText("Stage: Post (set by the detector)")).not.toBeInTheDocument();
   });
 
