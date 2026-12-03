@@ -11,6 +11,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Rules page shows the rule stage: a "Post" badge on post rules in the list, a "Post" filter chip, "Stage: Post (set by the detector)" on built-in and pack post rules, and a Stage choice (Pre or Post) for custom rules in the editor and the rule builder.
 
 ### Changed
+- CI now runs on Node 24.
 - Playground: the Matches table and "Time per rule" show the rule's list name (for example "Personal ID (ES, DNI)", "Payment card") instead of the engine name; the tooltip keeps the engine name. Draft rules, custom rules with the same name, unknown names and a failed rule list show the name as sent.
 
 ### Added
