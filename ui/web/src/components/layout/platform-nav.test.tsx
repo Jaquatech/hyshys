@@ -88,10 +88,10 @@ describe("sidebar groups", () => {
     }
   });
 
-  it("tags Relay routes as Soon and Users not", () => {
+  it("tags neither Relay routes nor Users as Soon", () => {
     renderAt("/");
 
-    expect(within(screen.getByRole("link", { name: "Relay routes" })).getByText("Soon")).toBeInTheDocument();
+    expect(within(screen.getByRole("link", { name: "Relay routes" })).queryByText("Soon")).not.toBeInTheDocument();
     expect(within(screen.getByRole("link", { name: "Users" })).queryByText("Soon")).not.toBeInTheDocument();
   });
 
@@ -137,7 +137,7 @@ describe("old paths", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Connect a client" })).toBeInTheDocument();
   });
 
-  it("renders the Soon page for Relay routes", async () => {
+  it("renders the Relay routes page", async () => {
     renderAt("/routes");
     expect(await screen.findByRole("heading", { level: 1, name: "Relay routes" })).toBeInTheDocument();
   });

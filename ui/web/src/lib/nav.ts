@@ -53,7 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/rule-sets", label: "Rule sets", icon: Layers, count: "ruleSets" },
       { to: "/playground", label: "Playground", icon: FlaskConical, adminOnly: true },
       { to: "/inspector", label: "Inspector", icon: Bug },
-      { to: "/routes", label: "Relay routes", icon: Route, soon: true },
+      { to: "/routes", label: "Relay routes", icon: Route },
     ],
   },
   {
