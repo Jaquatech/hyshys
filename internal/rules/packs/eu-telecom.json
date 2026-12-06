@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "pack": "eu-telecom",
+  "version": "0.1.0",
+  "title": {"en": "Telecom identifiers"},
+  "kind": "core",
+  "reviewed": false,
+  "countries": ["EU"],
+  "languages": ["en", "fi", "de", "fr", "sv"],
+  "specs": [
+    {
+      "schema": 1, "id": "eu.imei", "display": "IMEI", "country": "EU", "category": "OTHER", "label": "IMEI",
+      "title": {"en": "IMEI (device identity)", "fi": "IMEI-laitetunnus", "de": "IMEI-Gerätekennung"},
+      "pattern": "\\b\\d{15}\\b|\\b\\d{2}[ -]\\d{6}[ -]\\d{6}[ -]\\d\\b", "normalize": "digits",
+      "validator": {"name": "luhn", "params": {"length": 15}}, "confidence": "medium",
+      "context": {"window": 48, "keywords": {
+        "en": ["imei", "device id", "equipment identity"],
+        "fi": ["laitetunnus", "imei-koodi"],
+        "de": ["gerätekennung", "imei-nummer"],
+        "fr": ["identifiant de l'appareil"],
+        "sv": ["enhetsid"]
+      }},
+      "languages": ["en", "fi", "de", "fr", "sv"], "tags": ["telecom", "device"], "default_action": "placeholder",
+      "notes": "15 digits, written whole or as 2-6-6-1 groups; the last digit is the Luhn check digit of the first 14. Any 15 digit number passes Luhn one time in ten, so medium needs a keyword in the balanced profile.",
+      "vectors": {
+        "valid": ["490154203237518", "49-015420-323751-8", "356938035643809", "352099001761481"],
+        "invalid": ["490154203237519", "356938035643800", "49015420323751"],
+        "text": [
+          {"in": "IMEI: 490154203237518", "out": "IMEI: <IMEI_1>"},
+          {"in": "Order 490154203237519 shipped", "out": null},
+          {"in": "Order number 4901542032375180 shipped", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.imsi", "display": "IMSI", "country": "EU", "category": "OTHER", "label": "IMSI",
+      "title": {"en": "IMSI (subscriber identity)", "fi": "IMSI-tilaajatunnus", "de": "IMSI-Teilnehmerkennung"},
+      "pattern": "\\b[2-7]\\d{14}\\b", "normalize": "digits", "confidence": "low",
+      "context": {"window": 48, "keywords": {
+        "en": ["imsi", "subscriber identity"],
+        "fi": ["tilaajatunnus"],
+        "de": ["teilnehmerkennung"]
+      }},
+      "languages": ["en", "fi", "de"], "tags": ["telecom", "subscriber"], "default_action": "placeholder",
+      "notes": "15 digits: MCC 200 to 799 (3 digits) and 12 more (MNC and MSIN). No check digit, so format only and low: a keyword is always needed.",
+      "vectors": {
+        "valid": ["244911234567890", "262011234567890"],
+        "invalid": ["144911234567890", "24491123456789", "2449112345678901"],
+        "text": [
+          {"in": "IMSI 244911234567890", "out": "IMSI <IMSI_1>"},
+          {"in": "The number 244911234567890 stands alone", "out": null},
+          {"in": "Teilnehmer 24491123456789 ohne Kennung", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1, "id": "eu.msisdn", "display": "MSISDN", "country": "EU", "category": "PHONE", "label": "MSISDN",
+      "title": {"en": "MSISDN (subscriber phone number)", "fi": "Liittymänumero", "de": "Rufnummer"},
+      "pattern": "\\b\\+?[1-9]\\d{6,14}\\b", "normalize": "digits", "confidence": "low",
+      "context": {"window": 48, "keywords": {
+        "en": ["msisdn", "subscriber number", "mobile number"],
+        "fi": ["liittymänumero"],
+        "de": ["rufnummer"]
+      }},
+      "languages": ["en", "fi", "de"], "tags": ["telecom", "phone"], "default_action": "placeholder",
+      "notes": "7 to 15 digits (E.164), not starting 0. Format only and low: a keyword is always needed. Listed after eu.imsi and eu.imei so that an IMEI or IMSI near the keyword stays theirs; it runs before the built-in phone rule.",
+      "vectors": {
+        "valid": ["358401234567", "491701234567"],
+        "invalid": ["012345678", "123456", "0358401234567"],
+        "text": [
+          {"in": "MSISDN +358401234567", "out": "MSISDN +<MSISDN_1>"},
+          {"in": "The number 358401234567 stands alone", "out": null},
+          {"in": "Rufnummer 012345678 fehlt", "out": null}
+        ],
+        "synthetic": true
+      }
+    }
+  ]
+}
