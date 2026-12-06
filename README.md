@@ -283,6 +283,31 @@ user exists; until then the API is open, as before.
   (for example with `sqlite3 hyshys.db`). Sign-in is then off again and the API is open; create a new first user with
   setup.
 
+## Relay routes (admin API)
+
+Relay mode passes ordinary JSON APIs through HysHys. This step only stores the route definitions; nothing is
+forwarded yet. A route says under which id it is reachable, to which fixed target URL the cleaned body goes, which
+rule set cleans it and whether a client key is required. Writes need an admin (viewers read only).
+
+| Method and path | Behaviour |
+|---|---|
+| `GET /api/relay-routes` | All routes ordered by name, with `rule_set_name` and `requests_24h` (relay events of the last 24 hours). |
+| `POST /api/relay-routes` | Creates a route (`id`, `name`, `target_url` required). 201; 409 `route id already exists`. |
+| `PUT /api/relay-routes/:id` | Changes any field except `id`. 404 when unknown. |
+| `DELETE /api/relay-routes/:id` | Deletes the route (events keep their `route_id`). 204; 404 when unknown. |
+
+Fields: `id` (1 to 40 of a-z 0-9 `-`, starts with a letter or digit), `name` (1 to 80 characters), `target_url`
+(http or https, no user info, query or fragment; a trailing `/` is removed; private and local addresses are
+allowed), `methods` (list from GET, POST, PUT, PATCH, DELETE; default POST, PUT, PATCH), `rule_set_id` (null = the
+default set), `require_key`, `dry_run` (default false), `enabled` (default true), `max_body_kb` (1 to 10240,
+default 1024), `timeout_s` (1 to 300, default 30). Deleting a rule set sets `rule_set_id` to null on its routes.
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8788/api/relay-routes `
+  -Headers @{ "X-Requested-With" = "hyshys" } -ContentType "application/json" `
+  -Body '{"id":"crm","name":"CRM","target_url":"https://crm.example.com/api","methods":["POST","PUT"]}'
+```
+
 ## Failure modes
 
 A saved rule can pass the admin API's pattern check and still fail to compile in the proxy (the check is a heuristic,

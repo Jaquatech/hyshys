@@ -6,6 +6,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ## [Unreleased]
 
 ### Added
+- Relay routes (admin API only, nothing is forwarded yet): table `relay_routes` and `GET|POST /api/relay-routes`, `PUT|DELETE /api/relay-routes/:id`. Deleting a rule set clears it from the routes that used it.
 - New pack `eu-telecom` (country EU, off by default): IMEI (Luhn, needs a keyword), IMSI and MSISDN (format only, keyword required). Switch them on on the Rules page.
 
 ## [0.6.0] - 2026-12-03

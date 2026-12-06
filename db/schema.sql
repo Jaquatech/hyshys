@@ -147,3 +147,21 @@ CREATE TABLE IF NOT EXISTS user_sessions (
   last_seen_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);
+
+-- Relay routes (admin API, plan section "Relay Mode"): a fixed target URL per route id, cleaned with a rule set.
+-- rule_set_id NULL = the default rule set. No foreign key: the admin API nulls it when a set is deleted.
+-- Events of a route keep route_id after the route is deleted.
+CREATE TABLE IF NOT EXISTS relay_routes (
+  id          TEXT PRIMARY KEY,                       -- slug: 1-40 of a-z 0-9 -, starts with a letter or digit
+  name        TEXT NOT NULL,                          -- 1-80 characters
+  target_url  TEXT NOT NULL,                          -- http(s) base URL, no user info, query or fragment, no trailing /
+  methods     TEXT NOT NULL DEFAULT 'POST,PUT,PATCH', -- comma separated subset of GET,POST,PUT,PATCH,DELETE
+  rule_set_id INTEGER,
+  require_key INTEGER NOT NULL DEFAULT 0,
+  dry_run     INTEGER NOT NULL DEFAULT 0,
+  enabled     INTEGER NOT NULL DEFAULT 1,
+  max_body_kb INTEGER NOT NULL DEFAULT 1024,          -- 1 to 10240
+  timeout_s   INTEGER NOT NULL DEFAULT 30,            -- 1 to 300
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
