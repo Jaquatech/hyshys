@@ -96,6 +96,11 @@ company branch of `vat_es`. Format only (`low`, `reviewed: false`): `de.stnr`, `
 | `country-pl` | `pl.pesel` (`pl_pesel`), `pl.nip` (`vat_pl`), `pl.regon` (9 and 14 digits, `low`), `pl.krs` (`low`), `pl.id_card` (`low`), `pl.passport` (`low`) |
 | `country-se` | `se.personnummer` (`se_personnummer`: 10 and 12 digits, coordination numbers), `se.orgnr` (Luhn), `se.vat` (`vat_se`), `se.postnummer` (`low`, `default_off`) |
 | `country-fi` | `fi.hetu` (`fi_hetu`, alias `hetu`), `fi.ytunnus` (alias `ytunnus`), `fi.alv`, `fi.veronumero` (`low`) |
+| `eu-telecom` | `eu.imei` (`luhn`, 15 digits, `medium`), `eu.imsi` (MCC 200 to 799 + 12 digits, `low`), `eu.msisdn` (7 to 15 digits, `low`; listed last so a keyword near an IMEI or IMSI does not make it an MSISDN) |
+
+`eu-telecom` (tel01, country `EU`, `reviewed: false`) is off by default like every pack. Its IMEI and IMSI specs use the
+category `OTHER`, because `DEVICE_ID` and `SUBSCRIBER_ID` are not in the category list of `spec.go`; the labels `IMEI` and `IMSI`
+give the placeholders. The MSISDN pattern starts with `\b`, so a leading `+` is not part of the match (`+358401234567` becomes `+<MSISDN_1>`).
 
 `example-core.json` is gone: `fi.alv` moved into `country-fi.json` unchanged, and `Embedded()` now sorts the packs by name.
 

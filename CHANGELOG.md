@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+- New pack `eu-telecom` (country EU, off by default): IMEI (Luhn, needs a keyword), IMSI and MSISDN (format only, keyword required). Switch them on on the Rules page.
+
 ## [0.6.0] - 2026-12-03
 
 ### Changed
