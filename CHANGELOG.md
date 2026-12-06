@@ -6,7 +6,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ## [Unreleased]
 
 ### Added
-- Relay routes (admin API only, nothing is forwarded yet): table `relay_routes` and `GET|POST /api/relay-routes`, `PUT|DELETE /api/relay-routes/:id`. Deleting a rule set clears it from the routes that used it.
+- Relay listener (`HYSHYS_RELAY_ADDR`, default `127.0.0.1:8792`, `off` disables): `/r/<route-id>/<rest>` cleans every string and number in a JSON body with the route's rule set, forwards it to the route's target with the client's own headers, and returns the answer unchanged (one-way). Refusals (404, 405, 401, 413, 415, 422) are logged as `rejected`; `dry_run` routes store the original and cleaned body in the Inspector. Events get `mode = relay` and `route_id`; the Traffic panel shows the route.
+- Relay routes (admin API; the relay listener forwards them): table `relay_routes` and `GET|POST /api/relay-routes`, `PUT|DELETE /api/relay-routes/:id`. Deleting a rule set clears it from the routes that used it.
 - New pack `eu-telecom` (country EU, off by default): IMEI (Luhn, needs a keyword), IMSI and MSISDN (format only, keyword required). Switch them on on the Rules page.
 
 ## [0.6.0] - 2026-12-03

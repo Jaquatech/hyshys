@@ -91,6 +91,7 @@ export function LogPanel({ row, onClose, className }: LogPanelProps) {
           </Badge>{" "}
           <span className="text-text-3">{modeText(row)}</span>
         </Field>
+        {row.mode === "relay" && <Field term="Route">{row.route_id ?? row.model ?? "—"}</Field>}
         <Field term="Rule set">{row.rule_set ?? "—"}</Field>
         <Field term="Session">
           {row.session_id ? <code className="font-mono text-xs">{row.session_id}</code> : "—"}

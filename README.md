@@ -285,8 +285,7 @@ user exists; until then the API is open, as before.
 
 ## Relay routes (admin API)
 
-Relay mode passes ordinary JSON APIs through HysHys. This step only stores the route definitions; nothing is
-forwarded yet. A route says under which id it is reachable, to which fixed target URL the cleaned body goes, which
+Relay mode passes ordinary JSON APIs through HysHys (see "Relay mode (pass-through)" below). A route says under which id it is reachable, to which fixed target URL the cleaned body goes, which
 rule set cleans it and whether a client key is required. Writes need an admin (viewers read only).
 
 | Method and path | Behaviour |
@@ -306,6 +305,47 @@ default 1024), `timeout_s` (1 to 300, default 30). Deleting a rule set sets `rul
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8788/api/relay-routes `
   -Headers @{ "X-Requested-With" = "hyshys" } -ContentType "application/json" `
   -Body '{"id":"crm","name":"CRM","target_url":"https://crm.example.com/api","methods":["POST","PUT"]}'
+```
+
+## Relay mode (pass-through)
+
+The relay is a third listener (default `127.0.0.1:8792`, `HYSHYS_RELAY_ADDR`; the value `off` turns it off). A
+client sends a JSON message to `http://127.0.0.1:8792/r/<route-id>/<rest>`. HysHys replaces every personal value in
+the body with a placeholder, using the rules of the route's rule set, and forwards the result to the route's target
+URL (`<target>/<rest>?<query>`, same method). The answer of the target comes back unchanged. Nothing is restored: the
+target only ever sees placeholders. Routes are managed with the admin API above (a change applies within about a
+second). Only strings and numbers in the JSON are cleaned; keys, spacing and everything else stay as sent. The
+name of the field counts as context, so `"imei": 490154203237518` is cleaned and `"serial": 490154203237518` is
+not (when the IMEI rule needs a keyword). A number is replaced only when a rule matches all of it.
+
+Headers: the client's own headers go through untouched (`Authorization`, `X-Api-Key`, cookies ...), except hop-by-hop
+headers, `Host`, `Content-Length`, `Accept-Encoding` and every `X-HysHys-*` header. A HysHys key is sent in
+`X-HysHys-Key` (never in `Authorization`, which belongs to the target); it names the client in the event. A route
+with `require_key` refuses requests without a valid key; a bad key on another route is ignored. A route with
+`dry_run` forwards nothing: it answers `{"status":"dry_run","hits":N}` and stores the original and the cleaned body
+in the Inspector (table `debug_events`).
+
+| Status | `error.type` | When |
+|---|---|---|
+| 404 | `not_found` | Unknown or disabled route |
+| 405 | `method_not_allowed` | Method not on the route (`Allow` lists the methods) |
+| 401 | `authentication_error` | `require_key` and no valid `X-HysHys-Key` (`HysHys key required`) |
+| 415 | `unsupported_media_type` | Body is not `application/json` or `+json` |
+| 413 | `payload_too_large` | Body over the route's `max_body_kb` |
+| 422 | `invalid_json` | Not valid JSON, trailing data or nesting deeper than 64 (never forwarded) |
+| 503 | `rules_error` | Rule build errors with `HYSHYS_ON_RULE_ERROR=block` |
+| 502 / 504 | `upstream_unreachable` / `upstream_timeout` | The target did not answer (timeout is the route's `timeout_s`) |
+
+A refusal is logged as an event with error `rejected`; nothing is forwarded. Relay events have mode `relay`, the
+route id (shown as the model in Traffic), the client, hit counts per rule and no body or header. Redirects of the
+target are returned to the client, not followed. XML, form and plain text bodies are not supported yet (415).
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8792/r/crm/v1/contacts `
+  -Headers @{ "Authorization" = "Bearer my-crm-token"; "X-HysHys-Key" = "hh_..." } `
+  -ContentType "application/json" `
+  -Body '{"email":"anna@example.fi","iban":"FI2112345600000785","note":"hello"}'
+# the target receives {"email":"<EMAIL_1>","iban":"<IBAN_1>","note":"hello"}
 ```
 
 ## Failure modes

@@ -106,9 +106,16 @@ func run() error {
 		set.Run(ctx, rulesInterval)
 	}()
 
-	failed := make(chan error, 2)
+	failed := make(chan error, 3)
 	go serve(liveSrv, failed)
 	go serve(debugSrv, failed)
+	servers := []*http.Server{liveSrv, debugSrv}
+	if cfg.RelayAddr != "" {
+		relaySrv := newServer(cfg.RelayAddr, buildRelay(cfg, st, events, sessions, set))
+		log.Printf("relay on %s", cfg.RelayAddr)
+		go serve(relaySrv, failed)
+		servers = append(servers, relaySrv)
+	}
 
 	var serveErr error
 	select {
@@ -116,7 +123,7 @@ func run() error {
 	case <-ctx.Done():
 	}
 	stop()
-	shutdown(liveSrv, debugSrv)
+	shutdown(servers...)
 	events.Close() // write every queued event before the database closes
 	<-purgeDone
 	<-rulesDone
@@ -201,10 +208,35 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 		UpstreamKey: cfg.UpstreamKey,
 		RequireKey:  set.RequireKey,
 	}
-	guard := hostguard.New(cfg.AllowedHosts, cfg.LiveAddr, cfg.DebugAddr)
+	guard := hostguard.New(cfg.AllowedHosts, cfg.LiveAddr, cfg.DebugAddr, cfg.RelayAddr)
 	live = guard.Wrap(withRoutes("hyshys-live", proxy.NewLive(opts), false))
 	debug = guard.Wrap(withRoutes("hyshys-debug", proxy.NewDebug(opts), true))
 	return live, debug
+}
+
+// buildRelay returns the handler of the relay listener: /r/<route-id>/..., plus /healthz and /version. Routes and
+// their rules come from set on every request.
+func buildRelay(cfg config.Config, st *store.Store, events proxy.EventLogger, sessions *session.Store, set *ruleset.Set) http.Handler {
+	api := proxy.NewRelay(proxy.RelayOptions{
+		Route:         set.Route,
+		RulesForRoute: set.RulesForRoute,
+		KeyFor:        set.KeyFor,
+		TouchKey:      st.TouchClientKey,
+		Sessions:      sessions,
+		Log:           events,
+		RulesBroken: func() bool {
+			if cfg.OnRuleError != "block" {
+				return false
+			}
+			_, _, errs := set.Status()
+			return len(errs) > 0
+		},
+	})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", health("hyshys-relay"))
+	mux.HandleFunc("GET /version", version.Handler())
+	mux.Handle("/r/", api)
+	return hostguard.New(cfg.AllowedHosts, cfg.LiveAddr, cfg.DebugAddr, cfg.RelayAddr).Wrap(mux)
 }
 
 // ruleStatus describes the current rule snapshot for GET /rules/status. Errors is never nil.
