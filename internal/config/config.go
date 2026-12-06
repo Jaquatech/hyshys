@@ -31,6 +31,8 @@ type Config struct {
 	// PackDir (HYSHYS_PACK_DIR) is an optional folder of rule pack files (*.json). A pack there replaces the
 	// embedded pack with the same pack id; other packs are added. Empty: the embedded packs only.
 	PackDir string
+	// RelayAddr (HYSHYS_RELAY_ADDR, default 127.0.0.1:8792) is the relay listener; empty means it is off ("off").
+	RelayAddr string
 }
 
 // errAllowedHosts never echoes the variable's value.
@@ -42,6 +44,7 @@ var errClientKeys = errors.New("HYSHYS_CLIENT_KEYS is invalid")
 const (
 	defaultLiveAddr  = "127.0.0.1:8787"
 	defaultDebugAddr = "127.0.0.1:8790"
+	defaultRelayAddr = "127.0.0.1:8792"
 	defaultUpstream  = "https://api.openai.com"
 	defaultDBPath    = "hyshys.db"
 	defaultRetention = 24
@@ -113,6 +116,11 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
+	relayAddr := strings.TrimSpace(get("HYSHYS_RELAY_ADDR", defaultRelayAddr))
+	if strings.EqualFold(relayAddr, "off") {
+		relayAddr = ""
+	}
+
 	cfg := Config{
 		AllowedHosts:    allowedHosts,
 		LiveAddr:        get("HYSHYS_ADDR", defaultLiveAddr),
@@ -124,11 +132,15 @@ func Load(getenv func(string) string) (Config, error) {
 		PlaceholderHint: hint,
 		OnRuleError:     onRuleError,
 		PackDir:         strings.TrimSpace(getenv("HYSHYS_PACK_DIR")),
+		RelayAddr:       relayAddr,
 		ClientKeys:      clientKeys,
 		UpstreamKey:     strings.TrimSpace(getenv("HYSHYS_UPSTREAM_KEY")),
 	}
 	if cfg.LiveAddr == cfg.DebugAddr {
 		return Config{}, errors.New("live and debug addresses must differ")
+	}
+	if cfg.RelayAddr != "" && (cfg.RelayAddr == cfg.LiveAddr || cfg.RelayAddr == cfg.DebugAddr) {
+		return Config{}, errors.New("relay address must differ from the live and debug addresses")
 	}
 	return cfg, nil
 }

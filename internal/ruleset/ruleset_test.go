@@ -251,6 +251,10 @@ func (f *fakeSource) Allowlist() ([]string, error) {
 	return f.allow, nil
 }
 
+func (f *fakeSource) RelayRoutes() ([]store.RelayRoute, error) {
+	return nil, nil
+}
+
 func (f *fakeSource) DataVersion() (int64, error) {
 	if f.versErr != nil {
 		return 0, f.versErr

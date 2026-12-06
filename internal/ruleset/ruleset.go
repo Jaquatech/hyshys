@@ -24,6 +24,7 @@ type Source interface {
 	ListActiveClientKeys() ([]store.ClientKeyRow, error)
 	RequireAPIKey() (bool, error)
 	Allowlist() ([]string, error)
+	RelayRoutes() ([]store.RelayRoute, error)
 	DataVersion() (int64, error)
 }
 
@@ -35,13 +36,14 @@ type KeyRef struct {
 
 // state is one published snapshot. It is never modified after it is stored.
 type state struct {
-	all      []rules.Rule           // every enabled rule, in priority order
-	defaults []rules.Rule           // rules of the default rule set
-	sets     map[int64][]rules.Rule // rules per rule set id, shared compiled rules
-	clients  map[string]int64       // client name -> rule set id
-	keys     map[string]KeyRef      // SHA-256 hex of an active key -> its client
-	keyed    map[string]bool        // clients with at least one active database key
-	require  bool                   // the "Require API key" switch
+	all      []rules.Rule                // every enabled rule, in priority order
+	defaults []rules.Rule                // rules of the default rule set
+	sets     map[int64][]rules.Rule      // rules per rule set id, shared compiled rules
+	clients  map[string]int64            // client name -> rule set id
+	keys     map[string]KeyRef           // SHA-256 hex of an active key -> its client
+	keyed    map[string]bool             // clients with at least one active database key
+	require  bool                        // the "Require API key" switch
+	routes   map[string]store.RelayRoute // enabled relay routes by id
 	errs     []string
 	version  int64
 }
@@ -135,6 +137,17 @@ func (s *Set) refresh(force bool) (bool, error) {
 	allow, err := s.src.Allowlist()
 	if err != nil {
 		return false, fmt.Errorf("ruleset: read allowlist: %w", err)
+	}
+
+	routeRows, err := s.src.RelayRoutes()
+	if err != nil {
+		return false, fmt.Errorf("ruleset: list relay routes: %w", err)
+	}
+	routes := make(map[string]store.RelayRoute, len(routeRows))
+	for _, rt := range routeRows {
+		if rt.Enabled {
+			routes[rt.ID] = rt
+		}
 	}
 
 	// Each enabled row is compiled once. Rows that fail to build are reported and left out of every set.
@@ -248,6 +261,7 @@ func (s *Set) refresh(force bool) (bool, error) {
 		keys:     keys,
 		keyed:    keyed,
 		require:  require,
+		routes:   routes,
 		errs:     msgs,
 		version:  version,
 	})
@@ -313,6 +327,27 @@ func (s *Set) RulesForSet(id int64) ([]rules.Rule, bool) {
 	}
 	picked, ok := cur.sets[id]
 	return picked, ok
+}
+
+// Route returns the enabled relay route with this id. A disabled or unknown route, or no snapshot yet, gives false.
+func (s *Set) Route(id string) (store.RelayRoute, bool) {
+	cur := s.cur.Load()
+	if cur == nil {
+		return store.RelayRoute{}, false
+	}
+	rt, ok := cur.routes[id]
+	return rt, ok
+}
+
+// RulesForRoute returns the rules of the route's rule set, or the default set when the route has none or the
+// set is gone. It never returns nil, and the slice must not be modified.
+func (s *Set) RulesForRoute(rt store.RelayRoute) []rules.Rule {
+	if rt.RuleSetID != nil {
+		if picked, ok := s.RulesForSet(*rt.RuleSetID); ok {
+			return picked
+		}
+	}
+	return s.Rules()
 }
 
 // KeyFor looks up an active database proxy key by the lowercase hex SHA-256 of its token. Revoked keys are

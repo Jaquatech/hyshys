@@ -288,6 +288,7 @@ export function appendOlder(existing: LogEvent[], items: LogEvent[]): LogEvent[]
 // and the page shows what it can: every logged request is an AI (llm) request today.
 export type TrafficEvent = LogEvent & {
   mode?: string | null;
+  route_id?: string | null; // relay events: the route
   rule_set?: string | null;
 };
 

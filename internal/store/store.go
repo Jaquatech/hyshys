@@ -83,6 +83,8 @@ type Event struct {
 	Error       string    // empty -> NULL (ok), else upstream_unreachable, upstream_timeout, upstream_4xx, upstream_5xx, rejected or not_implemented
 	ErrorDetail string    // empty -> NULL; a short reason, cut by TruncateDetail when stored
 	RuleHits    []RuleHit // hits per rule; stored in event_rules
+	Mode        string    // "llm" (default when empty) or "relay"
+	RouteID     string    // relay route id; empty -> NULL
 }
 
 // MaxDetailRunes is the longest stored error detail, in characters.
@@ -158,11 +160,14 @@ func insertEvent(tx *sql.Tx, e Event) error {
 		sessionID = sql.NullString{String: e.SessionID, Valid: true}
 	}
 
-	// Every event written here is an LLM-mode event: mode 'llm' and no route.
+	mode := e.Mode
+	if mode == "" {
+		mode = "llm"
+	}
 	res, err := tx.Exec(
-		`INSERT INTO events(ts, session_id, client, model, hits, status, duration_ms, upstream, error, error_detail, mode, route_id) VALUES (?,?,?,?,?,?,?,?,?,?,'llm',NULL)`,
+		`INSERT INTO events(ts, session_id, client, model, hits, status, duration_ms, upstream, error, error_detail, mode, route_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
 		ts.UTC().Format(timeLayout), sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS, nullIfEmpty(e.Upstream), nullIfEmpty(e.Error),
-		nullIfEmpty(TruncateDetail(e.ErrorDetail)),
+		nullIfEmpty(TruncateDetail(e.ErrorDetail)), mode, nullIfEmpty(e.RouteID),
 	)
 	if err != nil {
 		return fmt.Errorf("store: insert event: %w", err)

@@ -15,6 +15,7 @@ func TestLoad(t *testing.T) {
 	defaults := Config{
 		LiveAddr:        "127.0.0.1:8787",
 		DebugAddr:       "127.0.0.1:8790",
+		RelayAddr:       "127.0.0.1:8792",
 		Upstream:        "https://api.openai.com",
 		DBPath:          "hyshys.db",
 		DebugRetention:  24 * time.Hour,
@@ -245,6 +246,31 @@ func TestLoad(t *testing.T) {
 }
 
 // TestLoadClientKeysErrorHidesValue checks that a bad HYSHYS_CLIENT_KEYS error never echoes the secret.
+func TestLoadRelayAddr(t *testing.T) {
+	tests := []struct {
+		name, value, want string
+		wantErr           bool
+	}{
+		{"default", "", "127.0.0.1:8792", false},
+		{"custom", "0.0.0.0:9000", "0.0.0.0:9000", false},
+		{"off", "off", "", false},
+		{"off any case", "OFF", "", false},
+		{"same as live", "127.0.0.1:8787", "", true},
+		{"same as debug", "127.0.0.1:8790", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := Load(envFrom(map[string]string{"HYSHYS_RELAY_ADDR": tt.value}))
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v", err)
+			}
+			if err == nil && cfg.RelayAddr != tt.want {
+				t.Errorf("RelayAddr = %q, want %q", cfg.RelayAddr, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoadClientKeysErrorHidesValue(t *testing.T) {
 	secret := "sk-secret-value"
 	bad := []string{
