@@ -14,6 +14,7 @@ import { registerDocs } from "./routes/docs.js";
 import { registerEvents } from "./routes/events.js";
 import { registerLicenses } from "./routes/licenses.js";
 import { registerRules } from "./routes/rules.js";
+import { registerRelayRoutes } from "./routes/relay-routes.js";
 import { registerRuleSets } from "./routes/rule-sets.js";
 import { registerRuleStatus } from "./routes/rule-status.js";
 import { registerSessions } from "./routes/sessions.js";
@@ -72,6 +73,7 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
   registerRules(app, deps.db);
   registerRuleSets(app, deps.db);
   registerClientKeys(app, deps.db);
+  registerRelayRoutes(app, deps.db);
   registerDebug(app, deps.db);
   registerEvents(app, deps.db);
   registerStats(app, deps.db);

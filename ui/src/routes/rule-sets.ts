@@ -243,7 +243,11 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
     const id = parseId(req.params.id);
     const row = get(id);
     if (row.name === DEFAULT) throw badRequest("the default rule set cannot be deleted");
-    deleteSet.run(id); // memberships and client assignments cascade; those clients fall back to default
+    inTransaction(db, () => {
+      // relay routes have no foreign key: they fall back to the default set
+      db.prepare("UPDATE relay_routes SET rule_set_id = NULL WHERE rule_set_id = ?").run(id);
+      deleteSet.run(id); // memberships and client assignments cascade; those clients fall back to default
+    });
     return reply.code(204).send();
   });
 }
