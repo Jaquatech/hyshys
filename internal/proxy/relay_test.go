@@ -87,6 +87,12 @@ func newRelayEnv(t *testing.T, targetURL string, edit func(*store.RelayRoute)) *
 			return r, ok && r.Enabled
 		},
 		RulesForRoute: func(r store.RelayRoute) []rules.Rule { return env.rules(r) },
+		RuleSetNameForRoute: func(r store.RelayRoute) string {
+			if r.RuleSetID != nil && *r.RuleSetID == 5 {
+				return "small"
+			}
+			return "default"
+		},
 		KeyFor: func(h string) (ruleset.KeyRef, bool) {
 			if h == hashOf(validKey) {
 				return ruleset.KeyRef{ID: 7, Client: "acme"}, true
@@ -160,6 +166,31 @@ func TestRelayHappyPath(t *testing.T) {
 	}
 	if len(ev.RuleHits) != 1 || ev.RuleHits[0].Name != "email" || ev.RuleHits[0].Hits != 1 {
 		t.Errorf("rule hits = %+v", ev.RuleHits)
+	}
+}
+
+func TestRelayEventRuleSet(t *testing.T) {
+	five := int64(5)
+	cases := []struct {
+		name    string
+		edit    func(*store.RelayRoute)
+		headers map[string]string
+		want    string
+	}{
+		{"named set", func(r *store.RelayRoute) { r.RuleSetID = &five }, nil, "small"},
+		{"no set", nil, nil, "default"},
+		{"refused before scrubbing", func(r *store.RelayRoute) { r.RequireKey = true }, map[string]string{"X-HysHys-Key": "wrong"}, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tg := newTarget(t)
+			env := newRelayEnv(t, tg.URL, c.edit)
+			env.send(t, "POST", "/r/t1", `{"email":"anna@example.fi"}`, c.headers)
+			ev := env.onlyEvent(t)
+			if ev.Mode != "relay" || ev.RouteID != "t1" || ev.RuleSet != c.want {
+				t.Errorf("mode %q route %q rule set %q, want relay t1 %q", ev.Mode, ev.RouteID, ev.RuleSet, c.want)
+			}
+		})
 	}
 }
 

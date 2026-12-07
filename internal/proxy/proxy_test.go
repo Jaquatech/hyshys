@@ -236,7 +236,7 @@ func TestLiveChatAnonymizesForwardsAndRestores(t *testing.T) {
 	events, _ := log.snapshot()
 	want := store.Event{
 		SessionID: "s1", Client: "agentdesk", Model: "m", Hits: 2, Status: 200,
-		Upstream: strings.TrimPrefix(url, "http://"),
+		Upstream: strings.TrimPrefix(url, "http://"), RuleSet: "default",
 		RuleHits: []store.RuleHit{{Name: "email", Label: "EMAIL", Hits: 1}, {Name: "ipv4", Label: "IPV4", Hits: 1}},
 	}
 	if len(events) != 1 {

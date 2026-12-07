@@ -7,6 +7,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ### Added
 - Docker setup (`docker-compose.yml`) for the proxy and admin UI, and `HYSHYS_UI_HOST` for the UI listen address.
+- Traffic: `GET /api/events` returns `mode`, `route_id` and `rule_set`, so Relay events show the Relay badge and route; new column `events.rule_set` holds the name of the rule set applied (relay and AI requests that were scrubbed; NULL for older rows and refusals before scrubbing).
 
 ### Added
 - Test lab cases in the admin API: table `testlab_cases`, `GET|POST /api/testlab/cases`, `PUT|DELETE /api/testlab/cases/:id`, `POST /api/testlab/cases/:id/start` (token and key pass through, never stored or logged), `stop`, `status`, `truth`, `generators`, `preview`. Start, stop and truth are admin only.

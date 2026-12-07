@@ -121,6 +121,9 @@ type Options struct {
 	// RuleSourceFor returns the rules for a request from the named client (empty when unnamed). Set, it is
 	// used by the chat handlers in place of RuleSource. nil -> RuleSource / Rules as before.
 	RuleSourceFor func(client string) []rules.Rule
+	// RuleSetNameFor returns the name of the rule set RuleSourceFor picks for the client; it is logged in the
+	// event. nil -> `default`.
+	RuleSetNameFor func(client string) string
 	// RuleSourceForSet returns the rules of one rule set by id (false when unknown). Used by POST /rules/test
 	// with rule_set_id; nil -> a rule_set_id is answered with 400.
 	RuleSourceForSet func(id int64) ([]rules.Rule, bool)
@@ -176,6 +179,14 @@ func (h *handler) rulesFor(client string) []rules.Rule {
 		return h.o.RuleSourceFor(client)
 	}
 	return h.rules()
+}
+
+// ruleSetNameFor is the rule set name logged for a request from the named client.
+func (h *handler) ruleSetNameFor(client string) string {
+	if h.o.RuleSetNameFor != nil {
+		return h.o.RuleSetNameFor(client)
+	}
+	return store.DefaultRuleSet
 }
 
 type handler struct {
@@ -348,6 +359,7 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 		Error:       class,
 		ErrorDetail: detail,
 		RuleHits:    sc.ruleHits(),
+		RuleSet:     h.ruleSetNameFor(who.Client),
 	})
 }
 
