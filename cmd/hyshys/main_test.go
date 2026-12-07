@@ -69,14 +69,16 @@ func (u *fakeUpstream) snapshot() (requests int, body, auth string) {
 
 // harness serves both handlers from buildHandlers over a real store in a temp directory.
 type harness struct {
-	t      *testing.T
-	up     *fakeUpstream
-	st     *store.Store
-	events *store.EventQueue
-	set    *ruleset.Set
-	dbPath string
-	live   *httptest.Server
-	debug  *httptest.Server
+	t        *testing.T
+	up       *fakeUpstream
+	st       *store.Store
+	events   *store.EventQueue
+	set      *ruleset.Set
+	dbPath   string
+	cfg      config.Config
+	sessions *session.Store
+	live     *httptest.Server
+	debug    *httptest.Server
 }
 
 func newHarness(t *testing.T) *harness {
@@ -109,8 +111,9 @@ func newHarnessMode(t *testing.T, mode string) *harness {
 	}
 	events := store.NewEventQueue(st)
 	t.Cleanup(func() { events.Close() }) // runs before st.Close (cleanups run last in, first out)
-	live, debug := buildHandlers(cfg, st, events, session.NewStore(30*time.Minute, nil), set)
-	h := &harness{t: t, up: up, st: st, set: set, dbPath: dbPath, events: events}
+	sessions := session.NewStore(30*time.Minute, nil)
+	live, debug := buildHandlers(cfg, st, events, sessions, set)
+	h := &harness{t: t, up: up, st: st, set: set, dbPath: dbPath, events: events, cfg: cfg, sessions: sessions}
 	h.live = httptest.NewServer(live)
 	t.Cleanup(h.live.Close)
 	h.debug = httptest.NewServer(debug)
