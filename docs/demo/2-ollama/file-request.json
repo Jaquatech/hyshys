@@ -1,0 +1,9 @@
+{
+  "model": "qwen3:4b-instruct",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Summarise this support ticket in three bullets and name the sender.\n\nTicket 4711 (fictional demo data)\nFrom: Sofia Rossi <sofia.rossi@example.com>, tax code RSSMRA85T10A562S\nPhone: +39 06 1234 5678\nSince Monday I cannot sign in from 198.51.100.23. My company card 4111 1111 1111 1111\nwas charged twice. Please refund to IBAN FR14 2004 1010 0505 0001 3M02 606.\n"
+    }
+  ]
+}

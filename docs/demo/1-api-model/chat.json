@@ -1,0 +1,18 @@
+{
+  "model": "claude-haiku-5-5",
+  "max_tokens": 500,
+  "messages": [
+    {
+      "role": "user",
+      "content": "I am Anna Schmidt (anna.schmidt@example.com) at Alpine Data AG. Draft a short meeting invitation to Lucas Martin, lucas.martin@example.com."
+    },
+    {
+      "role": "assistant",
+      "content": "Hi Lucas Martin, could we meet on Tuesday at 10:00? Regards, Anna Schmidt"
+    },
+    {
+      "role": "user",
+      "content": "Make it more formal and add both email addresses in the signature."
+    }
+  ]
+}

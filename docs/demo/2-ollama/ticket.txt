@@ -1,0 +1,5 @@
+Ticket 4711 (fictional demo data)
+From: Sofia Rossi <sofia.rossi@example.com>, tax code RSSMRA85T10A562S
+Phone: +39 06 1234 5678
+Since Monday I cannot sign in from 198.51.100.23. My company card 4111 1111 1111 1111
+was charged twice. Please refund to IBAN FR14 2004 1010 0505 0001 3M02 606.

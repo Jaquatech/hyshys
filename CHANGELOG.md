@@ -6,6 +6,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ## [Unreleased]
 
 ### Added
+- Docker setup (`docker-compose.yml`) for the proxy and admin UI, and `HYSHYS_UI_HOST` for the UI listen address.
+
+### Added
 - Relay routes page (`/routes`, no longer "Soon"): admins create, edit and delete relay routes (target, methods, rule set, key, dry run, limits); a card per route shows its status, the URL clients call and a PowerShell example. Viewers see the cards only.
 - Relay listener (`HYSHYS_RELAY_ADDR`, default `127.0.0.1:8792`, `off` disables): `/r/<route-id>/<rest>` cleans every string and number in a JSON body with the route's rule set, forwards it to the route's target with the client's own headers, and returns the answer unchanged (one-way). Refusals (404, 405, 401, 413, 415, 422) are logged as `rejected`; `dry_run` routes store the original and cleaned body in the Inspector. Events get `mode = relay` and `route_id`; the Traffic panel shows the route.
 - Relay routes (admin API; the relay listener forwards them): table `relay_routes` and `GET|POST /api/relay-routes`, `PUT|DELETE /api/relay-routes/:id`. Deleting a rule set clears it from the routes that used it.

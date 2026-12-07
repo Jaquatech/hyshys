@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<invoice number="2026-0815">
+  <seller>
+    <name>Nordwind Logistics GmbH</name>
+    <vat>VAT number DE136695976</vat>
+    <iban>DE89 3704 0044 0532 0130 00</iban>
+  </seller>
+  <buyer>
+    <name>Blue Harbour BV</name>
+    <contact>Emma Visser</contact>
+    <email>emma.visser@example.com</email>
+  </buyer>
+  <integration host="192.0.2.10" apiKey="sk-proj-DEMO000000000000000000000000"/>
+  <line quantity="12" unitPrice="400.00" currency="EUR">Transport services</line>
+</invoice>

@@ -1,0 +1,10 @@
+{
+  "model": "claude-haiku-5-5",
+  "max_tokens": 500,
+  "messages": [
+    {
+      "role": "user",
+      "content": "Summarise this agreement in five bullets. Keep the contact details.\n\nSERVICE AGREEMENT NOTE (fictional demo data)\n\nSupplier: Nordwind Logistics GmbH, VAT number DE136695976\nCustomer: Blue Harbour BV\n\nCustomer contact: Emma Visser, emma.visser@example.com, +31 20 123 4567\nSupplier contact: Lucas Martin, lucas.martin@example.com, +33 1 23 45 67 89\n\nPayment: 4 800 EUR monthly to IBAN DE89 3704 0044 0532 0130 00.\nSupport access: server 192.0.2.10, password=Sommer2026!demo\nNotice period: 3 months. Service level: 99.5 percent, response within 4 hours.\n"
+    }
+  ]
+}

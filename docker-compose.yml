@@ -1,0 +1,42 @@
+# HysHys in Docker. Start: docker compose up -d --build
+# UI http://localhost:6110, live proxy :6111, relay :6112, debug :6113 (this computer only).
+# A relay route to Nordveil on the same computer uses http://host.docker.internal:6101/v1/ingest/<api>
+name: hyshys
+
+services:
+  proxy:
+    build: { context: ., target: proxy }
+    restart: unless-stopped
+    environment:
+      HYSHYS_ADDR: 0.0.0.0:8787
+      HYSHYS_DEBUG_ADDR: 0.0.0.0:8790
+      HYSHYS_RELAY_ADDR: 0.0.0.0:8792
+      HYSHYS_DB: /data/hyshys.db
+      HYSHYS_ALLOWED_HOSTS: proxy
+      HYSHYS_UPSTREAM: ${HYSHYS_UPSTREAM:-https://api.openai.com}
+      HYSHYS_UPSTREAM_KEY: ${HYSHYS_UPSTREAM_KEY:-}
+    ports:
+      - "127.0.0.1:6111:8787"
+      - "127.0.0.1:6112:8792"
+      - "127.0.0.1:6113:8790"
+    volumes: [data:/data]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8792/healthz"]
+      interval: 5s
+      retries: 10
+
+  ui:
+    build: { context: ., target: ui }
+    restart: unless-stopped
+    depends_on:
+      proxy: { condition: service_healthy }
+    environment:
+      HYSHYS_UI_HOST: 0.0.0.0
+      HYSHYS_DB: /data/hyshys.db
+      HYSHYS_DEBUG_URL: http://proxy:8790
+      HYSHYS_UPSTREAM: ${HYSHYS_UPSTREAM:-https://api.openai.com}
+    ports: ["127.0.0.1:6110:8788"]
+    volumes: [data:/data]
+
+volumes:
+  data:
