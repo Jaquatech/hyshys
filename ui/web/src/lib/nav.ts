@@ -9,6 +9,7 @@ import {
   Plug,
   Route,
   ScrollText,
+  TestTube2,
   UserCog,
   Users,
 } from "lucide-react";
@@ -54,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/playground", label: "Playground", icon: FlaskConical, adminOnly: true },
       { to: "/inspector", label: "Inspector", icon: Bug },
       { to: "/routes", label: "Relay routes", icon: Route },
+      { to: "/test-lab", label: "Test lab", icon: TestTube2 },
     ],
   },
   {

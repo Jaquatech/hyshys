@@ -14,6 +14,7 @@ const NotFoundPage = lazy(() => import("@/pages/NotFoundPage").then((m) => ({ de
 const RelayRoutesPage = lazy(() => import("@/pages/RelayRoutesPage").then((m) => ({ default: m.RelayRoutesPage })));
 const RuleSetsPage = lazy(() => import("@/pages/RuleSetsPage").then((m) => ({ default: m.RuleSetsPage })));
 const RulesPage = lazy(() => import("@/pages/RulesPage").then((m) => ({ default: m.RulesPage })));
+const TestLabPage = lazy(() => import("@/pages/TestLabPage").then((m) => ({ default: m.TestLabPage })));
 const TesterPage = lazy(() => import("@/pages/TesterPage").then((m) => ({ default: m.TesterPage })));
 const UsersPage = lazy(() => import("@/pages/UsersPage").then((m) => ({ default: m.UsersPage })));
 
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="rules" element={<Lazy><RulesPage /></Lazy>} />
         <Route path="rule-sets" element={<Lazy><RuleSetsPage /></Lazy>} />
         <Route path="routes" element={<Lazy><RelayRoutesPage /></Lazy>} />
+        <Route path="test-lab" element={<Lazy><TestLabPage /></Lazy>} />
         <Route path="clients" element={<Lazy><ClientsPage /></Lazy>} />
         <Route path="connect" element={<Lazy><ConnectPage /></Lazy>} />
         <Route path="users" element={<Lazy><UsersPage /></Lazy>} />
