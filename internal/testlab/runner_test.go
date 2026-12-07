@@ -154,6 +154,14 @@ func TestOneJobAtATimeAndStop(t *testing.T) {
 	if rec := call(t, h, "POST", "/testlab/start", startBody("slow", 1, 5)); rec.Code != http.StatusConflict {
 		t.Errorf("second start = %d, want 409", rec.Code)
 	}
+	// The first send runs in a goroutine: wait for it so Stop cannot cancel it before it happens.
+	deadline := time.Now().Add(5 * time.Second)
+	for r.Status().Sent < 1 {
+		if time.Now().After(deadline) {
+			t.Fatalf("first message never sent: %+v", r.Status())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	began := time.Now()
 	rec := call(t, h, "POST", "/testlab/stop", "")
 	if rec.Code != http.StatusOK || time.Since(began) > 2*time.Second {
