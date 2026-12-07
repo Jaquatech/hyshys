@@ -25,7 +25,10 @@ const ruleSetBody = `{"model":"m","messages":[{"role":"user","content":"Mail jan
 
 // ruleSetSource builds a real store with one rule set: "email-only" holds only the email rule and is
 // assigned to client "agentdesk". Every other client uses the default set. It returns RulesFor.
-func ruleSetSource(t *testing.T) func(string) []rules.Rule {
+func ruleSetSource(t *testing.T) func(string) []rules.Rule { return ruleSetSet(t).RulesFor }
+
+// ruleSetSet is the *ruleset.Set behind ruleSetSource.
+func ruleSetSet(t *testing.T) *ruleset.Set {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "rule-sets.db")
 	st, err := store.Open(path)
@@ -57,7 +60,32 @@ func ruleSetSource(t *testing.T) func(string) []rules.Rule {
 	if _, err := set.Refresh(); err != nil {
 		t.Fatalf("Refresh: %v", err)
 	}
-	return set.RulesFor
+	return set
+}
+
+func TestLiveEventRuleSetName(t *testing.T) {
+	tests := []struct{ name, key, want string }{
+		{"assigned client", keyNarrow, "email-only"},
+		{"unassigned client", keyOther, "default"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, url := startUpstream(t, 200, `{"choices":[]}`)
+			log := &fakeLog{}
+			o := options(url, log)
+			o.ClientKeys = ruleSetKeys()
+			set := ruleSetSet(t)
+			o.RuleSourceFor = set.RulesFor
+			o.RuleSetNameFor = set.RuleSetNameFor
+			h := proxy.NewLive(o)
+			do(t, h, http.MethodPost, "/v1/chat/completions", ruleSetBody,
+				map[string]string{"Authorization": "Bearer " + tt.key})
+			events, _ := log.snapshot()
+			if len(events) != 1 || events[0].RuleSet != tt.want {
+				t.Errorf("events = %+v, want one with rule set %q", events, tt.want)
+			}
+		})
+	}
 }
 
 func mustRaw(t *testing.T, db *sql.DB, query string, args ...any) {

@@ -508,6 +508,25 @@ describe("side panel", () => {
     expect(field("Rule set")).toBe("—");
   });
 
+  it("shows Route and Rule set for a relay row in the API shape", async () => {
+    stubApi(() => ({
+      items: [
+        { ...event(6), model: "orders", mode: "relay", route_id: "orders", rule_set: "default" } as LogEvent,
+        { ...event(5), mode: "llm", route_id: null, rule_set: null } as LogEvent,
+      ],
+      next_before: null,
+    }));
+    renderAt("/log");
+
+    await waitForRows(2);
+    expect(within(bodyRows()[0]).getByText("Relay")).toBeInTheDocument();
+    expect(within(bodyRows()[1]).getByText("AI")).toBeInTheDocument();
+    fireEvent.click(bodyRows()[0]);
+    expect(field("Mode")).toBe("Relay Relay (pass-through)");
+    expect(field("Route")).toBe("orders");
+    expect(field("Rule set")).toBe("default");
+  });
+
   it("keeps the list visible and the selected row highlighted while the panel is open", async () => {
     stubApi();
     renderAt("/log");

@@ -831,6 +831,33 @@ test("GET /api/events works on a database without the error_detail column (older
     { beforeApp: (db) => db.exec("ALTER TABLE events DROP COLUMN error_detail") },
   ));
 
+test("GET /api/events returns mode, route_id and rule_set for relay and llm rows", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (id, client, status, mode, route_id, rule_set) VALUES
+      (1, 'cli', 200, 'relay', 'orders', 'small'),
+      (2, 'cli', 200, 'llm', NULL, 'default'),
+      (3, 'cli', 200, 'llm', NULL, NULL)`);
+    const res = await app.inject({ method: "GET", url: "/api/events" });
+    assert.equal(res.statusCode, 200);
+    const [llmOld, llm, relay] = res.json().items;
+    assert.deepEqual([relay.mode, relay.route_id, relay.rule_set], ["relay", "orders", "small"]);
+    assert.deepEqual([llm.mode, llm.route_id, llm.rule_set], ["llm", null, "default"]);
+    assert.deepEqual([llmOld.mode, llmOld.route_id, llmOld.rule_set], ["llm", null, null]);
+  }));
+
+test("GET /api/events reads rule_set as null on a database without that column", () =>
+  withEnv(
+    async ({ app, db }) => {
+      db.exec("INSERT INTO events (id, client, status) VALUES (1, 'cli', 200)");
+      const res = await app.inject({ method: "GET", url: "/api/events" });
+      assert.equal(res.statusCode, 200);
+      const [row] = res.json().items;
+      assert.deepEqual([row.mode, row.route_id, row.rule_set], ["llm", null, null]);
+    },
+    // Only rule_set is dropped: relay-routes.ts already needs mode and route_id to build the app.
+    { beforeApp: (db) => db.exec("ALTER TABLE events DROP COLUMN rule_set") },
+  ));
+
 // Events for the range and search tests: fixed times on 2026-01-10 (UTC), so the assertions do not depend on the clock.
 const SEARCH_EVENTS = `INSERT INTO events (id, client, model, upstream, status, error, error_detail, ts) VALUES
   (1, 'cli', 'gpt-x', 'api.openai.com', 200, NULL, NULL, '2026-01-10 10:00:00'),

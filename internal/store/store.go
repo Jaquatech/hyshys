@@ -85,6 +85,7 @@ type Event struct {
 	RuleHits    []RuleHit // hits per rule; stored in event_rules
 	Mode        string    // "llm" (default when empty) or "relay"
 	RouteID     string    // relay route id; empty -> NULL
+	RuleSet     string    // name of the rule set applied; empty -> NULL
 }
 
 // MaxDetailRunes is the longest stored error detail, in characters.
@@ -165,9 +166,9 @@ func insertEvent(tx *sql.Tx, e Event) error {
 		mode = "llm"
 	}
 	res, err := tx.Exec(
-		`INSERT INTO events(ts, session_id, client, model, hits, status, duration_ms, upstream, error, error_detail, mode, route_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO events(ts, session_id, client, model, hits, status, duration_ms, upstream, error, error_detail, mode, route_id, rule_set) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		ts.UTC().Format(timeLayout), sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS, nullIfEmpty(e.Upstream), nullIfEmpty(e.Error),
-		nullIfEmpty(TruncateDetail(e.ErrorDetail)), mode, nullIfEmpty(e.RouteID),
+		nullIfEmpty(TruncateDetail(e.ErrorDetail)), mode, nullIfEmpty(e.RouteID), nullIfEmpty(e.RuleSet),
 	)
 	if err != nil {
 		return fmt.Errorf("store: insert event: %w", err)

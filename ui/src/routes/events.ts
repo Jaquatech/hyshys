@@ -14,6 +14,9 @@ interface EventRow {
   upstream: string | null;
   error: string | null;
   error_detail: string | null;
+  mode: string;
+  route_id: string | null;
+  rule_set: string | null;
   hit_rules?: HitRule[];
 }
 
@@ -106,9 +109,13 @@ export function registerEvents(app: FastifyInstance, db: DatabaseSync): void {
   const hasErrorDetail = (db.prepare("PRAGMA table_info(events)").all() as { name: string }[]).some(
     (c) => c.name === "error_detail",
   );
+  // The same for mode, route_id and rule_set: an old file reads as llm, NULL, NULL.
+  const columnNames = (db.prepare("PRAGMA table_info(events)").all() as { name: string }[]).map((c) => c.name);
+  const optional = (name: string, fallback: string): string =>
+    columnNames.includes(name) ? name : `${fallback} AS ${name}`;
   const cols =
     "id, session_id, ts, client, model, hits, status, duration_ms, upstream, error, " +
-    (hasErrorDetail ? "error_detail" : "NULL AS error_detail");
+    `${optional("error_detail", "NULL")}, ${optional("mode", "'llm'")}, ${optional("route_id", "NULL")}, ${optional("rule_set", "NULL")}`;
   // One query per page: the rule hits of every event id in the JSON array.
   const hitRules = db.prepare(
     "SELECT event_id, rule_name, label, hits FROM event_rules WHERE event_id IN (SELECT value FROM json_each(?)) " +

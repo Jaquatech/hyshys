@@ -14,6 +14,7 @@ var eventColumns = []struct{ name, typ string }{
 	{"error_detail", "TEXT"},
 	{"mode", "TEXT NOT NULL DEFAULT 'llm'"},
 	{"route_id", "TEXT"},
+	{"rule_set", "TEXT"},
 }
 
 // ruleColumns are the pack columns added to rules after the first schema (same rule as eventColumns).

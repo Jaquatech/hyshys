@@ -27,6 +27,8 @@ type RelayOptions struct {
 	Route func(id string) (store.RelayRoute, bool)
 	// RulesForRoute returns the rules of the route's rule set. *ruleset.Set satisfies it.
 	RulesForRoute func(store.RelayRoute) []rules.Rule
+	// RuleSetNameForRoute returns the name of that rule set, logged in the event. nil -> `default`.
+	RuleSetNameForRoute func(store.RelayRoute) string
 	// KeyFor looks up a database proxy key by the lowercase hex SHA-256 of its token. nil -> no key is valid.
 	KeyFor func(tokenHash string) (ruleset.KeyRef, bool)
 	// TouchKey sets last_used_at of a database key (see Options.TouchKey).
@@ -90,6 +92,14 @@ var (
 	relayInvalidJSON = relayReject{http.StatusUnprocessableEntity, "invalid_json", "body is not valid JSON", "body is not valid JSON"}
 	relayRulesBroken = relayReject{http.StatusServiceUnavailable, "rules_error", "redaction rules are broken; request blocked", "rule build error"}
 )
+
+// ruleSetName is the rule set name logged for a request that was scrubbed.
+func (rh *relayHandler) ruleSetName(rt store.RelayRoute) string {
+	if rh.o.RuleSetNameForRoute != nil {
+		return rh.o.RuleSetNameForRoute(rt)
+	}
+	return store.DefaultRuleSet
+}
 
 func (rh *relayHandler) refuse(w http.ResponseWriter, start time.Time, rt store.RelayRoute, client string, rej relayReject) {
 	writeError(w, rej.status, rej.message, rej.typ)
@@ -185,7 +195,7 @@ func (rh *relayHandler) serve(w http.ResponseWriter, r *http.Request) {
 	rh.h.logEvent(store.Event{
 		Mode: relayMode, RouteID: rt.ID, Client: client, Model: rt.ID, Hits: sc.hits, Status: status,
 		DurationMS: rh.o.Now().Sub(start).Milliseconds(), Upstream: target.Host, Error: class, ErrorDetail: detail,
-		RuleHits: sc.ruleHits(),
+		RuleHits: sc.ruleHits(), RuleSet: rh.ruleSetName(rt),
 	})
 }
 
@@ -199,13 +209,14 @@ func (rh *relayHandler) dryRun(w http.ResponseWriter, start time.Time, rt store.
 		rh.h.logEvent(store.Event{
 			Mode: relayMode, RouteID: rt.ID, Client: client, Model: rt.ID, Status: http.StatusInternalServerError,
 			DurationMS: rh.o.Now().Sub(start).Milliseconds(), Error: "rejected", ErrorDetail: "could not store debug event",
+			RuleSet: rh.ruleSetName(rt),
 		})
 		return
 	}
 	writeBody(w, http.StatusOK, "application/json", []byte(fmt.Sprintf(`{"status":"dry_run","hits":%d}`, sc.hits)))
 	rh.h.logEvent(store.Event{
 		Mode: relayMode, RouteID: rt.ID, Client: client, Model: rt.ID, Hits: sc.hits, Status: http.StatusOK,
-		DurationMS: rh.o.Now().Sub(start).Milliseconds(), RuleHits: sc.ruleHits(),
+		DurationMS: rh.o.Now().Sub(start).Milliseconds(), RuleHits: sc.ruleHits(), RuleSet: rh.ruleSetName(rt),
 	})
 }
 
