@@ -30,6 +30,11 @@ var ruleColumns = []struct{ name, typ string }{
 	{"stage", "TEXT NOT NULL DEFAULT 'pre'"},
 }
 
+// relayRouteColumns are the relay_routes columns added after the first schema (rl05).
+var relayRouteColumns = []struct{ name, typ string }{
+	{"use_client_set", "INTEGER NOT NULL DEFAULT 0"},
+}
+
 // migrateRules adds the missing pack columns to rules and the unique index on spec_id. Existing rows are kept
 // (spec_id NULL, retired 0), so nothing changes for built-in and user rules.
 func migrateRules(conn *sql.DB) error {

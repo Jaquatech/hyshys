@@ -85,6 +85,28 @@ test("create, list, update, delete", () =>
     assert.equal((await call(app, "GET", "/api/relay-routes")).json().length, 1);
   }));
 
+test("use_client_set round trips and must be a boolean", () =>
+  withEnv(async ({ app }) => {
+    const off = await call(app, "POST", "/api/relay-routes", valid);
+    assert.equal(off.json().use_client_set, false);
+    const on = await call(app, "POST", "/api/relay-routes", { ...valid, id: "on", use_client_set: true });
+    assert.equal(on.statusCode, 201, on.body);
+    assert.equal(on.json().use_client_set, true);
+
+    const put = await call(app, "PUT", "/api/relay-routes/crm", { use_client_set: true });
+    assert.equal(put.json().use_client_set, true);
+    assert.equal((await call(app, "PUT", "/api/relay-routes/crm", { name: "x" })).json().use_client_set, true); // kept
+    assert.equal((await call(app, "PUT", "/api/relay-routes/crm", { use_client_set: false })).json().use_client_set, false);
+    const listed = (await call(app, "GET", "/api/relay-routes")).json();
+    const byId = Object.fromEntries(listed.map((r: { id: string; use_client_set: boolean }) => [r.id, r.use_client_set]));
+    assert.deepEqual(byId, { crm: false, on: true });
+
+    for (const bad of [1, "true", null]) {
+      assert.equal((await call(app, "POST", "/api/relay-routes", { ...valid, id: "bad", use_client_set: bad })).statusCode, 400);
+      assert.equal((await call(app, "PUT", "/api/relay-routes/crm", { use_client_set: bad })).statusCode, 400);
+    }
+  }));
+
 test("requests_24h counts relay events of the route in the last day", () =>
   withEnv(async ({ app, db }) => {
     await call(app, "POST", "/api/relay-routes", valid);

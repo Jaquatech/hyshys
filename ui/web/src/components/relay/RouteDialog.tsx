@@ -58,6 +58,7 @@ function RouteForm({ route, ruleSets, onClose, onSaved }: Omit<RouteDialogProps,
   const [targetUrl, setTargetUrl] = useState(route?.target_url ?? "");
   const [methods, setMethods] = useState<string[]>(route?.methods ?? ["POST", "PUT", "PATCH"]);
   const [ruleSetId, setRuleSetId] = useState<number | null>(route?.rule_set_id ?? null);
+  const [useClientSet, setUseClientSet] = useState(route?.use_client_set ?? false);
   const [requireKey, setRequireKey] = useState(route?.require_key ?? false);
   const [dryRun, setDryRun] = useState(route?.dry_run ?? false);
   const [enabled, setEnabled] = useState(route?.enabled ?? true);
@@ -85,6 +86,7 @@ function RouteForm({ route, ruleSets, onClose, onSaved }: Omit<RouteDialogProps,
       target_url: targetUrl.trim(),
       methods,
       rule_set_id: ruleSetId,
+      use_client_set: useClientSet,
       require_key: requireKey,
       dry_run: dryRun,
       enabled,
@@ -106,6 +108,7 @@ function RouteForm({ route, ruleSets, onClose, onSaved }: Omit<RouteDialogProps,
         if (fields.target_url !== route.target_url) body.target_url = fields.target_url;
         if (!sameMethods(methods, route.methods)) body.methods = methods;
         if (fields.rule_set_id !== route.rule_set_id) body.rule_set_id = fields.rule_set_id;
+        if (fields.use_client_set !== route.use_client_set) body.use_client_set = fields.use_client_set;
         if (fields.require_key !== route.require_key) body.require_key = fields.require_key;
         if (fields.dry_run !== route.dry_run) body.dry_run = fields.dry_run;
         if (fields.enabled !== route.enabled) body.enabled = fields.enabled;
@@ -207,6 +210,14 @@ function RouteForm({ route, ruleSets, onClose, onSaved }: Omit<RouteDialogProps,
               ))}
           </select>
         </div>
+        <SwitchRow
+          id="route-use-client-set"
+          label="Use the caller's rule set"
+          checked={useClientSet}
+          disabled={busy}
+          onChange={setUseClientSet}
+          help="When the caller's HysHys key belongs to a client that has a rule set, that set is used. Otherwise the set chosen above is used."
+        />
 
         <SwitchRow
           id="route-require-key"

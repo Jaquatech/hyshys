@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS relay_routes (
   enabled     INTEGER NOT NULL DEFAULT 1,
   max_body_kb INTEGER NOT NULL DEFAULT 1024,          -- 1 to 10240
   timeout_s   INTEGER NOT NULL DEFAULT 30,            -- 1 to 300
+  use_client_set INTEGER NOT NULL DEFAULT 0,          -- rl05: follow the caller's rule set when its key names a client with one
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
