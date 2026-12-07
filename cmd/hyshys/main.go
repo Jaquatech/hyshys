@@ -16,6 +16,7 @@ import (
 	"hyshys/internal/ruleset"
 	"hyshys/internal/session"
 	"hyshys/internal/store"
+	"hyshys/internal/testlab"
 	"hyshys/internal/version"
 	"log"
 	"net/http"
@@ -210,7 +211,12 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 	}
 	guard := hostguard.New(cfg.AllowedHosts, cfg.LiveAddr, cfg.DebugAddr, cfg.RelayAddr)
 	live = guard.Wrap(withRoutes("hyshys-live", proxy.NewLive(opts), false))
-	debug = guard.Wrap(withRoutes("hyshys-debug", proxy.NewDebug(opts), true))
+	// The test lab (tl01) posts to this process's own relay listener; /testlab/ is on the debug listener only.
+	lab := testlab.NewRunner(testlab.RelayBase(cfg.RelayAddr))
+	debugMux := http.NewServeMux()
+	debugMux.Handle("/testlab/", lab.Handler())
+	debugMux.Handle("/", withRoutes("hyshys-debug", proxy.NewDebug(opts), true))
+	debug = guard.Wrap(debugMux)
 	return live, debug
 }
 

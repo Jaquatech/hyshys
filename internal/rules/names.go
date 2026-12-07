@@ -51,6 +51,10 @@ func firstNames() []string {
 	return out
 }
 
+// FirstNames returns the embedded first names the name rule knows (ASCII only), in file order. The test lab uses
+// them to make names that the rule finds. The slice is a copy.
+func FirstNames() []string { return firstNames() }
+
 func quoteAll(words []string) string {
 	q := make([]string, 0, len(words))
 	for _, w := range words {

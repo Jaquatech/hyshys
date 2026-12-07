@@ -647,3 +647,31 @@ func TestPurgeOnce(t *testing.T) {
 		t.Errorf("sessions after purge = %d, want 1", got)
 	}
 }
+
+// The test lab (tl01) is on the debug listener only; with the relay listener off a start is refused with 409.
+func TestTestlabOnDebugOnly(t *testing.T) {
+	h := newHarness(t)
+	get := func(base, path string) int {
+		resp, err := http.Get(base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if c := get(h.debug.URL, "/testlab/status"); c != http.StatusOK {
+		t.Errorf("debug /testlab/status = %d, want 200", c)
+	}
+	if c := get(h.live.URL, "/testlab/status"); c == http.StatusOK {
+		t.Errorf("live /testlab/status = %d, must not be served", c)
+	}
+	resp, err := http.Post(h.debug.URL+"/testlab/start", "application/json", strings.NewReader(
+		`{"route":"r","message":{"a":"x"},"per_minute":10,"total":1}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusConflict {
+		t.Errorf("start with the relay off = %d, want 409", resp.StatusCode)
+	}
+}
