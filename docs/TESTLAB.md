@@ -51,3 +51,25 @@ Numbers and booleans stay JSON numbers and booleans.
 
 Note: `imei`, `imsi` and `msisdn` rules need a keyword or field name nearby, and the MSISDN rule's match starts at
 the digits, so a leading `+` stays outside it.
+
+## Admin API (tl02)
+
+Saved cases live in the table `testlab_cases` (name unique, 1 to 80 characters; route id, example message, fields
+with their generator parameters as JSON, id field, `per_minute` 1 to 600 (default 60), `total` 1 to 10000 (default
+100), seed). There is no column for a token or key.
+
+| Call | Who | What |
+|---|---|---|
+| `GET /api/testlab/cases` | viewer, admin | list |
+| `POST /api/testlab/cases` | admin | create (`name`, `route_id`, `message` required) |
+| `PUT /api/testlab/cases/:id` | admin | change the fields given |
+| `DELETE /api/testlab/cases/:id` | admin | delete |
+| `POST /api/testlab/cases/:id/start` | admin | body `{ authorization?, hyshys_key? }`; sends the saved case to the proxy |
+| `POST /api/testlab/stop` | admin | stop the job |
+| `GET /api/testlab/truth` | admin | CSV of generated values (values are fake, but the file is the answer key) |
+| `GET /api/testlab/status`, `GET /api/testlab/generators` | viewer, admin | relayed |
+| `POST /api/testlab/preview` | viewer, admin | a case in the same shape as a create body; first message, nothing saved or sent |
+
+The API checks the shape of a case; paths and generator parameters are checked by the proxy, so a bad case answers
+400 from preview or start. `authorization` and `hyshys_key` are forwarded to the proxy in memory (as `authorization`
+and `key`): never stored, never logged, never in an answer. A proxy that does not answer is 502.

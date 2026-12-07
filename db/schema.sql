@@ -165,3 +165,20 @@ CREATE TABLE IF NOT EXISTS relay_routes (
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Test lab cases (admin API, tl02): a saved test for the relay listener, run by the proxy's /testlab/* calls.
+-- No column for a token or key: the Authorization value and the HysHys key are passed through at start only.
+-- route_id is the relay route id as text, no foreign key (the route may be created later or deleted).
+CREATE TABLE IF NOT EXISTS testlab_cases (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL UNIQUE COLLATE NOCASE,      -- 1-80 characters
+  route_id   TEXT NOT NULL,
+  message    TEXT NOT NULL,                            -- the example message, JSON text
+  fields     TEXT NOT NULL DEFAULT '[]',               -- JSON array of {path, type, ...generator parameters}
+  id_field   TEXT NOT NULL DEFAULT '',                 -- JSON path for the message id, '' = none
+  per_minute INTEGER NOT NULL DEFAULT 60,              -- 1 to 600
+  total      INTEGER NOT NULL DEFAULT 100,             -- 1 to 10000
+  seed       INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
