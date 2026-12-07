@@ -14,4 +14,5 @@ const app = buildApp(
   { logger: true, allowedHosts: parseAllowedHosts(process.env.HYSHYS_ALLOWED_HOSTS) },
 );
 
-await app.listen({ host: "127.0.0.1", port: Number(process.env.HYSHYS_UI_PORT ?? 8788) });
+// HYSHYS_UI_HOST is for containers, where the port is published by Docker; keep the default otherwise.
+await app.listen({ host: process.env.HYSHYS_UI_HOST || "127.0.0.1", port: Number(process.env.HYSHYS_UI_PORT ?? 8788) });
