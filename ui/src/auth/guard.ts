@@ -15,7 +15,9 @@ declare module "fastify" {
 // Answered without a session, even when users exist. Keys are "METHOD /path"; HEAD counts as GET.
 const OPEN = new Set(["GET /api/health", "GET /api/auth/status", "POST /api/auth/login", "POST /api/auth/setup"]);
 // What a viewer may send besides GET and HEAD.
-const VIEWER_WRITES = new Set(["POST /api/auth/logout", "POST /api/auth/password"]);
+const VIEWER_WRITES = new Set(["POST /api/auth/logout", "POST /api/auth/password", "POST /api/testlab/preview"]);
+// Test lab calls that need an admin even though truth is a GET.
+const ADMIN_TESTLAB = /^(POST \/api\/testlab\/cases\/[^/]+\/start|POST \/api\/testlab\/stop|GET \/api\/testlab\/truth)\/?$/;
 
 interface SessionRow {
   token_hash: string;
@@ -66,6 +68,10 @@ export function registerAuthGuard(app: FastifyInstance, db: DatabaseSync): void 
     }
     const isUsersPath = path === "/api/users" || path.startsWith("/api/users/");
     if (req.user.role !== "admin" && isUsersPath) return reply.code(403).send({ error: "not allowed for your role" });
+    // Test lab: running a job and reading its truth file (generated values) is for admins; preview is a dry run.
+    if (req.user.role !== "admin" && ADMIN_TESTLAB.test(`${method} ${path}`)) {
+      return reply.code(403).send({ error: "not allowed for your role" });
+    }
     if (req.user.role === "viewer" && method !== "GET" && !VIEWER_WRITES.has(`${method} ${path}`)) {
       return reply.code(403).send({ error: "not allowed for your role" });
     }

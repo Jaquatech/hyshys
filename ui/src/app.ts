@@ -21,6 +21,7 @@ import { registerSessions } from "./routes/sessions.js";
 import { registerSettings } from "./routes/settings.js";
 import { registerStats } from "./routes/stats.js";
 import { registerTestRelay } from "./routes/test.js";
+import { registerTestlab } from "./routes/testlab.js";
 import { registerUsers } from "./routes/users.js";
 import { registerVersion } from "./routes/version.js";
 
@@ -80,6 +81,7 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
   registerSessions(app, deps.db);
   registerSettings(app, deps.db);
   registerTestRelay(app, { debugUrl: deps.debugUrl, fetch: deps.fetch });
+  registerTestlab(app, deps.db, { debugUrl: deps.debugUrl, fetch: deps.fetch });
   registerRuleStatus(app, { debugUrl: deps.debugUrl, fetch: deps.fetch });
   const root = options.docsRoot ?? DEFAULT_DOCS_ROOT;
   registerDocs(app, { root });
