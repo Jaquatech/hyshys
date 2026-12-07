@@ -1,0 +1,19 @@
+{
+  "employees": [
+    {
+      "name": "Anna Schmidt",
+      "email": "anna.schmidt@example.com",
+      "phone": "+49 30 1234567",
+      "iban": "DE89 3704 0044 0532 0130 00",
+      "note": "tax ID 36574261809"
+    },
+    {
+      "name": "Maria García",
+      "email": "maria.garcia@example.com",
+      "phone": "+34 912 345 678",
+      "iban": "ES91 2100 0418 4502 0005 1332",
+      "note": "national ID 54362315K"
+    }
+  ],
+  "password": "Sommer2026!demo"
+}

@@ -1,0 +1,10 @@
+{
+  "model": "qwen3:4b-instruct",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Write a two sentence reminder to Maria García, maria.garcia@example.com, +34 912 345 678, national ID 54362315K, about the Friday review. Include the email address."
+    }
+  ],
+  "stream": true
+}

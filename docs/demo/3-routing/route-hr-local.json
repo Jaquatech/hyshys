@@ -1,0 +1,9 @@
+{
+  "model": "qwen3:4b-instruct",
+  "messages": [
+    {
+      "role": "user",
+      "content": "List the employees in this JSON as a table with name, email and phone.\n\n{\n  \"employees\": [\n    {\n      \"name\": \"Anna Schmidt\",\n      \"email\": \"anna.schmidt@example.com\",\n      \"phone\": \"+49 30 1234567\",\n      \"iban\": \"DE89 3704 0044 0532 0130 00\",\n      \"note\": \"tax ID 36574261809\"\n    },\n    {\n      \"name\": \"Maria García\",\n      \"email\": \"maria.garcia@example.com\",\n      \"phone\": \"+34 912 345 678\",\n      \"iban\": \"ES91 2100 0418 4502 0005 1332\",\n      \"note\": \"national ID 54362315K\"\n    }\n  ],\n  \"password\": \"Sommer2026!demo\"\n}"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+SERVICE AGREEMENT NOTE (fictional demo data)
+
+Supplier: Nordwind Logistics GmbH, VAT number DE136695976
+Customer: Blue Harbour BV
+
+Customer contact: Emma Visser, emma.visser@example.com, +31 20 123 4567
+Supplier contact: Lucas Martin, lucas.martin@example.com, +33 1 23 45 67 89
+
+Payment: 4 800 EUR monthly to IBAN DE89 3704 0044 0532 0130 00.
+Support access: server 192.0.2.10, password=Sommer2026!demo
+Notice period: 3 months. Service level: 99.5 percent, response within 4 hours.

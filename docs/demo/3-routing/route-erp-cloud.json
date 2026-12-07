@@ -1,0 +1,10 @@
+{
+  "model": "claude-haiku-5-5",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Explain this invoice in three sentences, including the total and the contact.\n\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<invoice number=\"2026-0815\">\n  <seller>\n    <name>Nordwind Logistics GmbH</name>\n    <vat>VAT number DE136695976</vat>\n    <iban>DE89 3704 0044 0532 0130 00</iban>\n  </seller>\n  <buyer>\n    <name>Blue Harbour BV</name>\n    <contact>Emma Visser</contact>\n    <email>emma.visser@example.com</email>\n  </buyer>\n  <integration host=\"192.0.2.10\" apiKey=\"sk-proj-DEMO000000000000000000000000\"/>\n  <line quantity=\"12\" unitPrice=\"400.00\" currency=\"EUR\">Transport services</line>\n</invoice>\n"
+    }
+  ],
+  "max_tokens": 400
+}

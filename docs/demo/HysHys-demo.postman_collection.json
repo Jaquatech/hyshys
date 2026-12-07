@@ -1,0 +1,349 @@
+{
+  "info": {
+    "name": "HysHys demo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "anthropic_key",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1 API model",
+      "item": [
+        {
+          "name": "Chat - what leaves (debug)",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8791/v1/messages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{anthropic_key}}"
+              },
+              {
+                "key": "anthropic-version",
+                "value": "2023-06-01"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"claude-haiku-5-5\",\n  \"max_tokens\": 500,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"I am Anna Schmidt (anna.schmidt@example.com) at Alpine Data AG. Draft a short meeting invitation to Lucas Martin, lucas.martin@example.com.\"\n    },\n    {\n      \"role\": \"assistant\",\n      \"content\": \"Hi Lucas Martin, could we meet on Tuesday at 10:00? Regards, Anna Schmidt\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Make it more formal and add both email addresses in the signature.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Chat - live",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8797/v1/messages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{anthropic_key}}"
+              },
+              {
+                "key": "anthropic-version",
+                "value": "2023-06-01"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"claude-haiku-5-5\",\n  \"max_tokens\": 500,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"I am Anna Schmidt (anna.schmidt@example.com) at Alpine Data AG. Draft a short meeting invitation to Lucas Martin, lucas.martin@example.com.\"\n    },\n    {\n      \"role\": \"assistant\",\n      \"content\": \"Hi Lucas Martin, could we meet on Tuesday at 10:00? Regards, Anna Schmidt\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Make it more formal and add both email addresses in the signature.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "File - what leaves (debug)",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8791/v1/messages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{anthropic_key}}"
+              },
+              {
+                "key": "anthropic-version",
+                "value": "2023-06-01"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"claude-haiku-5-5\",\n  \"max_tokens\": 500,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Summarise this agreement in five bullets. Keep the contact details.\\n\\nSERVICE AGREEMENT NOTE (fictional demo data)\\n\\nSupplier: Nordwind Logistics GmbH, VAT number DE136695976\\nCustomer: Blue Harbour BV\\n\\nCustomer contact: Emma Visser, emma.visser@example.com, +31 20 123 4567\\nSupplier contact: Lucas Martin, lucas.martin@example.com, +33 1 23 45 67 89\\n\\nPayment: 4 800 EUR monthly to IBAN DE89 3704 0044 0532 0130 00.\\nSupport access: server 192.0.2.10, password=Sommer2026!demo\\nNotice period: 3 months. Service level: 99.5 percent, response within 4 hours.\\n\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "File - live",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8797/v1/messages",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{anthropic_key}}"
+              },
+              {
+                "key": "anthropic-version",
+                "value": "2023-06-01"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"claude-haiku-5-5\",\n  \"max_tokens\": 500,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Summarise this agreement in five bullets. Keep the contact details.\\n\\nSERVICE AGREEMENT NOTE (fictional demo data)\\n\\nSupplier: Nordwind Logistics GmbH, VAT number DE136695976\\nCustomer: Blue Harbour BV\\n\\nCustomer contact: Emma Visser, emma.visser@example.com, +31 20 123 4567\\nSupplier contact: Lucas Martin, lucas.martin@example.com, +33 1 23 45 67 89\\n\\nPayment: 4 800 EUR monthly to IBAN DE89 3704 0044 0532 0130 00.\\nSupport access: server 192.0.2.10, password=Sommer2026!demo\\nNotice period: 3 months. Service level: 99.5 percent, response within 4 hours.\\n\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 Ollama",
+      "item": [
+        {
+          "name": "Chat - what leaves (debug)",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8790/v1/chat/completions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"qwen3:4b-instruct\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Write a two sentence reminder to Maria García, maria.garcia@example.com, +34 912 345 678, national ID 54362315K, about the Friday review. Include the email address.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Chat - live",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8787/v1/chat/completions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"qwen3:4b-instruct\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Write a two sentence reminder to Maria García, maria.garcia@example.com, +34 912 345 678, national ID 54362315K, about the Friday review. Include the email address.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Chat - streaming",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8787/v1/chat/completions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"qwen3:4b-instruct\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Write a two sentence reminder to Maria García, maria.garcia@example.com, +34 912 345 678, national ID 54362315K, about the Friday review. Include the email address.\"\n    }\n  ],\n  \"stream\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "File - live",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8787/v1/chat/completions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"qwen3:4b-instruct\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Summarise this support ticket in three bullets and name the sender.\\n\\nTicket 4711 (fictional demo data)\\nFrom: Sofia Rossi <sofia.rossi@example.com>, tax code RSSMRA85T10A562S\\nPhone: +39 06 1234 5678\\nSince Monday I cannot sign in from 198.51.100.23. My company card 4111 1111 1111 1111\\nwas charged twice. Please refund to IBAN FR14 2004 1010 0505 0001 3M02 606.\\n\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 Routing",
+      "item": [
+        {
+          "name": "Route A HR JSON - what leaves",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8790/v1/chat/completions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-HysHys-Client",
+                "value": "demo-hr"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"qwen3:4b-instruct\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"List the employees in this JSON as a table with name, email and phone.\\n\\n{\\n  \\\"employees\\\": [\\n    {\\n      \\\"name\\\": \\\"Anna Schmidt\\\",\\n      \\\"email\\\": \\\"anna.schmidt@example.com\\\",\\n      \\\"phone\\\": \\\"+49 30 1234567\\\",\\n      \\\"iban\\\": \\\"DE89 3704 0044 0532 0130 00\\\",\\n      \\\"note\\\": \\\"tax ID 36574261809\\\"\\n    },\\n    {\\n      \\\"name\\\": \\\"Maria García\\\",\\n      \\\"email\\\": \\\"maria.garcia@example.com\\\",\\n      \\\"phone\\\": \\\"+34 912 345 678\\\",\\n      \\\"iban\\\": \\\"ES91 2100 0418 4502 0005 1332\\\",\\n      \\\"note\\\": \\\"national ID 54362315K\\\"\\n    }\\n  ],\\n  \\\"password\\\": \\\"Sommer2026!demo\\\"\\n}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Route A HR JSON - local",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8787/v1/chat/completions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-HysHys-Client",
+                "value": "demo-hr"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"qwen3:4b-instruct\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"List the employees in this JSON as a table with name, email and phone.\\n\\n{\\n  \\\"employees\\\": [\\n    {\\n      \\\"name\\\": \\\"Anna Schmidt\\\",\\n      \\\"email\\\": \\\"anna.schmidt@example.com\\\",\\n      \\\"phone\\\": \\\"+49 30 1234567\\\",\\n      \\\"iban\\\": \\\"DE89 3704 0044 0532 0130 00\\\",\\n      \\\"note\\\": \\\"tax ID 36574261809\\\"\\n    },\\n    {\\n      \\\"name\\\": \\\"Maria García\\\",\\n      \\\"email\\\": \\\"maria.garcia@example.com\\\",\\n      \\\"phone\\\": \\\"+34 912 345 678\\\",\\n      \\\"iban\\\": \\\"ES91 2100 0418 4502 0005 1332\\\",\\n      \\\"note\\\": \\\"national ID 54362315K\\\"\\n    }\\n  ],\\n  \\\"password\\\": \\\"Sommer2026!demo\\\"\\n}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Route B ERP XML - what leaves",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8791/v1/chat/completions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anthropic_key}}"
+              },
+              {
+                "key": "X-HysHys-Client",
+                "value": "demo-erp"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"claude-haiku-5-5\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Explain this invoice in three sentences, including the total and the contact.\\n\\n<?xml version=\\\"1.0\\\" encoding=\\\"UTF-8\\\"?>\\n<invoice number=\\\"2026-0815\\\">\\n  <seller>\\n    <name>Nordwind Logistics GmbH</name>\\n    <vat>VAT number DE136695976</vat>\\n    <iban>DE89 3704 0044 0532 0130 00</iban>\\n  </seller>\\n  <buyer>\\n    <name>Blue Harbour BV</name>\\n    <contact>Emma Visser</contact>\\n    <email>emma.visser@example.com</email>\\n  </buyer>\\n  <integration host=\\\"192.0.2.10\\\" apiKey=\\\"sk-proj-DEMO000000000000000000000000\\\"/>\\n  <line quantity=\\\"12\\\" unitPrice=\\\"400.00\\\" currency=\\\"EUR\\\">Transport services</line>\\n</invoice>\\n\"\n    }\n  ],\n  \"max_tokens\": 400\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Route B ERP XML - cloud",
+          "request": {
+            "method": "POST",
+            "url": "http://127.0.0.1:8797/v1/chat/completions",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anthropic_key}}"
+              },
+              {
+                "key": "X-HysHys-Client",
+                "value": "demo-erp"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"claude-haiku-5-5\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Explain this invoice in three sentences, including the total and the contact.\\n\\n<?xml version=\\\"1.0\\\" encoding=\\\"UTF-8\\\"?>\\n<invoice number=\\\"2026-0815\\\">\\n  <seller>\\n    <name>Nordwind Logistics GmbH</name>\\n    <vat>VAT number DE136695976</vat>\\n    <iban>DE89 3704 0044 0532 0130 00</iban>\\n  </seller>\\n  <buyer>\\n    <name>Blue Harbour BV</name>\\n    <contact>Emma Visser</contact>\\n    <email>emma.visser@example.com</email>\\n  </buyer>\\n  <integration host=\\\"192.0.2.10\\\" apiKey=\\\"sk-proj-DEMO000000000000000000000000\\\"/>\\n  <line quantity=\\\"12\\\" unitPrice=\\\"400.00\\\" currency=\\\"EUR\\\">Transport services</line>\\n</invoice>\\n\"\n    }\n  ],\n  \"max_tokens\": 400\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
