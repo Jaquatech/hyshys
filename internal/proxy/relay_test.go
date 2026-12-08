@@ -93,6 +93,19 @@ func newRelayEnv(t *testing.T, targetURL string, edit func(*store.RelayRoute)) *
 			}
 			return "default"
 		},
+		// rl05: the client "acme" has a rule set "acme-set" that holds only the ipv4 rule.
+		RulesForRouteClient: func(r store.RelayRoute, client string) ([]rules.Rule, string) {
+			if client == "acme" {
+				var only []rules.Rule
+				for _, b := range rules.Builtin() {
+					if b.Name == "ipv4" {
+						only = append(only, b)
+					}
+				}
+				return only, "acme-set"
+			}
+			return env.rules(r), "default"
+		},
 		KeyFor: func(h string) (ruleset.KeyRef, bool) {
 			if h == hashOf(validKey) {
 				return ruleset.KeyRef{ID: 7, Client: "acme"}, true
@@ -189,6 +202,37 @@ func TestRelayEventRuleSet(t *testing.T) {
 			ev := env.onlyEvent(t)
 			if ev.Mode != "relay" || ev.RouteID != "t1" || ev.RuleSet != c.want {
 				t.Errorf("mode %q route %q rule set %q, want relay t1 %q", ev.Mode, ev.RouteID, ev.RuleSet, c.want)
+			}
+		})
+	}
+}
+
+func TestRelayUseClientSet(t *testing.T) {
+	const body = `{"email":"anna@example.fi","ip":"203.0.113.9"}`
+	on := func(r *store.RelayRoute) { r.UseClientSet = true }
+	key := map[string]string{"X-HysHys-Key": validKey}
+	cases := []struct {
+		name    string
+		edit    func(*store.RelayRoute)
+		headers map[string]string
+		want    string
+		set     string
+	}{
+		{"switch on, keyed client with a set", on, key, `{"email":"anna@example.fi","ip":"<IPV4_1>"}`, "acme-set"},
+		{"switch on, no key", on, nil, `{"email":"<EMAIL_1>","ip":"<IPV4_1>"}`, "default"},
+		{"switch off ignores the client's set", nil, key, `{"email":"<EMAIL_1>","ip":"<IPV4_1>"}`, "default"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tg := newTarget(t)
+			env := newRelayEnv(t, tg.URL, c.edit)
+			env.send(t, "POST", "/r/t1", body, c.headers)
+			calls := tg.calls()
+			if len(calls) != 1 || calls[0].body != c.want {
+				t.Fatalf("target got %+v, want body %q", calls, c.want)
+			}
+			if ev := env.onlyEvent(t); ev.RuleSet != c.set {
+				t.Errorf("rule set %q, want %q", ev.RuleSet, c.set)
 			}
 		})
 	}

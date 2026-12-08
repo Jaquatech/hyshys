@@ -299,7 +299,7 @@ Fields: `id` (1 to 40 of a-z 0-9 `-`, starts with a letter or digit), `name` (1 
 (http or https, no user info, query or fragment; a trailing `/` is removed; private and local addresses are
 allowed), `methods` (list from GET, POST, PUT, PATCH, DELETE; default POST, PUT, PATCH), `rule_set_id` (null = the
 default set), `require_key`, `dry_run` (default false), `enabled` (default true), `max_body_kb` (1 to 10240,
-default 1024), `timeout_s` (1 to 300, default 30). Deleting a rule set sets `rule_set_id` to null on its routes.
+default 1024), `timeout_s` (1 to 300, default 30), `use_client_set` (boolean, default false; see below). Deleting a rule set sets `rule_set_id` to null on its routes.
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8788/api/relay-routes `
@@ -324,6 +324,12 @@ headers, `Host`, `Content-Length`, `Accept-Encoding` and every `X-HysHys-*` head
 with `require_key` refuses requests without a valid key; a bad key on another route is ignored. A route with
 `dry_run` forwards nothing: it answers `{"status":"dry_run","hits":N}` and stores the original and the cleaned body
 in the Inspector (table `debug_events`).
+
+A route with `use_client_set` ("Use the caller's rule set" in the dialog) follows the caller, as AI mode does: when
+the request carries a valid `X-HysHys-Key` whose client has an assigned rule set (Rule sets page) that still
+exists, that set cleans the body. Without a key, for a client without a set, or when the set is gone, the route's own
+rule set is used. The event's `rule_set` is the name of the set that was applied. One route can then serve several
+callers with different protection.
 
 | Status | `error.type` | When |
 |---|---|---|

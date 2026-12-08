@@ -21,6 +21,7 @@ const BASE: RelayRoute = {
   enabled: true,
   max_body_kb: 1024,
   timeout_s: 30,
+  use_client_set: true,
   requests_24h: 7,
   created_at: "2026-12-01 10:00:00",
   updated_at: "2026-12-01 10:00:00",
@@ -34,6 +35,7 @@ const OPEN_ROUTE: RelayRoute = {
   rule_set_name: null,
   require_key: false,
   dry_run: true,
+  use_client_set: false,
   requests_24h: 0,
 };
 
@@ -95,6 +97,9 @@ describe("RelayRoutesPage", () => {
     expect(within(hooks).getByText("Dry run")).toBeInTheDocument();
     expect(within(hooks).getByText("No key")).toBeInTheDocument();
     expect(within(hooks).getByText("default")).toBeInTheDocument();
+
+    expect(within(desk).getByText("Follows caller's set")).toBeInTheDocument();
+    expect(within(hooks).queryByText("Follows caller's set")).not.toBeInTheDocument();
   });
 
   it("shows the empty state with a New route button", async () => {
@@ -126,6 +131,7 @@ describe("RelayRoutesPage", () => {
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "PATCH" }));
     fireEvent.click(within(dialog).getByRole("switch", { name: "Require HysHys key" }));
     fireEvent.click(within(dialog).getByRole("switch", { name: "Dry run" }));
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Use the caller's rule set" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create route" }));
 
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true), { timeout: TIMEOUT });
@@ -135,6 +141,7 @@ describe("RelayRoutesPage", () => {
       target_url: "https://api.example.com/v1",
       methods: ["GET", "POST", "PUT"],
       rule_set_id: null,
+      use_client_set: true,
       require_key: true,
       dry_run: true,
       enabled: true,

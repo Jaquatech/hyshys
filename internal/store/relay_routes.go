@@ -17,12 +17,14 @@ type RelayRoute struct {
 	Enabled    bool
 	MaxBodyKB  int
 	TimeoutS   int
+	// UseClientSet (rl05): follow the caller's rule set when the HysHys key names a client that has one.
+	UseClientSet bool
 }
 
 // RelayRoutes returns all routes, enabled or not, ordered by id. The caller filters.
 func (s *Store) RelayRoutes() ([]RelayRoute, error) {
 	rows, err := s.db.Query(`SELECT id, name, target_url, methods, rule_set_id, require_key, dry_run, enabled,
-		max_body_kb, timeout_s FROM relay_routes ORDER BY id`)
+		max_body_kb, timeout_s, use_client_set FROM relay_routes ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: list relay routes: %w", err)
 	}
@@ -32,8 +34,8 @@ func (s *Store) RelayRoutes() ([]RelayRoute, error) {
 		var r RelayRoute
 		var methods string
 		var set *int64
-		var req, dry, en int
-		if err := rows.Scan(&r.ID, &r.Name, &r.TargetURL, &methods, &set, &req, &dry, &en, &r.MaxBodyKB, &r.TimeoutS); err != nil {
+		var req, dry, en, ucs int
+		if err := rows.Scan(&r.ID, &r.Name, &r.TargetURL, &methods, &set, &req, &dry, &en, &r.MaxBodyKB, &r.TimeoutS, &ucs); err != nil {
 			return nil, fmt.Errorf("store: scan relay route: %w", err)
 		}
 		r.Methods = []string{}
@@ -43,6 +45,7 @@ func (s *Store) RelayRoutes() ([]RelayRoute, error) {
 			}
 		}
 		r.RuleSetID, r.RequireKey, r.DryRun, r.Enabled = set, req != 0, dry != 0, en != 0
+		r.UseClientSet = ucs != 0
 		out = append(out, r)
 	}
 	if err := rows.Err(); err != nil {

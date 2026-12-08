@@ -377,6 +377,29 @@ func (s *Set) RulesForRoute(rt store.RelayRoute) []rules.Rule {
 	return s.Rules()
 }
 
+// RulesForRouteClient is for a route with use_client_set: the rules and name of the client's rule set when the
+// client has an assignment to a set that exists, otherwise those of the route's own set (RulesForRoute and
+// RuleSetNameForRoute). Rules and name come from one snapshot.
+func (s *Set) RulesForRouteClient(rt store.RelayRoute, client string) ([]rules.Rule, string) {
+	cur := s.cur.Load()
+	if cur == nil {
+		return []rules.Rule{}, store.DefaultRuleSet
+	}
+	if client != "" {
+		if id, ok := cur.clients[client]; ok {
+			if picked, ok := cur.sets[id]; ok {
+				return picked, cur.names[id]
+			}
+		}
+	}
+	if rt.RuleSetID != nil {
+		if picked, ok := cur.sets[*rt.RuleSetID]; ok {
+			return picked, cur.names[*rt.RuleSetID]
+		}
+	}
+	return cur.defaults, store.DefaultRuleSet
+}
+
 // KeyFor looks up an active database proxy key by the lowercase hex SHA-256 of its token. Revoked keys are
 // not in the snapshot, so they never match. The lookup is lock-free.
 func (s *Set) KeyFor(tokenHash string) (KeyRef, bool) {

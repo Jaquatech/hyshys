@@ -18,6 +18,7 @@ interface RouteRow {
   enabled: number;
   max_body_kb: number;
   timeout_s: number;
+  use_client_set: number;
   created_at: string;
   updated_at: string;
   rule_set_name: string | null;
@@ -34,6 +35,7 @@ interface RouteFields {
   enabled: boolean;
   max_body_kb: number;
   timeout_s: number;
+  use_client_set: boolean;
 }
 
 function validateName(v: unknown): string {
@@ -81,6 +83,12 @@ function validateInt(v: unknown, name: string, min: number, max: number): number
 }
 
 export function registerRelayRoutes(app: FastifyInstance, db: DatabaseSync): void {
+  // A file made before rl05 has no use_client_set column (the proxy adds it when it opens the file; this covers
+  // an admin API that starts first).
+  const cols = db.prepare("PRAGMA table_info(relay_routes)").all() as unknown as { name: string }[];
+  if (cols.length > 0 && !cols.some((c) => c.name === "use_client_set")) {
+    db.exec("ALTER TABLE relay_routes ADD COLUMN use_client_set INTEGER NOT NULL DEFAULT 0");
+  }
   const list = db.prepare(`
     SELECT r.*, s.name AS rule_set_name,
       (SELECT COUNT(*) FROM events e WHERE e.mode = 'relay' AND e.route_id = r.id
@@ -90,10 +98,10 @@ export function registerRelayRoutes(app: FastifyInstance, db: DatabaseSync): voi
   const findRow = db.prepare("SELECT * FROM relay_routes WHERE id = ?");
   const setExists = db.prepare("SELECT 1 FROM rule_sets WHERE id = ?");
   const insert = db.prepare(`INSERT INTO relay_routes
-    (id, name, target_url, methods, rule_set_id, require_key, dry_run, enabled, max_body_kb, timeout_s)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    (id, name, target_url, methods, rule_set_id, require_key, dry_run, enabled, max_body_kb, timeout_s, use_client_set)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const update = db.prepare(`UPDATE relay_routes SET name = ?, target_url = ?, methods = ?, rule_set_id = ?,
-    require_key = ?, dry_run = ?, enabled = ?, max_body_kb = ?, timeout_s = ?, updated_at = datetime('now')
+    require_key = ?, dry_run = ?, enabled = ?, max_body_kb = ?, timeout_s = ?, use_client_set = ?, updated_at = datetime('now')
     WHERE id = ?`);
   const remove = db.prepare("DELETE FROM relay_routes WHERE id = ?");
 
@@ -109,6 +117,7 @@ export function registerRelayRoutes(app: FastifyInstance, db: DatabaseSync): voi
     enabled: row.enabled !== 0,
     max_body_kb: row.max_body_kb,
     timeout_s: row.timeout_s,
+    use_client_set: row.use_client_set !== 0,
     requests_24h: row.requests_24h,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -141,6 +150,7 @@ export function registerRelayRoutes(app: FastifyInstance, db: DatabaseSync): voi
       enabled: has("enabled") ? validateBool(body.enabled, "enabled") : base.enabled,
       max_body_kb: has("max_body_kb") ? validateInt(body.max_body_kb, "max_body_kb", 1, 10240) : base.max_body_kb,
       timeout_s: has("timeout_s") ? validateInt(body.timeout_s, "timeout_s", 1, 300) : base.timeout_s,
+      use_client_set: has("use_client_set") ? validateBool(body.use_client_set, "use_client_set") : base.use_client_set,
     };
   };
 
@@ -154,6 +164,7 @@ export function registerRelayRoutes(app: FastifyInstance, db: DatabaseSync): voi
     f.enabled ? 1 : 0,
     f.max_body_kb,
     f.timeout_s,
+    f.use_client_set ? 1 : 0,
   ];
 
   const checkRuleSet = (id: number | null): void => {
@@ -180,6 +191,7 @@ export function registerRelayRoutes(app: FastifyInstance, db: DatabaseSync): voi
       enabled: true,
       max_body_kb: 1024,
       timeout_s: 30,
+      use_client_set: false,
     });
     inTransaction(db, () => {
       if (findRow.get(id)) throw conflict("route id already exists");
@@ -207,6 +219,7 @@ export function registerRelayRoutes(app: FastifyInstance, db: DatabaseSync): voi
         enabled: row.enabled !== 0,
         max_body_kb: row.max_body_kb,
         timeout_s: row.timeout_s,
+        use_client_set: row.use_client_set !== 0,
       });
       checkRuleSet(f.rule_set_id);
       update.run(...params(f), id);

@@ -66,6 +66,11 @@ function RouteCard({ route, onEdit, onDelete }: { route: RelayRoute } & Omit<Rou
             <Link to="/rule-sets" className="text-hush hover:underline">
               {route.rule_set_name ?? "default"}
             </Link>
+            {route.use_client_set && (
+              <Badge variant="outline" className="ml-2" title="The caller's rule set is used when its key has one">
+                Follows caller's set
+              </Badge>
+            )}
           </dd>
         </div>
         <div className="flex flex-wrap gap-x-2">

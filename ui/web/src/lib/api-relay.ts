@@ -16,6 +16,7 @@ export interface RelayRoute {
   enabled: boolean;
   max_body_kb: number;
   timeout_s: number;
+  use_client_set: boolean; // follow the caller's rule set when its key names a client with one
   requests_24h: number;
   created_at: string;
   updated_at: string;
@@ -33,6 +34,7 @@ export interface RelayRouteInput {
   enabled?: boolean;
   max_body_kb?: number;
   timeout_s?: number;
+  use_client_set?: boolean;
 }
 
 export const listRelayRoutes = () => api<RelayRoute[]>("GET", "/relay-routes");
