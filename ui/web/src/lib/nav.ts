@@ -9,6 +9,7 @@ import {
   Plug,
   Route,
   ScrollText,
+  Settings,
   UserCog,
   Users,
 } from "lucide-react";
@@ -62,6 +63,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/clients", label: "Clients", icon: Users, count: "clients" },
       { to: "/connect", label: "Connect a client", icon: Plug },
       { to: "/users", label: "Users", icon: UserCog },
+      { to: "/settings", label: "Settings", icon: Settings, adminOnly: true },
       { to: "/docs", label: "Docs", icon: BookOpen },
     ],
   },
