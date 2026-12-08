@@ -69,4 +69,28 @@ describe("Overview page", () => {
     expect(screen.getByRole("table")).toBeTruthy();
     expect(screen.queryByText(/Added by HysHys/)).toBeNull();
   });
+
+  it("shows the client, the labels and the upstream of a relay-only window", async () => {
+    mockApi(
+      stats({
+        events_window: 3,
+        hits_window: 17,
+        by_client: [{ client: "powershell", requests: 3, hits: 17, errors: 0, rule_set: "relay-set", has_key: false }],
+        by_upstream: [{ upstream: "host.docker.internal:6101", model: "hook", requests: 3 }],
+        by_label: [
+          { label: "EMAIL", hits: 12 },
+          { label: "PHONE", hits: 5 },
+        ],
+      }),
+    );
+    renderPage();
+    await screen.findByText("Live flow");
+    await waitFor(() => expect(screen.getByText("Values hushed")).toBeTruthy());
+    expect(screen.getAllByText(/powershell/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/host\.docker\.internal:6101/).length).toBeGreaterThan(0);
+    expect(screen.getByText("People and contact")).toBeTruthy();
+    expect(screen.queryByText(/No client sent a request/)).toBeNull();
+    expect(screen.queryByText(/Nothing was hushed/)).toBeNull();
+    expect(screen.getByText(/AI providers and Relay targets/)).toBeTruthy();
+  });
 });

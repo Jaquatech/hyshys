@@ -20,6 +20,53 @@ see "Supported request formats". Detection of names is off until enabled.
 | `docs/` | Model tests, performance, UI design and task briefs |
 | `scripts/` | Windows setup and dev helpers |
 
+## Install with Docker (macOS, Windows)
+
+Needs Docker Desktop (on a Mac with Apple Silicon, the Apple Silicon version) and Git.
+
+```sh
+git clone https://github.com/Jaquatech/hyshys.git
+cd hyshys
+docker compose up -d --build
+```
+
+Open http://localhost:6110 and create your admin user. The database starts empty, so set up rules, rule sets, client
+keys and relay routes there.
+
+| Port | What |
+|------|------|
+| 6110 | Admin UI |
+| 6111 | LLM proxy (live) |
+| 6112 | Relay |
+| 6113 | Debug |
+
+The ports are reachable from this computer only.
+
+**LLM server.** The default is `https://api.openai.com`. For Ollama running on the same computer:
+
+```sh
+HYSHYS_UPSTREAM=http://host.docker.internal:11434 docker compose up -d
+```
+
+On Windows, set `HYSHYS_UPSTREAM` in `.env` or with `$env:HYSHYS_UPSTREAM` before the command. Inside a container,
+`localhost` is the container itself, so use `host.docker.internal`. To keep the setting on a Mac, put the same
+`HYSHYS_UPSTREAM=...` line in a `.env` file in the repository folder.
+
+**Relay to another service on the same computer** (for example Nordveil on port 6101): use the target
+`http://host.docker.internal:6101/v1/ingest/<api-name>` and send messages to `http://localhost:6112/r/<route-id>`.
+The Relay routes page shows port 8792 in its examples; with Docker use 6112.
+
+**Update, logs, stop:**
+
+```sh
+git pull
+docker compose up -d --build
+docker compose logs -f
+docker compose down
+```
+
+`docker compose down` keeps the database. Adding `-v` deletes it.
+
 ## Development (Windows)
 
 1. Copy the example settings and point the upstream at your LLM server, for example Ollama:
@@ -299,7 +346,7 @@ Fields: `id` (1 to 40 of a-z 0-9 `-`, starts with a letter or digit), `name` (1 
 (http or https, no user info, query or fragment; a trailing `/` is removed; private and local addresses are
 allowed), `methods` (list from GET, POST, PUT, PATCH, DELETE; default POST, PUT, PATCH), `rule_set_id` (null = the
 default set), `require_key`, `dry_run` (default false), `enabled` (default true), `max_body_kb` (1 to 10240,
-default 1024), `timeout_s` (1 to 300, default 30). Deleting a rule set sets `rule_set_id` to null on its routes.
+default 1024), `timeout_s` (1 to 300, default 30), `use_client_set` (boolean, default false; see below). Deleting a rule set sets `rule_set_id` to null on its routes.
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8788/api/relay-routes `
@@ -325,6 +372,12 @@ with `require_key` refuses requests without a valid key; a bad key on another ro
 `dry_run` forwards nothing: it answers `{"status":"dry_run","hits":N}` and stores the original and the cleaned body
 in the Inspector (table `debug_events`).
 
+A route with `use_client_set` ("Use the caller's rule set" in the dialog) follows the caller, as AI mode does: when
+the request carries a valid `X-HysHys-Key` whose client has an assigned rule set (Rule sets page) that still
+exists, that set cleans the body. Without a key, for a client without a set, or when the set is gone, the route's own
+rule set is used. The event's `rule_set` is the name of the set that was applied. One route can then serve several
+callers with different protection.
+
 | Status | `error.type` | When |
 |---|---|---|
 | 404 | `not_found` | Unknown or disabled route |
@@ -347,6 +400,9 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8792/r/crm/v1/contacts `
   -Body '{"email":"anna@example.fi","iban":"FI2112345600000785","note":"hello"}'
 # the target receives {"email":"<EMAIL_1>","iban":"<IBAN_1>","note":"hello"}
 ```
+
+## Configuration export and import
+An admin can export the customized configuration (rules, rule sets, client assignments, relay routes, allow list, test lab cases) as JSON and import it into another HysHys. No keys, users or events are exported. Details in `docs/CONFIG-TRANSFER.md`.
 
 ## Failure modes
 

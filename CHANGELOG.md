@@ -5,8 +5,16 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Fixed
+- Overview: requests through Relay routes now count in the Clients panel, "What was hushed", the Live flow and the previous-window comparison, matching the tiles. A client's rule set is the one recorded on its latest events, else its assignment, else `default`. The page text now says "AI providers and Relay targets".
+- Overlaps: a match confirmed by context (keyword or field name) now wins over an overlapping match of another rule that had none, so `{"imei": "490154203237518"}` is hushed as `<IMEI_1>` and not `<CARD_1>`. A spec rule of higher confidence is never displaced; a post rule never displaces a pre match.
+
 ### Added
+- Settings page (`/settings`, Platform menu, admins only): export the customized configuration to a file and import a file with a preview (sections, changes, warnings) and a confirm step before it is applied (cfg02).
+- Configuration export and import in the admin API (cfg01): `GET /api/config/export`, `POST /api/config/import/preview` and `/apply` (admin only, 5 MB). The file holds rules, rule sets, client assignments, relay routes, settings and test lab cases, never keys, users or events; import replaces the sections present in the file in one transaction. See `docs/CONFIG-TRANSFER.md`.
+- Relay: a route can follow the caller's rule set (`relay_routes.use_client_set`, "Use the caller's rule set" in the route dialog, tag on the card). With a valid `X-HysHys-Key` whose client has a rule set, that set is used; otherwise the route's own set. `Set.RulesForRouteClient`; the event's `rule_set` is the set used.
 - Docker setup (`docker-compose.yml`) for the proxy and admin UI, and `HYSHYS_UI_HOST` for the UI listen address.
+- Traffic: `GET /api/events` returns `mode`, `route_id` and `rule_set`, so Relay events show the Relay badge and route; new column `events.rule_set` holds the name of the rule set applied (relay and AI requests that were scrubbed; NULL for older rows and refusals before scrubbing).
 
 ### Added
 - Test lab page (`/test-lab`, under Protect): save cases, start from a Sales, Ticket or Mobile connection template, pick a generator per field, preview one message, run a case with a target token (and the HysHys key when the route requires one), stop it and download the sent values as CSV. Token and key stay in memory per route; a warning shows when the route is on dry run; viewers cannot edit or run.

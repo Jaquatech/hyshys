@@ -40,6 +40,7 @@ type state struct {
 	defaults []rules.Rule                // rules of the default rule set
 	sets     map[int64][]rules.Rule      // rules per rule set id, shared compiled rules
 	clients  map[string]int64            // client name -> rule set id
+	names    map[int64]string            // rule set id -> name
 	keys     map[string]KeyRef           // SHA-256 hex of an active key -> its client
 	keyed    map[string]bool             // clients with at least one active database key
 	require  bool                        // the "Require API key" switch
@@ -207,6 +208,7 @@ func (s *Set) refresh(force bool) (bool, error) {
 	all = rules.WithAllowlist(all, allow)
 
 	sets := make(map[int64][]rules.Rule, len(setRows))
+	names := make(map[int64]string, len(setRows))
 	var defaults []rules.Rule
 	haveDefault := false
 	for _, set := range setRows {
@@ -242,6 +244,7 @@ func (s *Set) refresh(force bool) (bool, error) {
 			}
 		}
 		sets[set.ID] = picked
+		names[set.ID] = set.Name
 		if set.Name == store.DefaultRuleSet {
 			defaults = picked
 			haveDefault = true
@@ -258,6 +261,7 @@ func (s *Set) refresh(force bool) (bool, error) {
 		defaults: defaults,
 		sets:     sets,
 		clients:  clients,
+		names:    names,
 		keys:     keys,
 		keyed:    keyed,
 		require:  require,
@@ -318,6 +322,29 @@ func (s *Set) RulesFor(client string) []rules.Rule {
 	return cur.defaults
 }
 
+// RuleSetNameFor is the name of the rule set RulesFor(client) picks: the client's set, else `default`.
+func (s *Set) RuleSetNameFor(client string) string {
+	if cur := s.cur.Load(); cur != nil && client != "" {
+		if id, ok := cur.clients[client]; ok {
+			if _, ok := cur.sets[id]; ok {
+				return cur.names[id]
+			}
+		}
+	}
+	return store.DefaultRuleSet
+}
+
+// RuleSetNameForRoute is the name of the rule set RulesForRoute(rt) picks: the route's set, else `default`
+// when the route has none or the set is gone.
+func (s *Set) RuleSetNameForRoute(rt store.RelayRoute) string {
+	if cur := s.cur.Load(); cur != nil && rt.RuleSetID != nil {
+		if _, ok := cur.sets[*rt.RuleSetID]; ok {
+			return cur.names[*rt.RuleSetID]
+		}
+	}
+	return store.DefaultRuleSet
+}
+
 // RulesForSet returns the rules of the rule set with this id, from the same snapshot RulesFor reads. The
 // bool is false when no such set exists. The slice must not be modified.
 func (s *Set) RulesForSet(id int64) ([]rules.Rule, bool) {
@@ -348,6 +375,29 @@ func (s *Set) RulesForRoute(rt store.RelayRoute) []rules.Rule {
 		}
 	}
 	return s.Rules()
+}
+
+// RulesForRouteClient is for a route with use_client_set: the rules and name of the client's rule set when the
+// client has an assignment to a set that exists, otherwise those of the route's own set (RulesForRoute and
+// RuleSetNameForRoute). Rules and name come from one snapshot.
+func (s *Set) RulesForRouteClient(rt store.RelayRoute, client string) ([]rules.Rule, string) {
+	cur := s.cur.Load()
+	if cur == nil {
+		return []rules.Rule{}, store.DefaultRuleSet
+	}
+	if client != "" {
+		if id, ok := cur.clients[client]; ok {
+			if picked, ok := cur.sets[id]; ok {
+				return picked, cur.names[id]
+			}
+		}
+	}
+	if rt.RuleSetID != nil {
+		if picked, ok := cur.sets[*rt.RuleSetID]; ok {
+			return picked, cur.names[*rt.RuleSetID]
+		}
+	}
+	return cur.defaults, store.DefaultRuleSet
 }
 
 // KeyFor looks up an active database proxy key by the lowercase hex SHA-256 of its token. Revoked keys are

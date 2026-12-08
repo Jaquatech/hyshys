@@ -16,6 +16,7 @@ const RuleSetsPage = lazy(() => import("@/pages/RuleSetsPage").then((m) => ({ de
 const RulesPage = lazy(() => import("@/pages/RulesPage").then((m) => ({ default: m.RulesPage })));
 const TestLabPage = lazy(() => import("@/pages/TestLabPage").then((m) => ({ default: m.TestLabPage })));
 const TesterPage = lazy(() => import("@/pages/TesterPage").then((m) => ({ default: m.TesterPage })));
+const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const UsersPage = lazy(() => import("@/pages/UsersPage").then((m) => ({ default: m.UsersPage })));
 
 function PageFallback() {
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="clients" element={<Lazy><ClientsPage /></Lazy>} />
         <Route path="connect" element={<Lazy><ConnectPage /></Lazy>} />
         <Route path="users" element={<Lazy><UsersPage /></Lazy>} />
+        <Route path="settings" element={<Lazy><SettingsPage /></Lazy>} />
         <Route path="docs" element={<Lazy><DocsPage /></Lazy>} />
         <Route path="docs/:name" element={<Lazy><DocsPage /></Lazy>} />
         {Object.entries(REDIRECTS).map(([from, to]) => (

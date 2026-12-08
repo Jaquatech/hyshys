@@ -23,7 +23,7 @@ interface CaseRow {
   updated_at: string;
 }
 
-interface CaseFields {
+export interface CaseFields {
   name: string;
   route_id: string;
   message: unknown;
@@ -60,7 +60,7 @@ function validateMessage(v: unknown): unknown {
   return v;
 }
 
-function readFields(body: Record<string, unknown>, base: CaseFields | null): CaseFields {
+export function readFields(body: Record<string, unknown>, base: CaseFields | null): CaseFields {
   const has = (k: string) => Object.hasOwn(body, k);
   let name = base?.name ?? "";
   if (has("name") || base === null) {

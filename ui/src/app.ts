@@ -10,6 +10,7 @@ import { ApiError } from "./http.js";
 import { registerAuth } from "./routes/auth.js";
 import { registerDebug } from "./routes/debug.js";
 import { registerClientKeys } from "./routes/client-keys.js";
+import { registerConfigTransfer } from "./routes/config-transfer.js";
 import { registerDocs } from "./routes/docs.js";
 import { registerEvents } from "./routes/events.js";
 import { registerLicenses } from "./routes/licenses.js";
@@ -74,6 +75,7 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
   registerRules(app, deps.db);
   registerRuleSets(app, deps.db);
   registerClientKeys(app, deps.db);
+  registerConfigTransfer(app, deps.db);
   registerRelayRoutes(app, deps.db);
   registerDebug(app, deps.db);
   registerEvents(app, deps.db);

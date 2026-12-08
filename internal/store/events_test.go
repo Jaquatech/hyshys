@@ -103,7 +103,7 @@ func TestOpenMigratesOldDatabaseWithoutDataLoss(t *testing.T) {
 	db := rawDB(t, path)
 	if got := columnNames(t, db, "events"); !reflect.DeepEqual(got, []string{
 		"id", "session_id", "ts", "client", "model", "hits", "status", "duration_ms", "upstream", "error", "error_detail",
-		"mode", "route_id",
+		"mode", "route_id", "rule_set",
 	}) {
 		t.Errorf("events columns = %v", got)
 	}
@@ -120,6 +120,34 @@ func TestOpenMigratesOldDatabaseWithoutDataLoss(t *testing.T) {
 	}
 	if client != "c" || model != "m" || hits != 2 || status != 200 || dur != 7 {
 		t.Errorf("old row = %s %s %d %d %d, want c m 2 200 7", client, model, hits, status, dur)
+	}
+	var ruleSet sql.NullString
+	if err := db.QueryRow(`SELECT rule_set FROM events WHERE id = 1`).Scan(&ruleSet); err != nil {
+		t.Fatal(err)
+	}
+	if ruleSet.Valid {
+		t.Errorf("old row rule_set = %q, want NULL", ruleSet.String)
+	}
+}
+
+func TestLogEventStoresRuleSet(t *testing.T) {
+	s, path := openTemp(t)
+	if err := s.LogEvent(Event{Client: "c", Mode: "relay", RouteID: "r1", RuleSet: "small"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LogEvent(Event{Client: "c"}); err != nil {
+		t.Fatal(err)
+	}
+	db := rawDB(t, path)
+	var first, second sql.NullString
+	if err := db.QueryRow(`SELECT rule_set FROM events WHERE id = 1`).Scan(&first); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(`SELECT rule_set FROM events WHERE id = 2`).Scan(&second); err != nil {
+		t.Fatal(err)
+	}
+	if first.String != "small" || second.Valid {
+		t.Errorf("rule_set = %v / %v, want small / NULL", first, second)
 	}
 }
 

@@ -182,6 +182,7 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 		Rules:            rules.Builtin(),
 		RuleSource:       set.Rules,
 		RuleSourceFor:    set.RulesFor,
+		RuleSetNameFor:   set.RuleSetNameFor,
 		RuleSourceForSet: set.RulesForSet,
 		SpecRule:         set.SpecRule,
 		RuleStatus:       func() proxy.RuleStatus { return ruleStatus(set, cfg.OnRuleError) },
@@ -224,12 +225,14 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 // their rules come from set on every request.
 func buildRelay(cfg config.Config, st *store.Store, events proxy.EventLogger, sessions *session.Store, set *ruleset.Set) http.Handler {
 	api := proxy.NewRelay(proxy.RelayOptions{
-		Route:         set.Route,
-		RulesForRoute: set.RulesForRoute,
-		KeyFor:        set.KeyFor,
-		TouchKey:      st.TouchClientKey,
-		Sessions:      sessions,
-		Log:           events,
+		Route:               set.Route,
+		RulesForRoute:       set.RulesForRoute,
+		KeyFor:              set.KeyFor,
+		TouchKey:            st.TouchClientKey,
+		Sessions:            sessions,
+		Log:                 events,
+		RuleSetNameForRoute: set.RuleSetNameForRoute,
+		RulesForRouteClient: set.RulesForRouteClient,
 		RulesBroken: func() bool {
 			if cfg.OnRuleError != "block" {
 				return false

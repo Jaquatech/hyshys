@@ -363,6 +363,7 @@ type ruleRun struct {
 func findStaged(text string, rs []Rule) ([]Match, []ruleRun) {
 	runs := make([]ruleRun, len(rs))
 	matches := make([]Match, 0)
+	ranks := confidenceRanks(rs)
 	var pre, post []int
 	for i, r := range rs {
 		if r.Stage == StagePost {
@@ -385,18 +386,41 @@ func findStaged(text string, rs []Rule) ([]Match, []ruleRun) {
 		}
 		began := time.Now()
 		run := ruleRun{res: res}
-		matches, run.candidates, run.accepted = addRule(matches, rs[i], text, res.cands)
+		matches, run.candidates, run.accepted = addRule(matches, rs[i], text, res.cands, ranks)
 		run.took = res.took + time.Since(began)
 		runs[i] = run
 	}
 	for _, i := range post {
 		began := time.Now()
 		run := ruleRun{res: rs[i].candidatesAfter(text, matches)}
-		matches, run.candidates, run.accepted = addRule(matches, rs[i], text, run.res.cands)
+		matches, run.candidates, run.accepted = addRule(matches, rs[i], text, run.res.cands, ranks)
 		run.took = time.Since(began)
 		runs[i] = run
 	}
 	return matches, runs
+}
+
+// confidenceRanks maps the name of each spec rule to its confidence (low 1, medium 2, high 3); built-in and custom
+// rules are absent (0). nil when no rule is a spec rule.
+func confidenceRanks(rs []Rule) map[string]int {
+	var ranks map[string]int
+	for _, r := range rs {
+		if r.Spec == nil {
+			continue
+		}
+		if ranks == nil {
+			ranks = make(map[string]int)
+		}
+		switch r.Spec.Confidence {
+		case "high":
+			ranks[r.Name] = 3
+		case "medium":
+			ranks[r.Name] = 2
+		default:
+			ranks[r.Name] = 1
+		}
+	}
+	return ranks
 }
 
 // addRule merges the accepted candidates (from Rule.candidates, so regex and Keep already ran) into accepted, which must be
@@ -404,10 +428,11 @@ func findStaged(text string, rs []Rule) ([]Match, []ruleRun) {
 // candidates passed Keep, and how many of those were accepted. Cost is O(len(accepted) + candidates).
 // Candidates of one rule come in ascending order and do not overlap each other, so a candidate only
 // has to be checked against accepted.
-func addRule(accepted []Match, r Rule, text string, cands []candidate) ([]Match, int, int) {
+func addRule(accepted []Match, r Rule, text string, cands []candidate, ranks map[string]int) ([]Match, int, int) {
 	var added []Match
 	candidates := 0
-	next := 0 // accepted[:next] ends at or before the current candidate, and so before every later one
+	var removed []bool // accepted matches displaced by a context-confirmed candidate
+	next := 0          // accepted[:next] ends at or before the current candidate, and so before every later one
 	for _, c := range cands {
 		start, end := c.start, c.end
 		value := text[start:end]
@@ -417,7 +442,30 @@ func addRule(accepted []Match, r Rule, text string, cands []candidate) ([]Match,
 		}
 		// Only accepted[next] can overlap: it ends after start, and every later one starts at or after it.
 		if next < len(accepted) && start < accepted[next].End && accepted[next].Start < end {
-			continue
+			// A candidate confirmed by context displaces overlapping matches that had none (pre stage only: a
+			// post rule never displaces anything).
+			if c.why == nil || r.Stage == StagePost {
+				continue
+			}
+			j := next
+			wins := true
+			mine := ranks[r.Name]
+			for ; j < len(accepted) && accepted[j].Start < end; j++ {
+				// Context beats no context, but not against a spec rule of higher confidence (validated, high).
+				if accepted[j].Why != nil || ranks[accepted[j].Rule] > mine {
+					wins = false
+					break
+				}
+			}
+			if !wins {
+				continue
+			}
+			if removed == nil {
+				removed = make([]bool, len(accepted))
+			}
+			for k := next; k < j; k++ {
+				removed[k] = true
+			}
 		}
 		added = append(added, Match{
 			Rule:  r.Name,
@@ -427,6 +475,15 @@ func addRule(accepted []Match, r Rule, text string, cands []candidate) ([]Match,
 			Value: value,
 			Why:   c.why,
 		})
+	}
+	if removed != nil {
+		kept := accepted[:0]
+		for i, m := range accepted {
+			if !removed[i] {
+				kept = append(kept, m)
+			}
+		}
+		accepted = kept
 	}
 	return mergeByStart(accepted, added), candidates, len(added)
 }

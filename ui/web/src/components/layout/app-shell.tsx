@@ -8,6 +8,7 @@ import { VersionFooter } from "@/components/layout/version-footer";
 import { listRules } from "@/lib/api";
 import { listRuleSets } from "@/lib/api-rule-sets";
 import { listClientKeys } from "@/lib/api-client-keys";
+import { CONFIG_APPLIED_EVENT } from "@/lib/api-config";
 import { useCanWrite } from "@/components/auth/auth-context";
 import { NAV_GROUPS, visibleNavItems, type NavCount, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -29,11 +30,17 @@ function useNavCounts(): Counts {
         },
         () => undefined,
       );
-    void size("rules", listRules);
-    void size("ruleSets", listRuleSets);
-    void size("clients", listClientKeys);
+    const loadAll = () => {
+      void size("rules", listRules);
+      void size("ruleSets", listRuleSets);
+      void size("clients", listClientKeys);
+    };
+    loadAll();
+    // A configuration import changes all three.
+    window.addEventListener(CONFIG_APPLIED_EVENT, loadAll);
     return () => {
       live = false;
+      window.removeEventListener(CONFIG_APPLIED_EVENT, loadAll);
     };
   }, []);
   return counts;

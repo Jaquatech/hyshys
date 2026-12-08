@@ -75,6 +75,12 @@ The window is read only around candidates that passed the validator; a rejected 
 Limits of the structure step: a key is looked for on the value's line, at most 200 bytes back; a table header is
 looked for at most 64 rows and 16 KiB up.
 
+Overlaps (ov01): when candidates of two rules overlap, the earlier rule normally wins. The exception is context:
+a candidate confirmed by a keyword or field name (its `why`) displaces overlapping matches of other rules that had no
+context, whatever the rule order, so `{"imei": "490154203237518"}` is `<IMEI_1>` and not `<CARD_1>`, while the same
+digits under `"note"` stay a card. When both or neither have context, the order decides. A spec rule of higher
+confidence is never displaced by one of lower confidence, and a post rule never displaces a pre match.
+
 ## Country packs (eu03a, all `reviewed: false`)
 | Pack | Specs |
 |---|---|

@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS events (
   error      TEXT,   -- NULL when ok, else upstream_unreachable, upstream_timeout, upstream_4xx, upstream_5xx, rejected or not_implemented
   error_detail TEXT,  -- NULL when none; short reason, at most 200 characters, metadata only (never request or reply content)
   mode       TEXT NOT NULL DEFAULT 'llm', -- which listener kind handled the request: llm (chat proxy) or relay (future)
-  route_id   TEXT     -- NULL for llm events; the route of a relay event (future)
+  route_id   TEXT,    -- NULL for llm events; the route of a relay event (future)
+  rule_set   TEXT     -- name of the rule set applied to the request; NULL when unknown (old rows, refusals before scrubbing)
 );
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
 
@@ -162,6 +163,7 @@ CREATE TABLE IF NOT EXISTS relay_routes (
   enabled     INTEGER NOT NULL DEFAULT 1,
   max_body_kb INTEGER NOT NULL DEFAULT 1024,          -- 1 to 10240
   timeout_s   INTEGER NOT NULL DEFAULT 30,            -- 1 to 300
+  use_client_set INTEGER NOT NULL DEFAULT 0,          -- rl05: follow the caller's rule set when its key names a client with one
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );

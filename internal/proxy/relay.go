@@ -27,6 +27,11 @@ type RelayOptions struct {
 	Route func(id string) (store.RelayRoute, bool)
 	// RulesForRoute returns the rules of the route's rule set. *ruleset.Set satisfies it.
 	RulesForRoute func(store.RelayRoute) []rules.Rule
+	// RuleSetNameForRoute returns the name of that rule set, logged in the event. nil -> `default`.
+	RuleSetNameForRoute func(store.RelayRoute) string
+	// RulesForRouteClient (rl05) returns the rules and the rule set name for a route with use_client_set and a
+	// keyed client: the client's set when it has one that exists, else the route's own. nil -> the route's set.
+	RulesForRouteClient func(rt store.RelayRoute, client string) ([]rules.Rule, string)
 	// KeyFor looks up a database proxy key by the lowercase hex SHA-256 of its token. nil -> no key is valid.
 	KeyFor func(tokenHash string) (ruleset.KeyRef, bool)
 	// TouchKey sets last_used_at of a database key (see Options.TouchKey).
@@ -91,6 +96,19 @@ var (
 	relayRulesBroken = relayReject{http.StatusServiceUnavailable, "rules_error", "redaction rules are broken; request blocked", "rule build error"}
 )
 
+// pickRules gives the rules for a request and the name of their rule set. A route with use_client_set and a
+// valid key follows the client's set (RulesForRouteClient); everything else uses the route's own set.
+func (rh *relayHandler) pickRules(rt store.RelayRoute, client string, keyed bool) ([]rules.Rule, string) {
+	if rt.UseClientSet && keyed && rh.o.RulesForRouteClient != nil {
+		return rh.o.RulesForRouteClient(rt, client)
+	}
+	name := store.DefaultRuleSet
+	if rh.o.RuleSetNameForRoute != nil {
+		name = rh.o.RuleSetNameForRoute(rt)
+	}
+	return rh.o.RulesForRoute(rt), name
+}
+
 func (rh *relayHandler) refuse(w http.ResponseWriter, start time.Time, rt store.RelayRoute, client string, rej relayReject) {
 	writeError(w, rej.status, rej.message, rej.typ)
 	rh.h.logEvent(store.Event{
@@ -153,26 +171,31 @@ func (rh *relayHandler) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var sc *scrubber
+	var setName string
 	if hasBody {
 		if rh.o.RulesBroken != nil && rh.o.RulesBroken() {
 			rh.refuse(w, start, rt, client, relayRulesBroken)
 			return
 		}
-		sc = newScrubber(rh.o.RulesForRoute(rt), rh.o.Sessions.Detached())
+		var picked []rules.Rule
+		picked, setName = rh.pickRules(rt, client, keyed)
+		sc = newScrubber(picked, rh.o.Sessions.Detached())
 		cleaned, err := cleanJSONBody(body, sc)
 		if err != nil {
 			rh.refuse(w, start, rt, client, relayInvalidJSON)
 			return
 		}
 		if rt.DryRun {
-			rh.dryRun(w, start, rt, client, body, cleaned, sc)
+			rh.dryRun(w, start, rt, client, body, cleaned, sc, setName)
 			return
 		}
 		body = cleaned
 	} else if rt.DryRun {
-		rh.dryRun(w, start, rt, client, nil, nil, newScrubber(nil, rh.o.Sessions.Detached()))
+		_, setName = rh.pickRules(rt, client, keyed)
+		rh.dryRun(w, start, rt, client, nil, nil, newScrubber(nil, rh.o.Sessions.Detached()), setName)
 		return
 	} else {
+		_, setName = rh.pickRules(rt, client, keyed)
 		sc = newScrubber(nil, nil)
 	}
 
@@ -185,12 +208,12 @@ func (rh *relayHandler) serve(w http.ResponseWriter, r *http.Request) {
 	rh.h.logEvent(store.Event{
 		Mode: relayMode, RouteID: rt.ID, Client: client, Model: rt.ID, Hits: sc.hits, Status: status,
 		DurationMS: rh.o.Now().Sub(start).Milliseconds(), Upstream: target.Host, Error: class, ErrorDetail: detail,
-		RuleHits: sc.ruleHits(),
+		RuleHits: sc.ruleHits(), RuleSet: setName,
 	})
 }
 
 // dryRun stores the original and the cleaned body in debug_events and forwards nothing.
-func (rh *relayHandler) dryRun(w http.ResponseWriter, start time.Time, rt store.RelayRoute, client string, original, cleaned []byte, sc *scrubber) {
+func (rh *relayHandler) dryRun(w http.ResponseWriter, start time.Time, rt store.RelayRoute, client string, original, cleaned []byte, sc *scrubber, setName string) {
 	matches, err := encodeJSON(sc.records)
 	if err != nil || rh.o.Log == nil || rh.o.Log.LogDebug(store.DebugEvent{
 		Client: client, Model: rt.ID, Original: string(original), Cleaned: string(cleaned), Matches: string(matches),
@@ -199,13 +222,14 @@ func (rh *relayHandler) dryRun(w http.ResponseWriter, start time.Time, rt store.
 		rh.h.logEvent(store.Event{
 			Mode: relayMode, RouteID: rt.ID, Client: client, Model: rt.ID, Status: http.StatusInternalServerError,
 			DurationMS: rh.o.Now().Sub(start).Milliseconds(), Error: "rejected", ErrorDetail: "could not store debug event",
+			RuleSet: setName,
 		})
 		return
 	}
 	writeBody(w, http.StatusOK, "application/json", []byte(fmt.Sprintf(`{"status":"dry_run","hits":%d}`, sc.hits)))
 	rh.h.logEvent(store.Event{
 		Mode: relayMode, RouteID: rt.ID, Client: client, Model: rt.ID, Hits: sc.hits, Status: http.StatusOK,
-		DurationMS: rh.o.Now().Sub(start).Milliseconds(), RuleHits: sc.ruleHits(),
+		DurationMS: rh.o.Now().Sub(start).Milliseconds(), RuleHits: sc.ruleHits(), RuleSet: setName,
 	})
 }
 

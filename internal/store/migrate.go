@@ -14,6 +14,7 @@ var eventColumns = []struct{ name, typ string }{
 	{"error_detail", "TEXT"},
 	{"mode", "TEXT NOT NULL DEFAULT 'llm'"},
 	{"route_id", "TEXT"},
+	{"rule_set", "TEXT"},
 }
 
 // ruleColumns are the pack columns added to rules after the first schema (same rule as eventColumns).
@@ -27,6 +28,11 @@ var ruleColumns = []struct{ name, typ string }{
 	{"display_name", "TEXT NOT NULL DEFAULT ''"},
 	{"title", "TEXT NOT NULL DEFAULT ''"},
 	{"stage", "TEXT NOT NULL DEFAULT 'pre'"},
+}
+
+// relayRouteColumns are the relay_routes columns added after the first schema (rl05).
+var relayRouteColumns = []struct{ name, typ string }{
+	{"use_client_set", "INTEGER NOT NULL DEFAULT 0"},
 }
 
 // migrateRules adds the missing pack columns to rules and the unique index on spec_id. Existing rows are kept
