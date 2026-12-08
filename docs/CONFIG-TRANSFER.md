@@ -15,6 +15,14 @@ All three calls are **admin only** (a viewer gets 403) and are part of the admin
 
 Import bodies are limited to 5 MB (413 above that).
 
+## Settings page
+
+In the admin UI, **Settings** (Platform menu, admins only, `/settings`) uses these calls. "Export configuration"
+downloads the file. For an import, choose a `.json` file (up to 5 MB, checked in the browser) and press "Upload and
+preview": the page shows a table per section (added, changed, removed, unchanged, skipped), the change lines and the
+warnings, and saves nothing. "Apply import" asks for a confirmation that names the sections it replaces; after it the
+summary is shown and the sidebar counts reload. Errors (not a JSON file, the API's 400 reason, 403) appear on the page.
+
 ## What is exported
 
 ```
