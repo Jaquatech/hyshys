@@ -34,6 +34,17 @@ export interface ExportedFile {
 // A file over this size is refused by the API (413); the page checks first.
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
+/** Reads a file as text; falls back to FileReader where File.text is missing (older browsers, jsdom). */
+export function readFileText(file: File): Promise<string> {
+  if (typeof file.text === "function") return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the file."));
+    reader.readAsText(file);
+  });
+}
+
 // Event that tells other parts of the UI (the sidebar counts) to reload after an import.
 export const CONFIG_APPLIED_EVENT = "hyshys:config-applied";
 

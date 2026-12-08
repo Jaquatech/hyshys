@@ -10,6 +10,7 @@ import {
   exportConfig,
   MAX_IMPORT_BYTES,
   previewImport,
+  readFileText,
   type ChangeKind,
   type ConfigChange,
   type ImportResult,
@@ -110,7 +111,7 @@ export function SettingsPage() {
     try {
       let content: unknown;
       try {
-        content = JSON.parse(await file.text());
+        content = JSON.parse(await readFileText(file));
       } catch {
         setImportError("This is not a JSON file.");
         return;
