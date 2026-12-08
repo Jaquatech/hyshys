@@ -55,6 +55,44 @@ func TestTelecomPackFind(t *testing.T) {
 	}
 }
 
+// ov01: a context-confirmed IMEI beats the Payment card rule on the same digits.
+func TestIMEIContextBeatsCard(t *testing.T) {
+	var imei, card rules.Rule
+	for _, r := range telecomRules(t) {
+		if r.Name == "eu.imei" {
+			imei = r
+		}
+	}
+	for _, r := range rules.Builtin() {
+		if r.Name == "card" {
+			card = r
+		}
+	}
+	if imei.Name == "" || card.Name == "" {
+		t.Fatal("rules not found")
+	}
+	tests := []struct {
+		name string
+		text string
+		rs   []rules.Rule
+		rule string
+	}{
+		{"field name", `{"imei": "490154203237518"}`, []rules.Rule{card, imei}, "eu.imei"},
+		{"field name, imei first", `{"imei": "490154203237518"}`, []rules.Rule{imei, card}, "eu.imei"},
+		{"no context", `{"note": "490154203237518"}`, []rules.Rule{card, imei}, "card"},
+		{"card only", `{"imei": "490154203237518"}`, []rules.Rule{card}, "card"},
+		{"imei only", `{"imei": "490154203237518"}`, []rules.Rule{imei}, "eu.imei"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ms := rules.Find(tc.text, tc.rs)
+			if len(ms) != 1 || ms[0].Rule != tc.rule {
+				t.Fatalf("got %+v, want one match from %s", ms, tc.rule)
+			}
+		})
+	}
+}
+
 func TestTelecomPackRowsAreOff(t *testing.T) {
 	ps, err := Embedded()
 	if err != nil {

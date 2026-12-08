@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Fixed
+- Overlaps: a match confirmed by context (keyword or field name) now wins over an overlapping match of another rule that had none, so `{"imei": "490154203237518"}` is hushed as `<IMEI_1>` and not `<CARD_1>`. A spec rule of higher confidence is never displaced; a post rule never displaces a pre match.
+
 ### Added
 - Relay: a route can follow the caller's rule set (`relay_routes.use_client_set`, "Use the caller's rule set" in the route dialog, tag on the card). With a valid `X-HysHys-Key` whose client has a rule set, that set is used; otherwise the route's own set. `Set.RulesForRouteClient`; the event's `rule_set` is the set used.
 - Docker setup (`docker-compose.yml`) for the proxy and admin UI, and `HYSHYS_UI_HOST` for the UI listen address.
