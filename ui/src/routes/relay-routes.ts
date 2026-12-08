@@ -25,7 +25,7 @@ interface RouteRow {
   requests_24h: number;
 }
 
-interface RouteFields {
+export interface RouteFields {
   name: string;
   target_url: string;
   methods: string[];
@@ -82,6 +82,47 @@ function validateInt(v: unknown, name: string, min: number, max: number): number
   return v;
 }
 
+// Validates the fields present in `body` on top of `base` (defaults for a new route, the stored row for a change).
+// Also used by the config import (config-transfer.ts).
+export function readRouteFields(body: Record<string, unknown>, base: RouteFields): RouteFields {
+  const has = (k: string) => Object.hasOwn(body, k);
+  let ruleSet = base.rule_set_id;
+  if (has("rule_set_id")) {
+    const v = body.rule_set_id;
+    if (v !== null && (typeof v !== "number" || !Number.isSafeInteger(v))) {
+      throw badRequest("rule_set_id must be null or the id of a rule set");
+    }
+    ruleSet = v as number | null;
+  }
+  return {
+    name: has("name") ? validateName(body.name) : base.name,
+    target_url: has("target_url") ? validateTargetUrl(body.target_url) : base.target_url,
+    methods: has("methods") ? validateMethods(body.methods) : base.methods,
+    rule_set_id: ruleSet,
+    require_key: has("require_key") ? validateBool(body.require_key, "require_key") : base.require_key,
+    dry_run: has("dry_run") ? validateBool(body.dry_run, "dry_run") : base.dry_run,
+    enabled: has("enabled") ? validateBool(body.enabled, "enabled") : base.enabled,
+    max_body_kb: has("max_body_kb") ? validateInt(body.max_body_kb, "max_body_kb", 1, 10240) : base.max_body_kb,
+    timeout_s: has("timeout_s") ? validateInt(body.timeout_s, "timeout_s", 1, 300) : base.timeout_s,
+    use_client_set: has("use_client_set") ? validateBool(body.use_client_set, "use_client_set") : base.use_client_set,
+  };
+}
+
+export const NEW_ROUTE_DEFAULTS: RouteFields = {
+  name: "",
+  target_url: "",
+  methods: ["POST", "PUT", "PATCH"],
+  rule_set_id: null,
+  require_key: false,
+  dry_run: false,
+  enabled: true,
+  max_body_kb: 1024,
+  timeout_s: 30,
+  use_client_set: false,
+};
+
+export const validRouteId = (v: unknown): v is string => typeof v === "string" && ID_RE.test(v);
+
 export function registerRelayRoutes(app: FastifyInstance, db: DatabaseSync): void {
   // A file made before rl05 has no use_client_set column (the proxy adds it when it opens the file; this covers
   // an admin API that starts first).
@@ -129,30 +170,7 @@ export function registerRelayRoutes(app: FastifyInstance, db: DatabaseSync): voi
     return view(row);
   };
 
-  // Validates the fields present in `body` on top of `base` (defaults for a new route, the stored row for a change).
-  const readFields = (body: Record<string, unknown>, base: RouteFields): RouteFields => {
-    const has = (k: string) => Object.hasOwn(body, k);
-    let ruleSet = base.rule_set_id;
-    if (has("rule_set_id")) {
-      const v = body.rule_set_id;
-      if (v !== null && (typeof v !== "number" || !Number.isSafeInteger(v))) {
-        throw badRequest("rule_set_id must be null or the id of a rule set");
-      }
-      ruleSet = v as number | null;
-    }
-    return {
-      name: has("name") ? validateName(body.name) : base.name,
-      target_url: has("target_url") ? validateTargetUrl(body.target_url) : base.target_url,
-      methods: has("methods") ? validateMethods(body.methods) : base.methods,
-      rule_set_id: ruleSet,
-      require_key: has("require_key") ? validateBool(body.require_key, "require_key") : base.require_key,
-      dry_run: has("dry_run") ? validateBool(body.dry_run, "dry_run") : base.dry_run,
-      enabled: has("enabled") ? validateBool(body.enabled, "enabled") : base.enabled,
-      max_body_kb: has("max_body_kb") ? validateInt(body.max_body_kb, "max_body_kb", 1, 10240) : base.max_body_kb,
-      timeout_s: has("timeout_s") ? validateInt(body.timeout_s, "timeout_s", 1, 300) : base.timeout_s,
-      use_client_set: has("use_client_set") ? validateBool(body.use_client_set, "use_client_set") : base.use_client_set,
-    };
-  };
+  const readFields = readRouteFields;
 
   const params = (f: RouteFields): SQLInputValue[] => [
     f.name,

@@ -72,6 +72,10 @@ export function registerAuthGuard(app: FastifyInstance, db: DatabaseSync): void 
     if (req.user.role !== "admin" && ADMIN_TESTLAB.test(`${method} ${path}`)) {
       return reply.code(403).send({ error: "not allowed for your role" });
     }
+    // Configuration export and import are admin only (the export lists every rule, route and test case).
+    if (req.user.role !== "admin" && path.startsWith("/api/config/")) {
+      return reply.code(403).send({ error: "not allowed for your role" });
+    }
     if (req.user.role === "viewer" && method !== "GET" && !VIEWER_WRITES.has(`${method} ${path}`)) {
       return reply.code(403).send({ error: "not allowed for your role" });
     }
