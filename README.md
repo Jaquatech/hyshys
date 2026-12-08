@@ -401,6 +401,9 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8792/r/crm/v1/contacts `
 # the target receives {"email":"<EMAIL_1>","iban":"<IBAN_1>","note":"hello"}
 ```
 
+## Configuration export and import
+An admin can export the customized configuration (rules, rule sets, client assignments, relay routes, allow list, test lab cases) as JSON and import it into another HysHys. No keys, users or events are exported. Details in `docs/CONFIG-TRANSFER.md`.
+
 ## Failure modes
 
 A saved rule can pass the admin API's pattern check and still fail to compile in the proxy (the check is a heuristic,

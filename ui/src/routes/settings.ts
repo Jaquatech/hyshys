@@ -4,10 +4,28 @@ import { badRequest, objectBody } from "../http.js";
 
 // Platform settings (db/schema.sql, table settings). The "Require API key" switch is stored as the value "1" or "0"
 // of the key require_api_key; the proxy reads it on every refresh. A missing row means off.
-const REQUIRE_KEY = "require_api_key";
-const ALLOWLIST = "allowlist";
+export const REQUIRE_KEY = "require_api_key";
+export const ALLOWLIST = "allowlist";
 const MAX_ALLOW_ENTRY = 200;
 const MAX_ALLOW_ENTRIES = 5000;
+
+// Entries are trimmed; empty ones are dropped and duplicates (ignoring case) are kept once.
+export function normalizeAllowlist(raw: unknown): string[] {
+  if (!Array.isArray(raw) || raw.some((e) => typeof e !== "string")) {
+    throw badRequest("entries must be a list of strings");
+  }
+  const seen = new Set<string>();
+  const entries: string[] = [];
+  for (const e of raw as string[]) {
+    const t = e.trim();
+    if (t === "" || seen.has(t.toLowerCase())) continue;
+    if (t.length > MAX_ALLOW_ENTRY) throw badRequest(`each entry must be at most ${MAX_ALLOW_ENTRY} characters`);
+    seen.add(t.toLowerCase());
+    entries.push(t);
+  }
+  if (entries.length > MAX_ALLOW_ENTRIES) throw badRequest(`at most ${MAX_ALLOW_ENTRIES} entries`);
+  return entries;
+}
 
 export function registerSettings(app: FastifyInstance, db: DatabaseSync): void {
   const readRequireKey = db.prepare("SELECT value FROM settings WHERE key = ?");
@@ -38,20 +56,7 @@ export function registerSettings(app: FastifyInstance, db: DatabaseSync): void {
   app.put("/api/settings/allowlist", async (req) => {
     const body = objectBody(req.body);
     if (Object.keys(body).some((k) => k !== "entries")) throw badRequest("body must be {entries: string[]}");
-    const raw = body.entries;
-    if (!Array.isArray(raw) || raw.some((e) => typeof e !== "string")) {
-      throw badRequest("entries must be a list of strings");
-    }
-    const seen = new Set<string>();
-    const entries: string[] = [];
-    for (const e of raw as string[]) {
-      const t = e.trim();
-      if (t === "" || seen.has(t.toLowerCase())) continue;
-      if (t.length > MAX_ALLOW_ENTRY) throw badRequest(`each entry must be at most ${MAX_ALLOW_ENTRY} characters`);
-      seen.add(t.toLowerCase());
-      entries.push(t);
-    }
-    if (entries.length > MAX_ALLOW_ENTRIES) throw badRequest(`at most ${MAX_ALLOW_ENTRIES} entries`);
+    const entries = normalizeAllowlist(body.entries);
     writeRequireKey.run(ALLOWLIST, JSON.stringify(entries));
     return { entries };
   });
