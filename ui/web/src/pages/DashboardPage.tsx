@@ -43,7 +43,7 @@ export function DashboardPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Overview"
-        purpose={`What your tools sent to AI providers in the ${windowPhrase(hours)}, and what HysHys kept on this machine.`}
+        purpose={`What your tools sent to AI providers and Relay targets in the ${windowPhrase(hours)}, and what HysHys kept on this machine.`}
         actions={
           <div className="flex flex-col items-end gap-3">
             <div className="flex flex-wrap items-center justify-end gap-2">

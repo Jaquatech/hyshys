@@ -591,15 +591,15 @@ test("GET /api/stats groups by client, upstream and label, and reports the previ
       const day = (await app.inject({ method: "GET", url: "/api/stats" })).json();
       assert.deepEqual(day.by_client, [
         { client: "cli", requests: 2, hits: 4, errors: 1, rule_set: "default", has_key: true },
-        { client: "web", requests: 1, hits: 2, errors: 0, rule_set: "dev-tools", has_key: false },
+        { client: "web", requests: 2, hits: 11, errors: 0, rule_set: "dev-tools", has_key: false },
       ]);
       assert.deepEqual(day.by_upstream, [
+        { upstream: "api.anthropic.com", model: "claude-x", requests: 2 },
         { upstream: "api.openai.com", model: "gpt-x", requests: 2 },
-        { upstream: "api.anthropic.com", model: "claude-x", requests: 1 },
       ]);
       assert.deepEqual(day.by_label, [
+        { label: "PHONE", hits: 11 },
         { label: "EMAIL", hits: 3 },
-        { label: "PHONE", hits: 2 },
         { label: "IPV4", hits: 1 },
       ]);
       assert.deepEqual(day.previous, { events: 2, hits: 6, errors: 1, avg_duration_ms: null });
@@ -608,6 +608,55 @@ test("GET /api/stats groups by client, upstream and label, and reports the previ
     { fetch: fake.fetch },
   );
 });
+
+test("relay events appear in by_client, by_label and by_upstream", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO events (id, ts, client, model, upstream, hits, mode, rule_set) VALUES
+      (1, datetime('now', '-10 minutes'), 'cli', 'gpt-x', 'api.openai.com', 2, 'llm', NULL),
+      (2, datetime('now', '-20 minutes'), 'cli', 'gpt-x', 'api.openai.com', 1, 'llm', NULL),
+      (3, datetime('now', '-30 minutes'), 'powershell', 'hook', 'host.docker.internal:6101', 4, 'relay', 'relay-set'),
+      (4, datetime('now', '-40 minutes'), 'powershell', 'hook', 'host.docker.internal:6101', 1, 'relay', 'relay-set'),
+      (5, datetime('now', '-50 minutes'), 'curl', 'hook2', 'example.test:80', 3, 'relay', NULL),
+      (6, datetime('now', '-30 hours'), 'curl', 'hook2', 'example.test:80', 5, 'relay', NULL)`);
+    db.exec(`INSERT INTO event_rules (event_id, rule_name, label, hits) VALUES
+      (1, 'Email address', 'EMAIL', 2), (3, 'Email address', 'EMAIL', 4), (5, 'Phone number', 'PHONE', 3),
+      (6, 'Phone number', 'PHONE', 5)`);
+    const day = (await app.inject({ method: "GET", url: "/api/stats" })).json();
+    assert.equal(day.events_window, 5);
+    assert.equal(day.by_client.reduce((n: number, c: { requests: number }) => n + c.requests, 0), day.events_window);
+    assert.deepEqual(
+      day.by_client.map((c: { client: string; requests: number }) => [c.client, c.requests]),
+      [["cli", 2], ["powershell", 2], ["curl", 1]],
+    );
+    assert.equal(day.by_upstream.reduce((n: number, u: { requests: number }) => n + u.requests, 0), 5);
+    assert.equal(day.by_upstream.length, 3);
+    assert.deepEqual(day.by_label, [
+      { label: "EMAIL", hits: 6 },
+      { label: "PHONE", hits: 3 },
+    ]);
+    assert.equal(day.previous.events, 1);
+    assert.equal(day.previous.hits, 5);
+  }));
+
+test("GET /api/stats by_client.rule_set: event name, else assignment, else default; works without the column", () =>
+  withEnv(async ({ app, db }) => {
+    db.exec(`INSERT INTO rule_sets (id, name, all_rules) VALUES (7, 'assigned', 0)`);
+    db.exec(`INSERT INTO client_rule_sets (client, rule_set_id) VALUES ('b', 7)`);
+    db.exec(`INSERT INTO events (id, ts, client, rule_set) VALUES
+      (1, datetime('now', '-30 minutes'), 'a', 'old-set'),
+      (2, datetime('now', '-10 minutes'), 'a', 'new-set'),
+      (3, datetime('now', '-10 minutes'), 'b', NULL),
+      (4, datetime('now', '-10 minutes'), 'c', NULL)`);
+    const sets = async () =>
+      Object.fromEntries(
+        ((await app.inject({ method: "GET", url: "/api/stats" })).json().by_client as { client: string; rule_set: string }[]).map(
+          (c) => [c.client, c.rule_set],
+        ),
+      );
+    assert.deepEqual(await sets(), { a: "new-set", b: "assigned", c: "default" });
+    db.exec("ALTER TABLE events DROP COLUMN rule_set");
+    assert.deepEqual(await sets(), { a: "default", b: "assigned", c: "default" });
+  }));
 
 test("GET /api/stats rule_errors counts the proxy's rule build errors and is 0 when the proxy is down", async () => {
   const failing = (async () =>
