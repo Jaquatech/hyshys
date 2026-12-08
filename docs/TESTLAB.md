@@ -70,6 +70,20 @@ with their generator parameters as JSON, id field, `per_minute` 1 to 600 (defaul
 | `GET /api/testlab/status`, `GET /api/testlab/generators` | viewer, admin | relayed |
 | `POST /api/testlab/preview` | viewer, admin | a case in the same shape as a create body; first message, nothing saved or sent |
 
+## Test lab page (tl03)
+
+`/test-lab` (Protect): saved cases on the left, the selected case on the right. **New case** offers the templates
+Sales, Ticket and Mobile connection (the reference messages above; id fields use `sequence`, descriptive fields use
+`list`) and a blank case. The editor lists every text, number and true/false value of the example as a path with a
+generator (suggested from the field name; `keep` leaves it out of the case) and optional JSON parameters.
+
+The run panel starts the *saved* case (Start is off while there are unsaved changes). The target token is sent as
+`Authorization: Bearer <token>` (a value that already starts with `Bearer ` is sent as it is); the HysHys key field
+shows only when the route requires a key. Both are kept in memory per route while the app is open, so the next case
+on that route needs no retyping; they are never written to browser storage, the saved case or the database. One job
+runs at a time: while it runs, other cases can be viewed but Start is off and names the running case. A route with
+Dry run on gets a warning, since nothing reaches the target. Viewers can look and preview, not edit or run.
+
 The API checks the shape of a case; paths and generator parameters are checked by the proxy, so a bad case answers
 400 from preview or start. `authorization` and `hyshys_key` are forwarded to the proxy in memory (as `authorization`
 and `key`): never stored, never logged, never in an answer. A proxy that does not answer is 502.

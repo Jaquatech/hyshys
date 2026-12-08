@@ -58,7 +58,7 @@ describe("sidebar groups", () => {
 
     const navs = ["Monitor", "Protect", "Platform"].map((name) => screen.getByRole("navigation", { name }));
     expect(labels(navs[0])).toEqual(["Overview", "Traffic"]);
-    expect(labels(navs[1])).toEqual(["Rules", "Rule sets", "Playground", "Inspector", "Relay routes"]);
+    expect(labels(navs[1])).toEqual(["Rules", "Rule sets", "Playground", "Inspector", "Relay routes", "Test lab"]);
     expect(labels(navs[2])).toEqual(["Clients", "Connect a client", "Users", "Settings", "Docs"]);
     expect(navs[0].compareDocumentPosition(navs[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(navs[1].compareDocumentPosition(navs[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -77,7 +77,7 @@ describe("sidebar groups", () => {
 
       await waitFor(() => expect(screen.queryByRole("link", { name: "Playground" })).toBeNull());
       const navs = ["Monitor", "Protect", "Platform"].map((name) => screen.getByRole("navigation", { name }));
-      expect(labels(navs[1])).toEqual(["Rules", "Rule sets", "Inspector", "Relay routes"]);
+      expect(labels(navs[1])).toEqual(["Rules", "Rule sets", "Inspector", "Relay routes", "Test lab"]);
       expect(labels(navs[2])).not.toContain("Settings");
 
       fireEvent.keyDown(window, { key: "k", ctrlKey: true });

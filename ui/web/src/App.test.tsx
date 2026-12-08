@@ -53,7 +53,7 @@ describe("app shell", () => {
         .getAllByRole("link")
         .map((link) => link.getAttribute("aria-label"));
     expect(order("Monitor")).toEqual(["Overview", "Traffic"]);
-    expect(order("Protect")).toEqual(["Rules", "Rule sets", "Playground", "Inspector", "Relay routes"]);
+    expect(order("Protect")).toEqual(["Rules", "Rule sets", "Playground", "Inspector", "Relay routes", "Test lab"]);
   });
 
   it("navigates to the Traffic page and shows its title", async () => {
