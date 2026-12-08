@@ -22,6 +22,7 @@ const route = (over: Partial<RelayRoute>): RelayRoute => ({
   enabled: true,
   max_body_kb: 1024,
   timeout_s: 30,
+  use_client_set: false,
   requests_24h: 0,
   created_at: "",
   updated_at: "",
