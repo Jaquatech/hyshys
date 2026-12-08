@@ -70,6 +70,45 @@ func TestFindEarlierRuleWinsOverlap(t *testing.T) {
 	}
 }
 
+// ov01: a candidate confirmed by context wins an overlap against one without context.
+func TestFindContextWinsOverlap(t *testing.T) {
+	broad := Rule{Name: "broad", Label: "BROAD", Re: regexp.MustCompile(`\d{6,}`)}
+	withCtx := func(stage Stage) Rule {
+		return Rule{Name: "ctx", Label: "CTX", Re: regexp.MustCompile(`\d{6}`), Stage: stage,
+			Context: func(text string, start, end int) (bool, Why) {
+				if start >= 4 && text[start-4:start] == "key=" {
+					return true, Why{Tier: "T2", Keyword: "key"}
+				}
+				return true, Why{}
+			}}
+	}
+	tests := []struct {
+		name string
+		text string
+		rs   []Rule
+		want string
+	}{
+		{"context later wins", "key=123456", []Rule{broad, withCtx(StagePre)}, "ctx"},
+		{"context first wins", "key=123456", []Rule{withCtx(StagePre), broad}, "ctx"},
+		{"no context, order decides", "id=123456", []Rule{broad, withCtx(StagePre)}, "broad"},
+		{"post never displaces pre", "key=123456", []Rule{broad, withCtx(StagePost)}, "broad"},
+		{"pre beats post", "key=123456", []Rule{withCtx(StagePost), broad}, "broad"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ms := Find(tc.text, tc.rs)
+			if len(ms) != 1 || ms[0].Rule != tc.want {
+				t.Fatalf("got %+v, want one match from %s", ms, tc.want)
+			}
+		})
+	}
+	// A displaced match leaves unrelated matches of the other rule intact.
+	ms := Find("key=123456 99999999", []Rule{broad, withCtx(StagePre)})
+	if len(ms) != 2 || ms[0].Rule != "ctx" || ms[1].Rule != "broad" {
+		t.Fatalf("got %+v", ms)
+	}
+}
+
 func TestFindGroup(t *testing.T) {
 	// Group 1 is the value after "key=": the key itself is not part of the match.
 	rule := Rule{Name: "kv", Label: "KV", Re: regexp.MustCompile(`key=(\w+)|(\d+)`), Group: 1}
