@@ -232,6 +232,7 @@ func buildRelay(cfg config.Config, st *store.Store, events proxy.EventLogger, se
 		Sessions:            sessions,
 		Log:                 events,
 		RuleSetNameForRoute: set.RuleSetNameForRoute,
+		RulesForRouteClient: set.RulesForRouteClient,
 		RulesBroken: func() bool {
 			if cfg.OnRuleError != "block" {
 				return false
