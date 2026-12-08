@@ -6,6 +6,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ## [Unreleased]
 
 ### Fixed
+- Overview: requests through Relay routes now count in the Clients panel, "What was hushed", the Live flow and the previous-window comparison, matching the tiles. A client's rule set is the one recorded on its latest events, else its assignment, else `default`. The page text now says "AI providers and Relay targets".
 - Overlaps: a match confirmed by context (keyword or field name) now wins over an overlapping match of another rule that had none, so `{"imei": "490154203237518"}` is hushed as `<IMEI_1>` and not `<CARD_1>`. A spec rule of higher confidence is never displaced; a post rule never displaces a pre match.
 
 ### Added

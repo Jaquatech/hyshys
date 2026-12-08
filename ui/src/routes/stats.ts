@@ -114,33 +114,45 @@ export function registerStats(app: FastifyInstance, db: DatabaseSync): void {
       "GROUP BY COALESCE(upstream,''), COALESCE(model,'') ORDER BY count DESC, upstream ASC, model ASC LIMIT ?",
   );
 
-  // Overview blocks. Only LLM-mode events count for now; relay events (future) get their own view.
+  // Overview blocks: every mode counts (LLM and relay), so the numbers agree with the tiles.
   const previousTotals = db.prepare(
     "SELECT COUNT(*) AS events, COALESCE(SUM(hits),0) AS hits, " +
       "COALESCE(SUM(CASE WHEN error IS NOT NULL THEN 1 ELSE 0 END),0) AS errors, " +
       "ROUND(AVG(duration_ms),1) AS avg_ms FROM events " +
-      "WHERE mode = 'llm' AND ts >= datetime('now', ?) AND ts < datetime('now', ?)",
+      "WHERE ts >= datetime('now', ?) AND ts < datetime('now', ?)",
   );
-  // rule_set: the client's assigned set, else default. has_key: an active database key exists. Keys from
-  // HYSHYS_CLIENT_KEYS are invisible here, so false means "no database key", not "header only".
-  const byClient = db.prepare(
-    "SELECT COALESCE(e.client,'') AS client, COUNT(*) AS requests, COALESCE(SUM(e.hits),0) AS hits, " +
-      "COALESCE(SUM(CASE WHEN e.error IS NOT NULL THEN 1 ELSE 0 END),0) AS errors, " +
-      "COALESCE(rs.name,'default') AS rule_set, " +
-      "EXISTS(SELECT 1 FROM client_keys k WHERE k.client = e.client AND k.revoked_at IS NULL) AS has_key " +
-      "FROM events e LEFT JOIN client_rule_sets crs ON crs.client = e.client " +
-      "LEFT JOIN rule_sets rs ON rs.id = crs.rule_set_id " +
-      "WHERE e.mode = 'llm' AND e.ts >= datetime('now', ?) " +
-      "GROUP BY COALESCE(e.client,'') ORDER BY requests DESC, client ASC LIMIT ?",
-  );
+  // rule_set: the name on the client's newest event that has one (events.rule_set, rl04, may be missing), else the
+  // client's assignment, else default. has_key: an active database key exists. Keys from HYSHYS_CLIENT_KEYS are
+  // invisible here, so false means "no database key", not "header only". One row per client, all modes together.
+  const byClientSql = (withEventSet: boolean) =>
+    db.prepare(
+      "SELECT COALESCE(e.client,'') AS client, COUNT(*) AS requests, COALESCE(SUM(e.hits),0) AS hits, " +
+        "COALESCE(SUM(CASE WHEN e.error IS NOT NULL THEN 1 ELSE 0 END),0) AS errors, " +
+        (withEventSet
+          ? "COALESCE((SELECT x.rule_set FROM events x WHERE COALESCE(x.client,'') = COALESCE(e.client,'') " +
+            "AND x.rule_set IS NOT NULL AND x.rule_set <> '' ORDER BY x.id DESC LIMIT 1), rs.name, 'default') AS rule_set, "
+          : "COALESCE(rs.name,'default') AS rule_set, ") +
+        "EXISTS(SELECT 1 FROM client_keys k WHERE k.client = e.client AND k.revoked_at IS NULL) AS has_key " +
+        "FROM events e LEFT JOIN client_rule_sets crs ON crs.client = e.client " +
+        "LEFT JOIN rule_sets rs ON rs.id = crs.rule_set_id " +
+        "WHERE e.ts >= datetime('now', ?) " +
+        "GROUP BY COALESCE(e.client,'') ORDER BY requests DESC, client ASC LIMIT ?",
+    );
+  // Prepared on first use: the statement with events.rule_set cannot be prepared on a file without the column.
+  let byClientWithSet: ReturnType<typeof byClientSql> | undefined;
+  let byClientPlain: ReturnType<typeof byClientSql> | undefined;
+  const byClient = () =>
+    hasEventRuleSet() ? (byClientWithSet ??= byClientSql(true)) : (byClientPlain ??= byClientSql(false));
+  const hasEventRuleSet = (): boolean =>
+    (db.prepare("PRAGMA table_info(events)").all() as unknown as { name: string }[]).some((c) => c.name === "rule_set");
   const byUpstream = db.prepare(
     "SELECT COALESCE(upstream,'') AS upstream, COALESCE(model,'') AS model, COUNT(*) AS requests " +
-      "FROM events WHERE mode = 'llm' AND ts >= datetime('now', ?) " +
+      "FROM events WHERE ts >= datetime('now', ?) " +
       "GROUP BY COALESCE(upstream,''), COALESCE(model,'') ORDER BY requests DESC, upstream ASC, model ASC LIMIT ?",
   );
   const byLabel = db.prepare(
     "SELECT er.label AS label, SUM(er.hits) AS hits FROM event_rules er JOIN events e ON e.id = er.event_id " +
-      "WHERE e.mode = 'llm' AND e.ts >= datetime('now', ?) GROUP BY er.label ORDER BY hits DESC, er.label ASC LIMIT ?",
+      "WHERE e.ts >= datetime('now', ?) GROUP BY er.label ORDER BY hits DESC, er.label ASC LIMIT ?",
   );
 
   app.get("/api/stats", async (req) => {
@@ -148,7 +160,7 @@ export function registerStats(app: FastifyInstance, db: DatabaseSync): void {
     const window = `-${hours} hours`;
     const win = totals.get(window) as unknown as Totals;
     const previous = previousTotals.get(`-${2 * hours} hours`, window) as unknown as Totals;
-    const clientRows = byClient.all(window, MAX_CLIENTS) as unknown as { has_key: number }[];
+    const clientRows = byClient().all(window, MAX_CLIENTS) as unknown as { has_key: number }[];
 
     return {
       events_total: scalar(eventsTotal),
