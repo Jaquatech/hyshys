@@ -20,6 +20,53 @@ see "Supported request formats". Detection of names is off until enabled.
 | `docs/` | Model tests, performance, UI design and task briefs |
 | `scripts/` | Windows setup and dev helpers |
 
+## Install with Docker (macOS, Windows)
+
+Needs Docker Desktop (on a Mac with Apple Silicon, the Apple Silicon version) and Git.
+
+```sh
+git clone https://github.com/Jaquatech/hyshys.git
+cd hyshys
+docker compose up -d --build
+```
+
+Open http://localhost:6110 and create your admin user. The database starts empty, so set up rules, rule sets, client
+keys and relay routes there.
+
+| Port | What |
+|------|------|
+| 6110 | Admin UI |
+| 6111 | LLM proxy (live) |
+| 6112 | Relay |
+| 6113 | Debug |
+
+The ports are reachable from this computer only.
+
+**LLM server.** The default is `https://api.openai.com`. For Ollama running on the same computer:
+
+```sh
+HYSHYS_UPSTREAM=http://host.docker.internal:11434 docker compose up -d
+```
+
+On Windows, set `HYSHYS_UPSTREAM` in `.env` or with `$env:HYSHYS_UPSTREAM` before the command. Inside a container,
+`localhost` is the container itself, so use `host.docker.internal`. To keep the setting on a Mac, put the same
+`HYSHYS_UPSTREAM=...` line in a `.env` file in the repository folder.
+
+**Relay to another service on the same computer** (for example Nordveil on port 6101): use the target
+`http://host.docker.internal:6101/v1/ingest/<api-name>` and send messages to `http://localhost:6112/r/<route-id>`.
+The Relay routes page shows port 8792 in its examples; with Docker use 6112.
+
+**Update, logs, stop:**
+
+```sh
+git pull
+docker compose up -d --build
+docker compose logs -f
+docker compose down
+```
+
+`docker compose down` keeps the database. Adding `-v` deletes it.
+
 ## Development (Windows)
 
 1. Copy the example settings and point the upstream at your LLM server, for example Ollama:
