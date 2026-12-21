@@ -30,7 +30,7 @@ export function RunDetail({ run, hasPrevious, hasNext, onStep }: RunDetailProps)
     <div className="flex min-w-0 flex-col gap-4">
       <Panel
         aria-label="Dry run"
-        title={`Dry run #${run.id} · ${run.client ?? "unknown client"} · ${run.model ?? "no model"}`}
+        title={`Dry run #${run.id} · ${run.client || "unknown client"} · ${run.model || "no model"}`}
         subtitle={
           <>
             <time dateTime={run.ts} title={localTime(run.ts)}>

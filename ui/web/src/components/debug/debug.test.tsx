@@ -53,6 +53,17 @@ describe("inspector: run list", () => {
     expect(title(/^Dry run #1/)).toBeInTheDocument();
   });
 
+  it("shows fallbacks when client and model are empty strings", async () => {
+    const emptyRun = { ...rawRun, id: 4, client: "", model: "" };
+    stubApi({ runs: () => ({ items: [emptyRun], next_before: null }) });
+    renderDebugPage();
+
+    const options = within(await runList()).getAllByRole("option");
+    expect(options[0]).toHaveTextContent("#4 unknown client");
+    expect(options[0]).toHaveTextContent("no model");
+    expect(title(/^Dry run #4 · unknown client · no model$/)).toBeInTheDocument();
+  });
+
   it("loads older runs with the before cursor and appends them", async () => {
     const fetchMock = stubApi({
       runs: (url) =>

@@ -55,8 +55,8 @@ export function RunsList({ runs, selectedId, onOpen, loaded, error, hasMore, loa
                   )}
                 >
                   <span className="min-w-0 truncate font-medium">
-                    #{run.id} {run.client ?? "unknown client"}
-                    <span className="block truncate text-[12.5px] font-normal text-text-3">{run.model ?? "no model"}</span>
+                    #{run.id} {run.client || "unknown client"}
+                    <span className="block truncate text-[12.5px] font-normal text-text-3">{run.model || "no model"}</span>
                   </span>
                   <span className="tabular-nums" title={`${count} ${count === 1 ? "value" : "values"} hushed`}>
                     {count}

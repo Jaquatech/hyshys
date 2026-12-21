@@ -1,6 +1,10 @@
-# HysHys demo, 17.12.2026 (HysHys 0.6.0)
+# HysHys demo, 17.12.2026 (HysHys 0.7.0)
 
 All data is made up. **Nothing here has been run yet.** Rehearse before the demo.
+
+## Combined HysHys + Nordveil demo (Docker)
+
+For the Docker-based Relay + Test lab + Nordveil demo (including the importable configuration, three API routes, Test lab cases, and architecture diagrams), see [`nordveil/README.md`](./nordveil/README.md) and [`nordveil/hyshys-config.json`](./nordveil/hyshys-config.json).
 
 ## Preparation
 1. Ollama running, `ollama pull qwen3:4b-instruct`.

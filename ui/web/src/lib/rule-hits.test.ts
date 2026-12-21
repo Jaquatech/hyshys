@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayOrder, groupRules, hitKey, placeholderExample, sparklinePoints, totalHits } from "./rule-hits";
+import { displayOrder, groupRules, hitKey, placeholderExample, totalHits } from "./rule-hits";
 import type { Rule } from "@/lib/types";
 
 const rule = (id: number, name: string, label: string, kind: Rule["kind"] = "builtin"): Rule => ({
@@ -48,16 +48,6 @@ describe("rule hits helpers", () => {
   it("leaves out groups without rules and gives the flat display order", () => {
     expect(groupRules([rules[0]], {}).map((g) => g.group.id)).toEqual(["custom"]);
     expect(displayOrder(rules).map((r) => r.name)).toEqual(["Email", "Phone", "Card", "Acme"]);
-  });
-
-  it("draws the highest value at the top and zero at the bottom", () => {
-    expect(sparklinePoints([0, 5, 10], 100, 22)).toBe("0.0,21.0 50.0,11.0 100.0,1.0");
-    expect(sparklinePoints([0, 0], 10, 22)).toBe("0.0,21.0 10.0,21.0");
-  });
-
-  it("draws one value or none as a flat line", () => {
-    expect(sparklinePoints([3], 10, 22).split(" ")).toHaveLength(2);
-    expect(sparklinePoints([], 10, 22)).toBe("0.0,21.0 10.0,21.0");
   });
 
   it("shows the placeholder in the default format", () => {

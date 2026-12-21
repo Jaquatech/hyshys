@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Fixed
+- Inspector: dry runs with an empty client or model string (such as Relay dry runs or anonymous requests) now show "unknown client" and "no model" in the list and heading instead of an empty segment (`·  ·`).
+
 ## [0.7.0] - 2026-12-21
 
 ### Fixed

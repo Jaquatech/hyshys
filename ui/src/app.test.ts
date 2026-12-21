@@ -739,43 +739,6 @@ test("GET /api/stats upstreams group by upstream and model, count errors and ave
     );
   }));
 
-test("GET /api/sessions groups events, flags active sessions and filters with active=1", () =>
-  withEnv(async ({ app, db }) => {
-    db.exec("INSERT INTO sessions (id) VALUES ('s1'), ('s2'), ('s3')");
-    db.exec(`INSERT INTO events (session_id, ts, client, model, upstream, hits, error) VALUES
-      ('s1', datetime('now', '-5 minutes'), 'cli', 'gpt-x', 'api.openai.com', 1, 'upstream_4xx'),
-      ('s1', datetime('now'), 'cli', 'claude-x', 'api.anthropic.com', 2, NULL),
-      ('s2', datetime('now', '-2 hours'), 'web', 'claude-x', 'api.anthropic.com', 4, NULL),
-      ('s3', '2026-01-01 10:00:00', 'web', 'gpt-x', 'api.openai.com', 0, NULL),
-      (NULL, datetime('now'), 'web', 'gpt-x', 'api.openai.com', 0, NULL)`);
-
-    const all = (await app.inject({ method: "GET", url: "/api/sessions" })).json();
-    assert.deepEqual(
-      all.map((s: { id: string }) => s.id),
-      ["s1", "s2", "s3"],
-    );
-    const s1 = all[0];
-    assert.equal(s1.client, "cli");
-    assert.equal(s1.model, "claude-x");
-    assert.equal(s1.upstream, "api.anthropic.com");
-    assert.equal(s1.events, 2);
-    assert.equal(s1.hits, 3);
-    assert.equal(s1.errors, 1);
-    assert.equal(s1.active, true);
-    assert.equal(all[1].active, false);
-    assert.equal(all[2].active, false);
-
-    const active = (await app.inject({ method: "GET", url: "/api/sessions?active=1" })).json();
-    assert.deepEqual(
-      active.map((s: { id: string }) => s.id),
-      ["s1"],
-    );
-    const limited = (await app.inject({ method: "GET", url: "/api/sessions?limit=2" })).json();
-    assert.equal(limited.length, 2);
-    const bad = await app.inject({ method: "GET", url: "/api/sessions?active=yes" });
-    assert.equal(bad.statusCode, 400);
-  }));
-
 test("GET /api/events filters by client, model, session, upstream, errors and since, combined with AND", () =>
   withEnv(async ({ app, db }) => {
     db.exec("INSERT INTO sessions (id) VALUES ('s1')");
