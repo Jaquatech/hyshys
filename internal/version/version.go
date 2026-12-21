@@ -13,7 +13,7 @@ import (
 
 // Version is the build version. Override at link time with
 // -ldflags "-X hyshys/internal/version.Version=<v>".
-var Version = "0.6.0"
+var Version = "0.7.0"
 
 // readBuildInfo is a package variable so tests can stub the build information.
 var readBuildInfo = debug.ReadBuildInfo
