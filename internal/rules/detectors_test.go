@@ -47,6 +47,8 @@ func TestDetectors(t *testing.T) {
 		{name: "card valid spaces", text: "Card 4111 1111 1111 1111 ok", want: []string{"card:4111 1111 1111 1111"}},
 		{name: "card valid dashes", text: "Card 5555-5555-5555-4444 ok", want: []string{"card:5555-5555-5555-4444"}},
 		{name: "card valid 15 digits", text: "Card 3782 822463 10005 ok", want: []string{"card:3782 822463 10005"}},
+		{name: "card valid unseparated", text: "Card 4111111111111111 ok", want: []string{"card:4111111111111111"}},
+		{name: "card rejects spaced nir blocks", text: "NIR 2 01 01 52 917 182 65 ok", want: []string{"phone:2 01 01 52 917 182 65"}},
 		{name: "card bad luhn", text: "Card 4111 1111 1111 1112 ok", want: nil},
 		{name: "card 12 digits is phone", text: "Card 1234 5678 9012 ok", want: []string{"phone:1234 5678 9012"}},
 

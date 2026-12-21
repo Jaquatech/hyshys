@@ -25,7 +25,7 @@ var (
 	// value ends at the first unescaped quote of its own kind and the closing quote is not matched.
 	secretRe  = regexp.MustCompile(`(?i)(?:\b|_)(?:password|passwd|pwd|secret|token|api[_-]?key)\b(?:\\?["'])?[ \t]*[:=][ \t]*(?:\\"((?:[^\\\n]|\\[^"\n])*)\\"|"((?:[^"\\\n]|\\.)*)|'((?:[^'\\\n]|\\.)*)|([^\s"',;]+))`)
 	ibanRe    = regexp.MustCompile(`\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b`)
-	cardRe    = regexp.MustCompile(`\b\d(?:[ -]?\d){12,18}\b`)
+	cardRe    = regexp.MustCompile(`\b(?:\d{13,19}|\d{3,6}(?: \d{3,6}){2,4}|\d{3,6}(?:-\d{3,6}){2,4})\b`)
 	hetuRe    = regexp.MustCompile(`\b\d{6}[-+A-FU-Y]\d{3}[0-9A-FHJ-NPR-Y]\b`)
 	ytunnusRe = regexp.MustCompile(`\b\d{7}-\d\b`)
 )

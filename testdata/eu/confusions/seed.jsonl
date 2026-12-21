@@ -3,3 +3,6 @@
 {"name":"nip-personnummer, PL first","packs":["country-pl","country-se"],"in":"Nummer 1001010030 i rubriken","out":"Nummer <VAT_1> i rubriken"}
 {"name":"pesel-codice fiscale of an entity, PL first","packs":["country-pl","country-it"],"in":"Numero 44010100095 in testa","out":"Numero <NATIONAL_ID_1> in testa"}
 {"name":"pesel-Steuer-ID, DE first","packs":["country-de","country-pl"],"in":"Nummer 44012345896 oben","out":"Nummer <TAX_ID_PERSON_1> oben"}
+{"name":"nip-orgnr, SE first but PL keyword","packs":["country-se","country-pl"],"sensitivity":"balanced","in":"Numer NIP 1000000271 w nagłówku","out":"Numer NIP <VAT_1> w nagłówku"}
+{"name":"nuss-personnummer, ES first with shared keyword","packs":["country-es","country-se"],"sensitivity":"balanced","in":"Customer social security number 199308108159 on file","out":"Customer social security number <NATIONAL_ID_1> on file"}
+{"name":"dni-vat-es, country-es before eu-core","packs":["country-es","eu-core"],"sensitivity":"balanced","in":"Factura ES 54362315K emitida","out":"Factura <VAT_1> emitida"}

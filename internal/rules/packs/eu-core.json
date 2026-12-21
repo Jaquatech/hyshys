@@ -181,7 +181,7 @@
     {
       "schema": 1, "id": "eu.vat.es", "display": "EU VAT (ES)", "country": "ES", "category": "VAT",
       "title": {"en": "Spanish VAT number (NIF/CIF)", "es": "NIF-IVA"},
-      "pattern": "\\bES ?[A-Z0-9]\\d{7}[A-Z0-9]\\b", "normalize": "alnum_upper",
+      "pattern": "\\bES[ -]?[A-Z0-9][ -]?\\d{7}[ -]?[A-Z0-9]\\b", "normalize": "alnum_upper",
       "validator": {"name": "vat_es"}, "confidence": "high",
       "context": {"window": 48, "keywords": {"en": ["vat", "vat number"], "es": ["nif", "iva", "cif"]}},
       "languages": ["es", "en"], "tags": ["company", "vat"], "default_action": "placeholder",

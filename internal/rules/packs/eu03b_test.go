@@ -35,16 +35,30 @@ func TestConfusions(t *testing.T) {
 				continue
 			}
 			var c struct {
-				Name  string   `json:"name"`
-				Packs []string `json:"packs"`
-				In    string   `json:"in"`
-				Out   string   `json:"out"`
+				Name        string   `json:"name"`
+				Packs       []string `json:"packs"`
+				Sensitivity string   `json:"sensitivity"`
+				In          string   `json:"in"`
+				Out         string   `json:"out"`
 			}
 			if err := json.Unmarshal(sc.Bytes(), &c); err != nil {
 				t.Fatalf("%s: %v", path, err)
 			}
 			cases++
-			rs := withPacks(t, c.Packs...)
+			sens := c.Sensitivity
+			if sens == "" {
+				sens = spec.SensitivityStrict
+			}
+			var extra []rules.Rule
+			allPacks := loadPacks(t)
+			for _, n := range c.Packs {
+				compiled, errs := spec.CompilePack(allPacks[n], spec.CompileOptions{Sensitivity: sens})
+				if len(errs) > 0 {
+					t.Fatal(errs)
+				}
+				extra = append(extra, compiled...)
+			}
+			rs := rules.InsertBefore(rules.Builtin(), "name", extra...)
 			first := placeholders(c.In, rules.Find(c.In, rs))
 			for i := 0; i < 3; i++ {
 				if again := placeholders(c.In, rules.Find(c.In, rs)); again != first {

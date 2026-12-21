@@ -526,13 +526,17 @@ func seeds(cases []SeedCase, p Profile) SeedResult {
 	for _, sc := range cases {
 		var rs []rules.Rule
 		ok := true
+		sens := sc.Sensitivity
+		if sens == "" {
+			sens = spec.SensitivityStrict
+		}
 		for _, name := range sc.Packs {
 			pk, found := byName[name]
 			if !found {
 				ok = false
 				break
 			}
-			r, errs := spec.CompilePack(pk, spec.CompileOptions{Sensitivity: p.Sensitivity})
+			r, errs := spec.CompilePack(pk, spec.CompileOptions{Sensitivity: sens})
 			if len(errs) > 0 {
 				ok = false
 				break

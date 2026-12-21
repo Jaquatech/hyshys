@@ -15,6 +15,9 @@ func TestFind(t *testing.T) {
 		{name: "email with plus", text: "Mail jan.virtanen+x@example.fi, thanks", want: []string{"email:jan.virtanen+x@example.fi"}},
 		{name: "email trailing dot excluded", text: "Write to a@b.com.", want: []string{"email:a@b.com"}},
 		{name: "ipv4 not also a phone", text: "Host 192.168.1.1 is up", want: []string{"ipv4:192.168.1.1"}},
+		{name: "ipv4 trailing sentence dot", text: "Host 192.168.1.1.", want: []string{"ipv4:192.168.1.1"}},
+		{name: "french dotted phone not ipv4", text: "Call 01.23.45.67.89", want: []string{"phone:01.23.45.67.89"}},
+		{name: "five octet oid not ipv4", text: "OID 1.2.3.4.5", want: nil},
 		{name: "invalid ipv4 octet", text: "Bad ip 300.1.1.1", want: nil},
 		{name: "international phone", text: "Call +358 40 123 4567 now", want: []string{"phone:+358 40 123 4567"}},
 		{name: "phone with dash and trailing dot", text: "Call 040-1234567.", want: []string{"phone:040-1234567"}},
@@ -234,4 +237,59 @@ func TestPrefilterFromPattern(t *testing.T) {
 			t.Errorf("%q: prefilter skipped a matching text", tc.pattern)
 		}
 	}
+}
+
+func TestCanDisplace(t *testing.T) {
+	ctx := func(text string, start, end int) (bool, Why) { return true, Why{Tier: "T1", Keyword: "id"} }
+	low := Rule{
+		Name:    "low_rule",
+		Label:   "LOW",
+		Re:      regexp.MustCompile(`\d{12}`),
+		Spec:    &SpecInfo{ID: "low_rule", Confidence: "low"},
+		Context: ctx,
+	}
+	med1 := Rule{
+		Name:    "med_rule_1",
+		Label:   "MED1",
+		Re:      regexp.MustCompile(`\d{12}`),
+		Spec:    &SpecInfo{ID: "med_rule_1", Confidence: "medium"},
+		Context: ctx,
+	}
+	med2 := Rule{
+		Name:    "med_rule_2",
+		Label:   "MED2",
+		Re:      regexp.MustCompile(`\d{12}`),
+		Spec:    &SpecInfo{ID: "med_rule_2", Confidence: "medium"},
+		Context: ctx,
+	}
+	t.Run("medium with context displaces low with context", func(t *testing.T) {
+		got := Find("id 199308108159", []Rule{low, med1})
+		if len(got) != 1 || got[0].Rule != "med_rule_1" {
+			t.Fatalf("got %+v, want med_rule_1", got)
+		}
+	})
+	t.Run("two medium specs with context keep slice order", func(t *testing.T) {
+		got := Find("id 199308108159", []Rule{med1, med2})
+		if len(got) != 1 || got[0].Rule != "med_rule_1" {
+			t.Fatalf("got %+v, want med_rule_1", got)
+		}
+	})
+	t.Run("strictly wider high spec displaces substring high spec", func(t *testing.T) {
+		sub := Rule{
+			Name:  "es.dni",
+			Label: "NATIONAL_ID",
+			Re:    regexp.MustCompile(`\b\d{8}[A-Z]\b`),
+			Spec:  &SpecInfo{ID: "es.dni", Confidence: "high"},
+		}
+		wide := Rule{
+			Name:  "eu.vat.es",
+			Label: "VAT",
+			Re:    regexp.MustCompile(`\bES \d{8}[A-Z]\b`),
+			Spec:  &SpecInfo{ID: "eu.vat.es", Confidence: "high"},
+		}
+		got := Find("ref ES 39456450L ok", []Rule{sub, wide})
+		if len(got) != 1 || got[0].Rule != "eu.vat.es" || got[0].Value != "ES 39456450L" {
+			t.Fatalf("got %+v, want eu.vat.es ES 39456450L", got)
+		}
+	})
 }

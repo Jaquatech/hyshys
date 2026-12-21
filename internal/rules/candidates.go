@@ -92,7 +92,10 @@ func (r Rule) windowSpans(text string) [][]int {
 			return
 		}
 		for _, loc := range r.Re.FindAllStringIndex(text[lo:hi], -1) {
-			spans = append(spans, []int{loc[0] + lo, loc[1] + lo})
+			s, e := loc[0]+lo, loc[1]+lo
+			if r.SpanOK == nil || r.SpanOK(text, s, e) {
+				spans = append(spans, []int{s, e})
+			}
 		}
 		have = false
 	}
@@ -200,4 +203,16 @@ func ipv4Class(c byte) bool {
 // ipv4AnchorOK: an IPv4 address has a dot with a digit on each side.
 func ipv4AnchorOK(text string, i int) bool {
 	return i > 0 && i+1 < len(text) && text[i-1] >= '0' && text[i-1] <= '9' && text[i+1] >= '0' && text[i+1] <= '9'
+}
+
+// ipv4SpanOK rejects a 4-octet match that sits inside a 5+ group dotted-digit run (such as a French
+// dotted phone 01.23.45.67.89 or an OID 1.2.3.4.5), while keeping trailing sentence dots ("192.168.1.1.").
+func ipv4SpanOK(text string, start, end int) bool {
+	if start >= 2 && text[start-1] == '.' && isDigit(text[start-2]) {
+		return false
+	}
+	if end+1 < len(text) && text[end] == '.' && isDigit(text[end+1]) {
+		return false
+	}
+	return true
 }

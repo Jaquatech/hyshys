@@ -8,7 +8,7 @@
       "digits": 387,
       "noise_words": 12018,
       "confusions": 156,
-      "seed_cases": 5
+      "seed_cases": 8
     },
     "rules": [
       {
@@ -126,15 +126,15 @@
       {
         "rule": "card",
         "label": "CARD",
-        "matches": 25,
+        "matches": 0,
         "tp_exact": 0,
         "tp_relaxed": 0,
-        "hard_neg_fp": 7,
+        "hard_neg_fp": 6,
         "noise_fp": 0,
         "context_rejected": 0,
         "context_rejected_positives": 0,
-        "precision_exact": 0,
-        "precision_relaxed": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
         "precision_hard_neg": 0
       },
       {
@@ -286,42 +286,42 @@
         "precision_hard_neg": 1
       },
       {
+        "rule": "es.nif",
+        "label": "VAT",
+        "confidence": "high",
+        "matches": 48,
+        "tp_exact": 48,
+        "tp_relaxed": 48,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 0,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
         "rule": "es.dni",
         "label": "NATIONAL_ID",
         "confidence": "high",
-        "matches": 26,
+        "matches": 24,
         "tp_exact": 24,
         "tp_relaxed": 24,
         "hard_neg_fp": 0,
         "noise_fp": 0,
         "context_rejected": 0,
         "context_rejected_positives": 0,
-        "precision_exact": 0.9230769230769231,
-        "precision_relaxed": 0.9230769230769231,
-        "precision_hard_neg": 0.9230769230769231
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
       },
       {
         "rule": "es.nie",
         "label": "NATIONAL_ID",
         "confidence": "high",
-        "matches": 27,
+        "matches": 24,
         "tp_exact": 24,
         "tp_relaxed": 24,
-        "hard_neg_fp": 0,
-        "noise_fp": 0,
-        "context_rejected": 0,
-        "context_rejected_positives": 0,
-        "precision_exact": 0.8888888888888888,
-        "precision_relaxed": 0.8888888888888888,
-        "precision_hard_neg": 0.8888888888888888
-      },
-      {
-        "rule": "es.nif",
-        "label": "VAT",
-        "confidence": "high",
-        "matches": 43,
-        "tp_exact": 43,
-        "tp_relaxed": 43,
         "hard_neg_fp": 0,
         "noise_fp": 0,
         "context_rejected": 0,
@@ -349,16 +349,16 @@
         "rule": "es.nuss",
         "label": "SOCIAL_SECURITY",
         "confidence": "low",
-        "matches": 25,
+        "matches": 24,
         "tp_exact": 24,
         "tp_relaxed": 24,
         "hard_neg_fp": 0,
         "noise_fp": 0,
         "context_rejected": 70,
         "context_rejected_positives": 64,
-        "precision_exact": 0.96,
-        "precision_relaxed": 0.96,
-        "precision_hard_neg": 0.96
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
       },
       {
         "rule": "es.ccc",
@@ -424,9 +424,9 @@
         "rule": "fr.nir",
         "label": "NATIONAL_ID",
         "confidence": "high",
-        "matches": 23,
-        "tp_exact": 23,
-        "tp_relaxed": 23,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
         "hard_neg_fp": 0,
         "noise_fp": 0,
         "context_rejected": 0,
@@ -469,9 +469,9 @@
         "rule": "fr.siret",
         "label": "COMPANY_ID",
         "confidence": "medium",
-        "matches": 0,
-        "tp_exact": 0,
-        "tp_relaxed": 0,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
         "hard_neg_fp": 0,
         "noise_fp": 0,
         "context_rejected": 0,
@@ -724,9 +724,9 @@
         "rule": "se.personnummer",
         "label": "NATIONAL_ID",
         "confidence": "medium",
-        "matches": 23,
-        "tp_exact": 23,
-        "tp_relaxed": 23,
+        "matches": 24,
+        "tp_exact": 24,
+        "tp_relaxed": 24,
         "hard_neg_fp": 0,
         "noise_fp": 0,
         "context_rejected": 7,
@@ -1276,12 +1276,57 @@
         "precision_hard_neg": 1
       },
       {
+        "rule": "eu.imei",
+        "label": "IMEI",
+        "confidence": "medium",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 1,
+        "context_rejected_positives": 0,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.imsi",
+        "label": "IMSI",
+        "confidence": "low",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 11,
+        "context_rejected_positives": 9,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
+        "rule": "eu.msisdn",
+        "label": "MSISDN",
+        "confidence": "low",
+        "matches": 0,
+        "tp_exact": 0,
+        "tp_relaxed": 0,
+        "hard_neg_fp": 0,
+        "noise_fp": 0,
+        "context_rejected": 777,
+        "context_rejected_positives": 579,
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
+      },
+      {
         "rule": "phone",
         "label": "PHONE",
         "matches": 0,
         "tp_exact": 0,
         "tp_relaxed": 0,
-        "hard_neg_fp": 222,
+        "hard_neg_fp": 223,
         "noise_fp": 46,
         "context_rejected": 0,
         "context_rejected_positives": 0,
@@ -1542,8 +1587,8 @@
         "found_relaxed": 24,
         "recall_exact": 1,
         "recall_relaxed": 1,
-        "f1_exact": 0.9600000000000001,
-        "f1_relaxed": 0.9600000000000001,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
         "won_by": {
           "es.dni": 24
         },
@@ -1551,9 +1596,9 @@
           "generated": 24
         },
         "has_rule": true,
-        "precision_exact": 0.9230769230769231,
-        "precision_relaxed": 0.9230769230769231,
-        "precision_hard_neg": 0.9230769230769231
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
       },
       {
         "spec": "es.nie",
@@ -1566,8 +1611,8 @@
         "found_relaxed": 24,
         "recall_exact": 1,
         "recall_relaxed": 1,
-        "f1_exact": 0.9411764705882353,
-        "f1_relaxed": 0.9411764705882353,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
         "won_by": {
           "es.nie": 24
         },
@@ -1576,9 +1621,9 @@
           "vector": 4
         },
         "has_rule": true,
-        "precision_exact": 0.8888888888888888,
-        "precision_relaxed": 0.8888888888888888,
-        "precision_hard_neg": 0.8888888888888888
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
       },
       {
         "spec": "es.nif",
@@ -1587,14 +1632,14 @@
         "confidence": "high",
         "label": "VAT",
         "positives": 24,
-        "found_exact": 22,
-        "found_relaxed": 22,
-        "recall_exact": 0.9166666666666666,
-        "recall_relaxed": 0.9166666666666666,
-        "f1_exact": 0.9565217391304348,
-        "f1_relaxed": 0.9565217391304348,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
         "won_by": {
-          "es.nif": 22
+          "es.nif": 24
         },
         "sources": {
           "generated": 24
@@ -1615,8 +1660,8 @@
         "found_relaxed": 24,
         "recall_exact": 1,
         "recall_relaxed": 1,
-        "f1_exact": 0.9795918367346939,
-        "f1_relaxed": 0.9795918367346939,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
         "won_by": {
           "es.nuss": 24
         },
@@ -1624,9 +1669,9 @@
           "vector": 24
         },
         "has_rule": true,
-        "precision_exact": 0.96,
-        "precision_relaxed": 0.96,
-        "precision_hard_neg": 0.96
+        "precision_exact": 1,
+        "precision_relaxed": 1,
+        "precision_hard_neg": 1
       },
       {
         "spec": "es.passport",
@@ -1995,14 +2040,14 @@
         "confidence": "high",
         "label": "VAT",
         "positives": 24,
-        "found_exact": 21,
-        "found_relaxed": 21,
-        "recall_exact": 0.875,
-        "recall_relaxed": 0.875,
-        "f1_exact": 0.9333333333333333,
-        "f1_relaxed": 0.9333333333333333,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
         "won_by": {
-          "es.nif": 21
+          "es.nif": 24
         },
         "sources": {
           "generated": 24
@@ -2573,14 +2618,14 @@
         "confidence": "high",
         "label": "NATIONAL_ID",
         "positives": 24,
-        "found_exact": 23,
-        "found_relaxed": 23,
-        "recall_exact": 0.9583333333333334,
-        "recall_relaxed": 0.9583333333333334,
-        "f1_exact": 0.9787234042553191,
-        "f1_relaxed": 0.9787234042553191,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
         "won_by": {
-          "fr.nir": 23
+          "fr.nir": 24
         },
         "sources": {
           "generated": 24
@@ -2645,12 +2690,15 @@
         "confidence": "medium",
         "label": "COMPANY_ID",
         "positives": 24,
-        "found_exact": 0,
-        "found_relaxed": 0,
-        "recall_exact": 0,
-        "recall_relaxed": 0,
-        "f1_exact": 0,
-        "f1_relaxed": 0,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
+        "won_by": {
+          "fr.siret": 24
+        },
         "sources": {
           "generated": 24
         },
@@ -3054,14 +3102,14 @@
         "confidence": "medium",
         "label": "NATIONAL_ID",
         "positives": 24,
-        "found_exact": 23,
-        "found_relaxed": 23,
-        "recall_exact": 0.9583333333333334,
-        "recall_relaxed": 0.9583333333333334,
-        "f1_exact": 0.9787234042553191,
-        "f1_relaxed": 0.9787234042553191,
+        "found_exact": 24,
+        "found_relaxed": 24,
+        "recall_exact": 1,
+        "recall_relaxed": 1,
+        "f1_exact": 1,
+        "f1_relaxed": 1,
         "won_by": {
-          "se.personnummer": 23
+          "se.personnummer": 24
         },
         "sources": {
           "generated": 24
@@ -3167,34 +3215,19 @@
         "f1_relaxed": 1
       },
       {
-        "label": "CARD",
-        "expected": 0,
-        "matches": 25,
-        "tp_exact": 0,
-        "tp_relaxed": 0,
-        "found_exact": 0,
-        "found_relaxed": 0,
-        "precision_exact": 0,
-        "recall_exact": 1,
-        "f1_exact": 0,
-        "precision_relaxed": 0,
-        "recall_relaxed": 1,
-        "f1_relaxed": 0
-      },
-      {
         "label": "COMPANY_ID",
         "expected": 216,
-        "matches": 192,
-        "tp_exact": 192,
-        "tp_relaxed": 192,
-        "found_exact": 192,
-        "found_relaxed": 192,
+        "matches": 216,
+        "tp_exact": 216,
+        "tp_relaxed": 216,
+        "found_exact": 216,
+        "found_relaxed": 216,
         "precision_exact": 1,
-        "recall_exact": 0.8888888888888888,
-        "f1_exact": 0.9411764705882353,
+        "recall_exact": 1,
+        "f1_exact": 1,
         "precision_relaxed": 1,
-        "recall_relaxed": 0.8888888888888888,
-        "f1_relaxed": 0.9411764705882353
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
       },
       {
         "label": "DOCUMENT",
@@ -3274,17 +3307,17 @@
       {
         "label": "NATIONAL_ID",
         "expected": 168,
-        "matches": 171,
-        "tp_exact": 166,
-        "tp_relaxed": 166,
-        "found_exact": 166,
-        "found_relaxed": 166,
-        "precision_exact": 0.9707602339181286,
-        "recall_exact": 0.9880952380952381,
-        "f1_exact": 0.9793510324483775,
-        "precision_relaxed": 0.9707602339181286,
-        "recall_relaxed": 0.9880952380952381,
-        "f1_relaxed": 0.9793510324483775
+        "matches": 168,
+        "tp_exact": 168,
+        "tp_relaxed": 168,
+        "found_exact": 168,
+        "found_relaxed": 168,
+        "precision_exact": 1,
+        "recall_exact": 1,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
       },
       {
         "label": "POSTAL",
@@ -3334,17 +3367,17 @@
       {
         "label": "SOCIAL_SECURITY",
         "expected": 48,
-        "matches": 49,
+        "matches": 48,
         "tp_exact": 48,
         "tp_relaxed": 48,
         "found_exact": 48,
         "found_relaxed": 48,
-        "precision_exact": 0.9795918367346939,
+        "precision_exact": 1,
         "recall_exact": 1,
-        "f1_exact": 0.9896907216494846,
-        "precision_relaxed": 0.9795918367346939,
+        "f1_exact": 1,
+        "precision_relaxed": 1,
         "recall_relaxed": 1,
-        "f1_relaxed": 0.9896907216494846
+        "f1_relaxed": 1
       },
       {
         "label": "TAX_ID_COMPANY",
@@ -3379,17 +3412,17 @@
       {
         "label": "VAT",
         "expected": 864,
-        "matches": 859,
-        "tp_exact": 859,
-        "tp_relaxed": 859,
-        "found_exact": 859,
-        "found_relaxed": 859,
+        "matches": 864,
+        "tp_exact": 864,
+        "tp_relaxed": 864,
+        "found_exact": 864,
+        "found_relaxed": 864,
         "precision_exact": 1,
-        "recall_exact": 0.9942129629629629,
-        "f1_exact": 0.9970980847359258,
+        "recall_exact": 1,
+        "f1_exact": 1,
         "precision_relaxed": 1,
-        "recall_relaxed": 0.9942129629629629,
-        "f1_relaxed": 0.9970980847359258
+        "recall_relaxed": 1,
+        "f1_relaxed": 1
       }
     ],
     "coverage": [
@@ -3505,7 +3538,7 @@
         "country": "ES",
         "category": "VAT",
         "specs": 2,
-        "recall_exact": 0.8958333333333333
+        "recall_exact": 1
       },
       {
         "country": "EU",
@@ -3553,13 +3586,13 @@
         "country": "FR",
         "category": "COMPANY_ID",
         "specs": 3,
-        "recall_exact": 0.6666666666666666
+        "recall_exact": 1
       },
       {
         "country": "FR",
         "category": "NATIONAL_ID",
         "specs": 1,
-        "recall_exact": 0.9583333333333334
+        "recall_exact": 1
       },
       {
         "country": "FR",
@@ -3715,7 +3748,7 @@
         "country": "SE",
         "category": "NATIONAL_ID",
         "specs": 1,
-        "recall_exact": 0.9583333333333334
+        "recall_exact": 1
       },
       {
         "country": "SE",
@@ -3754,9 +3787,9 @@
       "false_positives": 231,
       "fp_per_10000_words": 728.9365730514357,
       "by_rule": {
-        "card": 7,
+        "card": 6,
         "ipv4": 2,
-        "phone": 222
+        "phone": 223
       },
       "allowed": 24
     },
@@ -3975,14 +4008,8 @@
       }
     ],
     "seed": {
-      "cases": 5,
-      "passed": 1,
-      "failed": [
-        "nip-orgnr, PL first",
-        "nip-orgnr, SE first",
-        "nip-personnummer, PL first",
-        "pesel-codice fiscale of an entity, PL first"
-      ]
+      "cases": 8,
+      "passed": 8
     }
   },
   "checks": [
@@ -4009,17 +4036,17 @@
     },
     {
       "key": "precision/es.dni",
-      "value": 0.9231,
+      "value": 1,
       "target": 0.999,
       "op": "\u003e=",
-      "pass": false
+      "pass": true
     },
     {
       "key": "precision/es.nie",
-      "value": 0.8889,
+      "value": 1,
       "target": 0.999,
       "op": "\u003e=",
-      "pass": false
+      "pass": true
     },
     {
       "key": "precision/es.nif",
@@ -4401,10 +4428,10 @@
     },
     {
       "key": "recall/es.nif",
-      "value": 0.9167,
+      "value": 1,
       "target": 0.99,
       "op": "\u003e=",
-      "pass": false
+      "pass": true
     },
     {
       "key": "recall/eu.eori",
@@ -4499,10 +4526,10 @@
     },
     {
       "key": "recall/eu.vat.es",
-      "value": 0.875,
+      "value": 1,
       "target": 0.99,
       "op": "\u003e=",
-      "pass": false
+      "pass": true
     },
     {
       "key": "recall/eu.vat.fi",
@@ -4653,10 +4680,10 @@
     },
     {
       "key": "recall/fr.nir",
-      "value": 0.9583,
+      "value": 1,
       "target": 0.99,
       "op": "\u003e=",
-      "pass": false
+      "pass": true
     },
     {
       "key": "recall/fr.rcs",
@@ -4674,10 +4701,10 @@
     },
     {
       "key": "recall/fr.siret",
-      "value": 0,
+      "value": 1,
       "target": 0.95,
       "op": "\u003e=",
-      "pass": false
+      "pass": true
     },
     {
       "key": "recall/fr.tva",
@@ -4737,7 +4764,7 @@
     },
     {
       "key": "recall/se.personnummer",
-      "value": 0.9583,
+      "value": 1,
       "target": 0.95,
       "op": "\u003e=",
       "pass": true
@@ -4751,10 +4778,10 @@
     },
     {
       "key": "seed_confusions_passed",
-      "value": 0.2,
+      "value": 1,
       "target": 1,
       "op": "\u003e=",
-      "pass": false
+      "pass": true
     }
   ],
   "vector_specs": {
@@ -4878,7 +4905,7 @@
       "es.cif": 1,
       "es.dni": 1,
       "es.nie": 1,
-      "es.nif": 0.9167,
+      "es.nif": 1,
       "es.nuss": 1,
       "es.passport": 1,
       "eu.bic": 1,
@@ -4895,7 +4922,7 @@
       "eu.vat.dk": 1,
       "eu.vat.ee": 1,
       "eu.vat.el": 1,
-      "eu.vat.es": 0.875,
+      "eu.vat.es": 1,
       "eu.vat.fi": 1,
       "eu.vat.fr": 1,
       "eu.vat.hr": 1,
@@ -4919,10 +4946,10 @@
       "fi.veronumero": 1,
       "fi.ytunnus": 1,
       "fr.nif": 1,
-      "fr.nir": 0.9583,
+      "fr.nir": 1,
       "fr.rcs": 1,
       "fr.siren": 1,
-      "fr.siret": 0,
+      "fr.siret": 1,
       "fr.tva": 1,
       "it.codicefiscale": 1,
       "it.codicefiscale_company": 1,
@@ -4939,7 +4966,7 @@
       "pl.pesel": 1,
       "pl.regon": 1,
       "se.orgnr": 1,
-      "se.personnummer": 0.9583,
+      "se.personnummer": 1,
       "se.postnummer": 1,
       "se.vat": 1
     },
@@ -4956,7 +4983,7 @@
       "es.cif": 0.0833,
       "es.dni": 1,
       "es.nie": 1,
-      "es.nif": 0.9167,
+      "es.nif": 1,
       "es.nuss": 0,
       "es.passport": 0,
       "eu.bic": 0,
@@ -4973,7 +5000,7 @@
       "eu.vat.dk": 1,
       "eu.vat.ee": 1,
       "eu.vat.el": 1,
-      "eu.vat.es": 0.875,
+      "eu.vat.es": 1,
       "eu.vat.fi": 1,
       "eu.vat.fr": 1,
       "eu.vat.hr": 1,
@@ -4997,10 +5024,10 @@
       "fi.veronumero": 0,
       "fi.ytunnus": 1,
       "fr.nif": 0,
-      "fr.nir": 0.9583,
+      "fr.nir": 1,
       "fr.rcs": 1,
       "fr.siren": 0.3333,
-      "fr.siret": 0,
+      "fr.siret": 0.4583,
       "fr.tva": 1,
       "it.codicefiscale": 0,
       "it.codicefiscale_company": 0.125,
@@ -5034,7 +5061,7 @@
       "es.cif": 1,
       "es.dni": 1,
       "es.nie": 1,
-      "es.nif": 0.9167,
+      "es.nif": 1,
       "es.nuss": 1,
       "es.passport": 1,
       "eu.bic": 0.8333,
@@ -5049,22 +5076,22 @@
       "eu.vat.cz": 1,
       "eu.vat.de": 1,
       "eu.vat.dk": 1,
-      "eu.vat.ee": 0.875,
-      "eu.vat.el": 0.7917,
-      "eu.vat.es": 0.875,
+      "eu.vat.ee": 1,
+      "eu.vat.el": 1,
+      "eu.vat.es": 1,
       "eu.vat.fi": 1,
       "eu.vat.fr": 1,
-      "eu.vat.hr": 0.9583,
+      "eu.vat.hr": 1,
       "eu.vat.hu": 1,
       "eu.vat.ie": 1,
       "eu.vat.it": 1,
-      "eu.vat.lt": 0.9583,
+      "eu.vat.lt": 1,
       "eu.vat.lu": 1,
-      "eu.vat.lv": 0.9583,
+      "eu.vat.lv": 1,
       "eu.vat.mt": 1,
       "eu.vat.nl": 1,
       "eu.vat.pl": 1,
-      "eu.vat.pt": 0.8333,
+      "eu.vat.pt": 1,
       "eu.vat.ro": 1,
       "eu.vat.se": 1,
       "eu.vat.si": 1,
@@ -5075,7 +5102,7 @@
       "fi.veronumero": 1,
       "fi.ytunnus": 1,
       "fr.nif": 1,
-      "fr.nir": 0.9583,
+      "fr.nir": 1,
       "fr.rcs": 1,
       "fr.siren": 1,
       "fr.siret": 0,
