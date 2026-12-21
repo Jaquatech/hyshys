@@ -2,9 +2,7 @@
 // bg: the underline colour at 35% over the app background #0e1024 (--ink), opaque. White text on it is at least 4.5:1
 // (src/lib/highlight-colors.test.ts checks this).
 // underline: the colour of the line under each mark, which tells the labels apart.
-// This list is the only source of these colours: highlight spans get them inline through highlightStyle.
-
-import type { CSSProperties } from "react";
+// This list is the only source of these colours.
 
 export interface HighlightColor {
   bg: string;
@@ -21,14 +19,3 @@ export const HIGHLIGHT_COLORS: HighlightColor[] = [
 ];
 
 export const HIGHLIGHT_TEXT = "#ffffff";
-
-// Inline style for a highlight span of colour index `colorIndex` (wraps around the list).
-export function highlightStyle(colorIndex: number): CSSProperties {
-  const color = HIGHLIGHT_COLORS[colorIndex % HIGHLIGHT_COLORS.length];
-  return {
-    backgroundColor: color.bg,
-    color: HIGHLIGHT_TEXT,
-    textDecoration: `underline 2px ${color.underline}`,
-    textUnderlineOffset: "3px",
-  };
-}

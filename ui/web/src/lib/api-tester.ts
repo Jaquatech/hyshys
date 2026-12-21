@@ -68,8 +68,3 @@ export function formatNanos(nanos: number | null | undefined): string {
   if (nanos < 1_000_000) return `${(nanos / 1000).toFixed(1)} µs`;
   return `${(nanos / 1_000_000).toFixed(2)} ms`;
 }
-
-// Table order: most matches first, then by name.
-export function sortByHits(a: TesterRuleStat, b: TesterRuleStat): number {
-  return b.matches - a.matches || a.name.localeCompare(b.name);
-}

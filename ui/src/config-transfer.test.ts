@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
 import { buildApp } from "./app.js";
+import { parseConfig } from "./routes/config-transfer.js";
 
 const SCHEMA = readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8");
 const PASSWORD = "correct-horse-1";
@@ -344,4 +345,13 @@ test("a viewer gets 403 on export, preview and apply", () =>
     assert.equal((await call(app, "POST", "/api/config/import/apply", file, viewer)).statusCode, 403);
     assert.equal((await call(app, "GET", "/api/config/export", undefined, admin)).statusCode, 200);
     assert.equal((await call(app, "POST", "/api/config/import/preview", file, admin)).statusCode, 200);
+  }));
+
+test("Nordveil demo hyshys-config.json parses with no warnings", () =>
+  withEnv(async ({ db }) => {
+    const raw = readFileSync(new URL("../../docs/demo/nordveil/hyshys-config.json", import.meta.url), "utf8");
+    const parsed = parseConfig(db, JSON.parse(raw));
+    assert.deepEqual(parsed.warnings, []);
+    assert.equal(parsed.relay_routes?.length, 3);
+    assert.equal(parsed.testlab_cases?.length, 3);
   }));
