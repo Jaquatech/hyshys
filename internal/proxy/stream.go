@@ -100,14 +100,22 @@ func (h *handler) streamChat(w http.ResponseWriter, r *http.Request, wr wire, wh
 	}
 	resp.Body = idleBody{ReadCloser: resp.Body, iw: iw}
 
-	if resp.StatusCode/100 != 2 || !isEventStream(resp) {
+	isStream := wr.isStream
+	if isStream == nil {
+		isStream = isEventStream
+	}
+	if resp.StatusCode/100 != 2 || !isStream(resp) {
 		status, class, detail := relay(w, resp, sess, wr)
 		if class != "" && (r.Context().Err() != nil || iw.fired.Load()) {
 			class, detail = streamFailure(nil, r.Context(), iw)
 		}
 		return status, class, detail
 	}
-	return relayEvents(w, resp, wr.events(w, sess), r.Context(), iw)
+	contentType := wr.streamContentType
+	if contentType == "" {
+		contentType = "text/event-stream"
+	}
+	return relayEvents(w, resp, wr.events(w, sess), contentType, r.Context(), iw)
 }
 
 // isEventStream reports whether the upstream answered with an event stream.
@@ -127,9 +135,9 @@ type streamRelay interface {
 
 // relayEvents copies a 2xx event stream to the client. The status and headers go out at once; then every line is
 // written and flushed as it arrives, so the client sees each token live.
-func relayEvents(w http.ResponseWriter, resp *http.Response, rel streamRelay, client context.Context, iw *idleWatch) (int, string, string) {
+func relayEvents(w http.ResponseWriter, resp *http.Response, rel streamRelay, contentType string, client context.Context, iw *idleWatch) (int, string, string) {
 	defer resp.Body.Close()
-	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(resp.StatusCode)
 

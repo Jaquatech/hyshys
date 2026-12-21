@@ -20,7 +20,14 @@ describe("buildSnippet", () => {
   it.each(SNIPPET_TABS.map((t) => t.id))("the %s snippet holds the key and the base URL exactly once", (tab) => {
     const text = buildSnippet(tab, BASE, KEY);
     expect(text.split(KEY)).toHaveLength(2);
-    expect(text.split(BASE).length - 1).toBeGreaterThanOrEqual(1);
+    const expectedBase = tab === "ollama" ? BASE.replace(/\/v1$/, "") : BASE;
+    expect(text.split(expectedBase).length - 1).toBeGreaterThanOrEqual(1);
+  });
+
+  it("uses OLLAMA_HOST and /api/chat for the ollama snippet", () => {
+    const text = buildSnippet("ollama", BASE, KEY);
+    expect(text).toContain("OLLAMA_HOST=http://127.0.0.1:8787");
+    expect(text).toContain("http://127.0.0.1:8787/api/chat");
   });
 
   it("uses OPENAI_BASE_URL and OPENAI_API_KEY for the environment variables", () => {

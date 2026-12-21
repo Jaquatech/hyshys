@@ -68,7 +68,7 @@ var (
 
 // parseChat reads and validates a chat request body. It writes nothing; a refused request comes back as a
 // rejection for the caller to answer. An empty messages list is accepted here (the debug listener keeps that).
-func parseChat(w http.ResponseWriter, r *http.Request) (*chatRequest, *rejection) {
+func parseChat(w http.ResponseWriter, r *http.Request, defaultStream bool) (*chatRequest, *rejection) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBytes))
 	var tooBig *http.MaxBytesError
 	if errors.As(err, &tooBig) {
@@ -96,10 +96,12 @@ func parseChat(w http.ResponseWriter, r *http.Request) (*chatRequest, *rejection
 		}
 	}
 
-	req := &chatRequest{fields: fields, messages: messages, raw: raw}
+	req := &chatRequest{fields: fields, messages: messages, raw: raw, stream: defaultStream}
 	_ = json.Unmarshal(fields["model"], &req.model) // missing or non-string: stays empty
-	var stream bool
-	req.stream = json.Unmarshal(fields["stream"], &stream) == nil && stream
+	var stream *bool
+	if json.Unmarshal(fields["stream"], &stream) == nil && stream != nil {
+		req.stream = *stream
+	}
 	return req, nil
 }
 

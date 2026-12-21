@@ -6,8 +6,8 @@ before they leave your machine and restores the original values in responses.
 > *hys hys* (Finnish): hush-hush.
 
 Status: 0.7.0, early development. The proxy (including streaming), the admin UI, client keys and admin sign-in are
-in place. Request formats are OpenAI-style chat completions and Anthropic Messages (`/v1/messages`, streaming too);
-see "Supported request formats". Detection of names is off until enabled.
+in place. Request formats are OpenAI-style chat completions, Anthropic Messages (`/v1/messages`, streaming too), and
+native Ollama chat (`/api/chat`, NDJSON streaming and non-streaming); see "Supported request formats". Detection of names is off until enabled.
 
 ## Layout
 
@@ -221,6 +221,11 @@ The Traffic page of the admin UI (`/traffic`) shows what the proxy is doing: a b
     in `tool_use` input. `thinking` blocks, signatures, citations, `server_tool_use` and unknown blocks and events pass
     through unchanged. An `error` event in a 200 stream reaches the client unchanged and is logged as `upstream_5xx`.
   - Errors use the Anthropic shape: `{"type":"error","error":{"type":...,"message":...}}`.
+- Native Ollama chat: `POST /api/chat` on the live and debug listeners, and `GET /api/tags` on the live listener.
+  - Cleaned: each message's `content` string and `tool_calls[].function.arguments` (JSON object/array string values without touching keys, or string-encoded JSON/text). `thinking` and `images` stay untouched. The placeholder hint is prepended as a system message (or appended to an existing leading system message).
+  - Restored in the reply: `message.content` and `message.tool_calls[].function.arguments`. `message.thinking` is left untouched.
+  - Streaming defaults to on when `"stream"` is omitted (`application/x-ndjson`); explicit `"stream": false` returns a single JSON object. Held placeholder prefixes flush on `"done": true`, before an error line, or at EOF. An in-stream `{"error":"..."}` object passes through and is logged as `upstream_5xx`.
+  - Errors use Ollama's shape: `{"error":"..."}`. `GET /api/tags` requires a valid proxy key when "Require API key" is on.
 
 ### Rule stages
 
