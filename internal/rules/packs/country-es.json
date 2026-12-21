@@ -14,6 +14,34 @@
   "specs": [
     {
       "schema": 1,
+      "id": "es.nif",
+      "display": "VAT (ES)",
+      "country": "ES",
+      "category": "VAT",
+      "title": {"en": "Spanish tax number with the ES prefix (NIF-IVA)", "es": "NIF-IVA"},
+      "pattern": "\\b(?:ES[ -]?[A-Z0-9][ -]?\\d{7}[ -]?[A-Z0-9]|[KLM]\\d{7}[A-Z0-9])\\b",
+      "normalize": "alnum_upper",
+      "validator": {"name": "vat_es"},
+      "confidence": "high",
+      "context": {"window": 48, "keywords": {"es": ["nif", "nif-iva", "iva", "número de identificación fiscal"], "en": ["vat", "vat number", "tax id"]}},
+      "languages": ["es", "en"],
+      "tags": ["person", "company", "vat"],
+      "default_action": "placeholder",
+      "reviewed": false,
+      "notes": "ES + 9 characters (VIES structure; catalog examples 'ES B-58378431', '54362315K'), or the K, L, M form without the prefix. Listed before es.dni and es.nie so the ES prefix is kept in the match. The check is vat_es (shared with eu.vat.es): DNI and NIE letters, K L M letters, company check by type. Numbers without the prefix are es.dni, es.nie and es.cif.",
+      "vectors": {
+        "valid": ["ES54362315K", "ES B-58378431", "ESA58818501", "ESD4384573D"],
+        "invalid": ["ESA58818502", "ES54362315A", "ESA5881850"],
+        "text": [
+          {"in": "NIF-IVA ES B-58378431 en la factura", "out": "NIF-IVA <VAT_1> en la factura"},
+          {"in": "Referencia A58818502 incorrecta", "out": null},
+          {"in": "Factura ESA58818502 anulada", "out": null}
+        ],
+        "synthetic": true
+      }
+    },
+    {
+      "schema": 1,
       "id": "es.dni",
       "display": "Personal ID (ES, DNI)",
       "country": "ES",
@@ -63,34 +91,6 @@
           {"in": "Mi NIE es X-2482300W, gracias", "out": "Mi NIE es <NATIONAL_ID_1>, gracias"},
           {"in": "Referencia X2482300A del pedido", "out": null},
           {"in": "Versión X1234567 del 28/11/2026", "out": null}
-        ],
-        "synthetic": true
-      }
-    },
-    {
-      "schema": 1,
-      "id": "es.nif",
-      "display": "VAT (ES)",
-      "country": "ES",
-      "category": "VAT",
-      "title": {"en": "Spanish tax number with the ES prefix (NIF-IVA)", "es": "NIF-IVA"},
-      "pattern": "\\b(?:ES[ -]?[A-Z0-9][ -]?\\d{7}[ -]?[A-Z0-9]|[KLM]\\d{7}[A-Z0-9])\\b",
-      "normalize": "alnum_upper",
-      "validator": {"name": "vat_es"},
-      "confidence": "high",
-      "context": {"window": 48, "keywords": {"es": ["nif", "nif-iva", "iva", "número de identificación fiscal"], "en": ["vat", "vat number", "tax id"]}},
-      "languages": ["es", "en"],
-      "tags": ["person", "company", "vat"],
-      "default_action": "placeholder",
-      "reviewed": false,
-      "notes": "ES + 9 characters (VIES structure; catalog examples 'ES B-58378431', '54362315K'), or the K, L, M form without the prefix. The check is vat_es (shared with eu.vat.es): DNI and NIE letters, K L M letters, company check by type. Numbers without the prefix are es.dni, es.nie and es.cif.",
-      "vectors": {
-        "valid": ["ES54362315K", "ES B-58378431", "ESA58818501", "ESD4384573D"],
-        "invalid": ["ESA58818502", "ES54362315A", "ESA5881850"],
-        "text": [
-          {"in": "NIF-IVA ES B-58378431 en la factura", "out": "NIF-IVA <VAT_1> en la factura"},
-          {"in": "Referencia A58818502 incorrecta", "out": null},
-          {"in": "Factura ESA58818502 anulada", "out": null}
         ],
         "synthetic": true
       }

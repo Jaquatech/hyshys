@@ -38,6 +38,10 @@ type Rule struct {
 	Anchor   byte
 	Class    func(c byte) bool
 	AnchorOK func(text string, i int) bool
+	// SpanOK, when set, filters candidate spans [start, end) in text (applied in both spans and windowSpans).
+	// When used with Anchor/Class, any neighbour bytes SpanOK inspects must belong to Class so windowSpans
+	// stays identical to a full scan.
+	SpanOK func(text string, start, end int) bool
 
 	// Windows, when set (by WindowsFromPattern, for compiled spec rules), lets a large text be searched only in
 	// the runs of bytes that can hold a match (see windows.go). Used when Group is 0, Finder is nil and Anchor is 0.
@@ -262,13 +266,27 @@ func (r Rule) mayMatch(text string) bool {
 	return r.Prefilter == nil || r.Prefilter(text)
 }
 
+// filterSpans applies r.SpanOK to spans when set.
+func (r Rule) filterSpans(text string, spans [][]int) [][]int {
+	if r.SpanOK == nil || len(spans) == 0 {
+		return spans
+	}
+	kept := spans[:0]
+	for _, loc := range spans {
+		if r.SpanOK(text, loc[0], loc[1]) {
+			kept = append(kept, loc)
+		}
+	}
+	return kept
+}
+
 // spans returns the [start, end] byte offsets of the rule's candidate matches in text.
 func (r Rule) spans(text string) [][]int {
 	if r.Finder != nil {
 		return r.Finder(text)
 	}
 	if r.Group == 0 {
-		return r.Re.FindAllStringIndex(text, -1)
+		return r.filterSpans(text, r.Re.FindAllStringIndex(text, -1))
 	}
 	var spans [][]int
 	for _, loc := range r.Re.FindAllStringSubmatchIndex(text, -1) {
@@ -279,7 +297,7 @@ func (r Rule) spans(text string) [][]int {
 			}
 		}
 	}
-	return spans
+	return r.filterSpans(text, spans)
 }
 
 // Match is one accepted finding in the text.
@@ -315,6 +333,7 @@ func Builtin() []Rule {
 			Anchor:    '.',
 			Class:     ipv4Class,
 			AnchorOK:  ipv4AnchorOK,
+			SpanOK:    ipv4SpanOK,
 		},
 		privateKeyRule(),
 		jwtRule(),
@@ -423,6 +442,30 @@ func confidenceRanks(rs []Rule) map[string]int {
 	return ranks
 }
 
+// canDisplace reports whether a pre-stage candidate [start, end) with why and confidence rank mine displaces an
+// earlier overlapping match m:
+//   1. Context upgrade: the candidate has context (why != nil) and either m had none (and m is not a higher-rank
+//      spec rule), or m also had context and is a lower-rank spec rule (e.g. medium validated over low format-only).
+//   2. Strictly wider spec match: a spec rule (mine > 0) strictly contains m's span with at least m's confidence
+//      rank and without losing context (e.g. eu.vat.es "ES 39456450L" over es.dni "39456450L").
+func canDisplace(m Match, start, end int, why *Why, mine int, ranks map[string]int) bool {
+	other := ranks[m.Rule]
+	if why != nil {
+		if m.Why == nil && mine >= other {
+			return true
+		}
+		if m.Why != nil && other > 0 && mine > other {
+			return true
+		}
+	}
+	if mine > 0 && mine >= other && !(m.Why != nil && why == nil) {
+		if start <= m.Start && end >= m.End && (end-start) > (m.End-m.Start) {
+			return true
+		}
+	}
+	return false
+}
+
 // addRule merges the accepted candidates (from Rule.candidates, so regex and Keep already ran) into accepted, which must be
 // sorted by Start and pairwise non-overlapping. It returns the merged slice (sorted by Start), how many
 // candidates passed Keep, and how many of those were accepted. Cost is O(len(accepted) + candidates).
@@ -442,17 +485,15 @@ func addRule(accepted []Match, r Rule, text string, cands []candidate, ranks map
 		}
 		// Only accepted[next] can overlap: it ends after start, and every later one starts at or after it.
 		if next < len(accepted) && start < accepted[next].End && accepted[next].Start < end {
-			// A candidate confirmed by context displaces overlapping matches that had none (pre stage only: a
-			// post rule never displaces anything).
-			if c.why == nil || r.Stage == StagePost {
+			// Post rules never displace anything.
+			if r.Stage == StagePost {
 				continue
 			}
 			j := next
 			wins := true
 			mine := ranks[r.Name]
 			for ; j < len(accepted) && accepted[j].Start < end; j++ {
-				// Context beats no context, but not against a spec rule of higher confidence (validated, high).
-				if accepted[j].Why != nil || ranks[accepted[j].Rule] > mine {
+				if !canDisplace(accepted[j], start, end, c.why, mine, ranks) {
 					wins = false
 					break
 				}

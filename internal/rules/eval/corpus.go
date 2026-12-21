@@ -45,12 +45,14 @@ type Doc struct {
 }
 
 // SeedCase is a record of confusions/seed.jsonl: the text is cleaned with only the named packs, in that
-// order, and must give Out (placeholders numbered per label, as in the pack text vectors).
+// order, and must give Out (placeholders numbered per label, as in the pack text vectors). Sensitivity
+// defaults to strict (matching pack text vectors) when empty.
 type SeedCase struct {
-	Name  string   `json:"name"`
-	Packs []string `json:"packs"`
-	In    string   `json:"in"`
-	Out   string   `json:"out"`
+	Name        string   `json:"name"`
+	Packs       []string `json:"packs"`
+	Sensitivity string   `json:"sensitivity,omitempty"`
+	In          string   `json:"in"`
+	Out         string   `json:"out"`
 }
 
 // Corpus is everything the harness reads.
