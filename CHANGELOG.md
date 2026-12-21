@@ -5,6 +5,8 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
 ### Fixed
 - Overview: requests through Relay routes now count in the Clients panel, "What was hushed", the Live flow and the previous-window comparison, matching the tiles. A client's rule set is the one recorded on its latest events, else its assignment, else `default`. The page text now says "AI providers and Relay targets".
 - Overlaps: a match confirmed by context (keyword or field name) now wins over an overlapping match of another rule that had none, so `{"imei": "490154203237518"}` is hushed as `<IMEI_1>` and not `<CARD_1>`. A spec rule of higher confidence is never displaced; a post rule never displaces a pre match.
@@ -15,8 +17,6 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Relay: a route can follow the caller's rule set (`relay_routes.use_client_set`, "Use the caller's rule set" in the route dialog, tag on the card). With a valid `X-HysHys-Key` whose client has a rule set, that set is used; otherwise the route's own set. `Set.RulesForRouteClient`; the event's `rule_set` is the set used.
 - Docker setup (`docker-compose.yml`) for the proxy and admin UI, and `HYSHYS_UI_HOST` for the UI listen address.
 - Traffic: `GET /api/events` returns `mode`, `route_id` and `rule_set`, so Relay events show the Relay badge and route; new column `events.rule_set` holds the name of the rule set applied (relay and AI requests that were scrubbed; NULL for older rows and refusals before scrubbing).
-
-### Added
 - Test lab page (`/test-lab`, under Protect): save cases, start from a Sales, Ticket or Mobile connection template, pick a generator per field, preview one message, run a case with a target token (and the HysHys key when the route requires one), stop it and download the sent values as CSV. Token and key stay in memory per route; a warning shows when the route is on dry run; viewers cannot edit or run.
 - Test lab cases in the admin API: table `testlab_cases`, `GET|POST /api/testlab/cases`, `PUT|DELETE /api/testlab/cases/:id`, `POST /api/testlab/cases/:id/start` (token and key pass through, never stored or logged), `stop`, `status`, `truth`, `generators`, `preview`. Start, stop and truth are admin only.
 - Test lab runner (`internal/testlab`, debug listener only, no UI yet): `POST /testlab/start` sends randomized JSON messages to a relay route at 1 to 600 a minute (up to 10000 messages, one job at a time, 409 for a second start or with the relay off), `POST /testlab/stop`, `GET /testlab/status`, `GET /testlab/truth` (CSV of every generated value and the HTTP status), `GET /testlab/generators`, `POST /testlab/preview`. Fields are addressed by JSON path; generators cover email, IPv4, phone, API key, business ID, names, IBAN, cards, personal IDs, IMEI, IMSI, MSISDN, numbers, booleans, timestamps, sequences, lists, templates and every validator generator. The Authorization value and key live in memory for the running job only.
