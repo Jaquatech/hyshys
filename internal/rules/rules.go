@@ -444,10 +444,10 @@ func confidenceRanks(rs []Rule) map[string]int {
 
 // canDisplace reports whether a pre-stage candidate [start, end) with why and confidence rank mine displaces an
 // earlier overlapping match m:
-//   1. Context upgrade: the candidate has context (why != nil) and either m had none (and m is not a higher-rank
-//      spec rule), or m also had context and is a lower-rank spec rule (e.g. medium validated over low format-only).
-//   2. Strictly wider spec match: a spec rule (mine > 0) strictly contains m's span with at least m's confidence
-//      rank and without losing context (e.g. eu.vat.es "ES 39456450L" over es.dni "39456450L").
+//  1. Context upgrade: the candidate has context (why != nil) and either m had none (and m is not a higher-rank
+//     spec rule), or m also had context and is a lower-rank spec rule (e.g. medium validated over low format-only).
+//  2. Strictly wider spec match: a spec rule (mine > 0) strictly contains m's span with at least m's confidence
+//     rank and without losing context (e.g. eu.vat.es "ES 39456450L" over es.dni "39456450L").
 func canDisplace(m Match, start, end int, why *Why, mine int, ranks map[string]int) bool {
 	other := ranks[m.Rule]
 	if why != nil {
