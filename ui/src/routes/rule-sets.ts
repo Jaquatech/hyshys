@@ -26,10 +26,51 @@ export interface RuleSetView {
   id: number | null; // null only when the database has no default row (older proxy); it is never created here
   name: string;
   all_rules: boolean;
+  sensitivity: "strict" | "balanced" | "quiet";
+  label_mode: "" | "category" | "specific";
+  allowlist: string[];
   rule_ids: number[];
   clients: string[];
   created_at: string | null;
 }
+
+const VALID_SENSITIVITY = new Set(["strict", "balanced", "quiet"]);
+const VALID_LABEL_MODE = new Set(["", "category", "specific"]);
+
+export function validateSensitivity(v: unknown): "strict" | "balanced" | "quiet" {
+  if (typeof v !== "string" || !VALID_SENSITIVITY.has(v)) {
+    throw badRequest("sensitivity must be strict, balanced or quiet");
+  }
+  return v as "strict" | "balanced" | "quiet";
+}
+
+export function validateLabelMode(v: unknown): "" | "category" | "specific" {
+  if (typeof v !== "string" || !VALID_LABEL_MODE.has(v)) {
+    throw badRequest("label_mode must be empty, category or specific");
+  }
+  return v as "" | "category" | "specific";
+}
+
+export function validateAllowlistEntries(v: unknown): string[] {
+  if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) {
+    throw badRequest("allowlist must be a list of strings");
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of v as string[]) {
+    const s = raw.trim();
+    if (s === "" || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+  }
+  return out;
+}
+
+const hasTable = (db: DatabaseSync, name: string): boolean =>
+  db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
+
+const hasCol = (db: DatabaseSync, table: string, col: string): boolean =>
+  (db.prepare(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[]).some((c) => c.name === col);
 
 export function validateSetName(v: unknown): string {
   if (typeof v !== "string" || !NAME_RE.test(v)) {
@@ -54,10 +95,14 @@ export function validateRuleIds(v: unknown): number[] {
 }
 
 export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
+  const withSens = hasCol(db, "rule_sets", "sensitivity");
+  const withLabelMode = hasCol(db, "rule_sets", "label_mode");
+  const withAllowlist = hasTable(db, "rule_set_allowlist");
+  const setCols = `id, name, all_rules, ${withSens ? "sensitivity" : "'balanced' AS sensitivity"}, ${withLabelMode ? "label_mode" : "'' AS label_mode"}, created_at`;
   const sets = db.prepare(
-    "SELECT id, name, all_rules, created_at FROM rule_sets ORDER BY (name = 'default') DESC, name COLLATE NOCASE",
+    `SELECT ${setCols} FROM rule_sets ORDER BY (name = 'default') DESC, name COLLATE NOCASE`,
   );
-  const findSet = db.prepare("SELECT id, name, all_rules, created_at FROM rule_sets WHERE id = ?");
+  const findSet = db.prepare(`SELECT ${setCols} FROM rule_sets WHERE id = ?`);
   const nameTaken = db.prepare("SELECT 1 FROM rule_sets WHERE lower(name) = lower(?) AND id <> ?");
   const insertSet = db.prepare("INSERT INTO rule_sets (name, all_rules) VALUES (?, 0)");
   const renameSet = db.prepare("UPDATE rule_sets SET name = ? WHERE id = ?");
@@ -103,16 +148,45 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
     for (const r of clientRows.all() as { client: string; rule_set_id: number }[]) {
       clients.set(r.rule_set_id, [...(clients.get(r.rule_set_id) ?? []), r.client]);
     }
-    const out = (sets.all() as unknown as SetRow[]).map((row): RuleSetView => ({
-      id: row.id,
-      name: row.name,
-      all_rules: row.all_rules !== 0,
-      rule_ids: row.all_rules !== 0 ? [] : (members.get(row.id) ?? []),
-      clients: clients.get(row.id) ?? [],
-      created_at: row.created_at,
-    }));
+    const allows = new Map<number, string[]>();
+    if (withAllowlist) {
+      for (const r of db
+        .prepare("SELECT rule_set_id, entry FROM rule_set_allowlist ORDER BY rule_set_id, entry")
+        .all() as { rule_set_id: number; entry: string }[]) {
+        allows.set(r.rule_set_id, [...(allows.get(r.rule_set_id) ?? []), r.entry]);
+      }
+    }
+    const out = (sets.all() as unknown as (SetRow & { sensitivity?: string; label_mode?: string })[]).map(
+      (row): RuleSetView => ({
+        id: row.id,
+        name: row.name,
+        all_rules: row.all_rules !== 0,
+        sensitivity: (VALID_SENSITIVITY.has(row.sensitivity ?? "") ? row.sensitivity : "balanced") as
+          | "strict"
+          | "balanced"
+          | "quiet",
+        label_mode: (VALID_LABEL_MODE.has(row.label_mode ?? "") ? row.label_mode : "") as
+          | ""
+          | "category"
+          | "specific",
+        allowlist: allows.get(row.id) ?? [],
+        rule_ids: row.all_rules !== 0 ? [] : (members.get(row.id) ?? []),
+        clients: clients.get(row.id) ?? [],
+        created_at: row.created_at,
+      }),
+    );
     if (!out.some((v) => v.name === DEFAULT)) {
-      out.unshift({ id: null, name: DEFAULT, all_rules: true, rule_ids: [], clients: [], created_at: null });
+      out.unshift({
+        id: null,
+        name: DEFAULT,
+        all_rules: true,
+        sensitivity: "balanced",
+        label_mode: "",
+        allowlist: [],
+        rule_ids: [],
+        clients: [],
+        created_at: null,
+      });
     }
     return out;
   };
@@ -190,17 +264,30 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
     })),
   );
 
+  const setAllowlist = (id: number, entries: string[]): void => {
+    if (!withAllowlist) return;
+    db.prepare("DELETE FROM rule_set_allowlist WHERE rule_set_id = ?").run(id);
+    const ins = db.prepare("INSERT INTO rule_set_allowlist (rule_set_id, entry) VALUES (?, ?)");
+    for (const e of entries) ins.run(id, e);
+  };
+
   app.post("/api/rule-sets", async (req, reply) => {
     const body = objectBody(req.body);
     const name = validateSetName(body.name);
     const ruleIds = body.rule_ids === undefined ? [] : validateRuleIds(body.rule_ids);
     const clients = body.clients === undefined ? [] : validateClients(body.clients);
+    const sensitivity = body.sensitivity === undefined ? "balanced" : validateSensitivity(body.sensitivity);
+    const labelMode = body.label_mode === undefined ? "" : validateLabelMode(body.label_mode);
+    const allowlist = body.allowlist === undefined ? [] : validateAllowlistEntries(body.allowlist);
 
     const { id, moved } = inTransaction(db, () => {
       checkName(name, -1);
       checkRuleIds(ruleIds);
       checkNotRetired(ruleIds, null);
       const created = Number(insertSet.run(name).lastInsertRowid);
+      if (withSens) db.prepare("UPDATE rule_sets SET sensitivity = ? WHERE id = ?").run(sensitivity, created);
+      if (withLabelMode) db.prepare("UPDATE rule_sets SET label_mode = ? WHERE id = ?").run(labelMode, created);
+      setAllowlist(created, allowlist);
       setMembers(created, ruleIds);
       return { id: created, moved: setClients(created, false, clients) };
     });
@@ -225,6 +312,12 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
     const name = isDefault ? DEFAULT : validateSetName(body.name);
     const ruleIds = isDefault || body.rule_ids === undefined ? [] : validateRuleIds(body.rule_ids);
     const clients = body.clients === undefined ? [] : validateClients(body.clients);
+    const hasSens = Object.hasOwn(body, "sensitivity");
+    const hasLabel = Object.hasOwn(body, "label_mode");
+    const hasAllow = Object.hasOwn(body, "allowlist");
+    const sensitivity = hasSens ? validateSensitivity(body.sensitivity) : undefined;
+    const labelMode = hasLabel ? validateLabelMode(body.label_mode) : undefined;
+    const allowlist = hasAllow ? validateAllowlistEntries(body.allowlist) : undefined;
 
     const moved = inTransaction(db, () => {
       if (!isDefault) {
@@ -233,6 +326,18 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
         checkNotRetired(ruleIds, id);
         renameSet.run(name, id);
         setMembers(id, ruleIds);
+      }
+      if (withSens && sensitivity !== undefined) {
+        db.prepare("UPDATE rule_sets SET sensitivity = ? WHERE id = ?").run(sensitivity, id);
+      }
+      if (withLabelMode && labelMode !== undefined) {
+        db.prepare("UPDATE rule_sets SET label_mode = ? WHERE id = ?").run(labelMode, id);
+      }
+      if (allowlist !== undefined) setAllowlist(id, allowlist);
+      if (hasTable(db, "profiles")) {
+        db.prepare("UPDATE profiles SET modified = 1, updated_at = datetime('now') WHERE applied_rule_set_id = ?").run(
+          id,
+        );
       }
       return setClients(id, isDefault, clients);
     });

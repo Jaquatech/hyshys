@@ -1174,7 +1174,17 @@ test("GET /api/rule-sets synthesizes the default set when the database has no de
     const res = await app.inject({ method: "GET", url: "/api/rule-sets" });
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.json(), [
-      { id: null, name: "default", all_rules: true, rule_ids: [], clients: [], created_at: null },
+      {
+        id: null,
+        name: "default",
+        all_rules: true,
+        sensitivity: "balanced",
+        label_mode: "",
+        allowlist: [],
+        rule_ids: [],
+        clients: [],
+        created_at: null,
+      },
     ]);
   }));
 
@@ -1189,11 +1199,23 @@ test("GET /api/rule-sets lists default first, then by name, with members and cli
         list.map((s: { name: string }) => s.name),
         ["default", "Alpha", "beta", "everything"],
       );
-      assert.deepEqual(withoutCreated(list[0]), { id: 1, name: "default", all_rules: true, rule_ids: [], clients: [] });
+      assert.deepEqual(withoutCreated(list[0]), {
+        id: 1,
+        name: "default",
+        all_rules: true,
+        sensitivity: "balanced",
+        label_mode: "",
+        allowlist: [],
+        rule_ids: [],
+        clients: [],
+      });
       assert.deepEqual(withoutCreated(list[2]), {
         id: 2,
         name: "beta",
         all_rules: false,
+        sensitivity: "balanced",
+        label_mode: "",
+        allowlist: [],
         rule_ids: [1, 3],
         clients: ["agentdesk"],
       });

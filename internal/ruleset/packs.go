@@ -2,6 +2,7 @@ package ruleset
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 
 	"hyshys/internal/rules"
@@ -9,8 +10,13 @@ import (
 	"hyshys/internal/store"
 )
 
-// packSensitivity is the sensitivity every pack rule is compiled at (per rule set in eu05a2).
+// packSensitivity is the default sensitivity for pack rules when a rule set does not specify one.
 const packSensitivity = spec.SensitivityBalanced
+
+type compileKey struct {
+	id          string
+	sensitivity string
+}
 
 // registry is the pack registry: every spec of the loaded packs by id, in pack order (packs by file name, specs
 // in file order), the order Profile.Rules of internal/rules/eval uses.
@@ -19,12 +25,16 @@ type registry struct {
 	specs map[string]spec.Spec
 
 	mu       sync.Mutex
-	compiled map[string]rules.Rule // each spec compiled once, shared between sets
-	failed   map[string]error
+	compiled map[compileKey]rules.Rule // each (spec, sensitivity) compiled once, shared between sets
+	failed   map[compileKey]error
 }
 
 func newRegistry(packs []spec.Pack) *registry {
-	g := &registry{specs: map[string]spec.Spec{}, compiled: map[string]rules.Rule{}, failed: map[string]error{}}
+	g := &registry{
+		specs:    map[string]spec.Spec{},
+		compiled: map[compileKey]rules.Rule{},
+		failed:   map[compileKey]error{},
+	}
 	for _, p := range packs {
 		for _, sp := range p.Specs {
 			if _, dup := g.specs[sp.ID]; !dup {
@@ -36,8 +46,53 @@ func newRegistry(packs []spec.Pack) *registry {
 	return g
 }
 
-// rule compiles the spec once. The error is the compile error; an unknown id is an error too.
+func normalizeSensitivity(s string) (string, bool) {
+	switch s {
+	case "", spec.SensitivityBalanced:
+		return spec.SensitivityBalanced, true
+	case spec.SensitivityStrict:
+		return spec.SensitivityStrict, true
+	case spec.SensitivityQuiet:
+		return spec.SensitivityQuiet, true
+	default:
+		return spec.SensitivityBalanced, false
+	}
+}
+
+// labelForSpec applies a rule set's label_mode ("", "category", or "specific") to a pack rule's compiled label.
+func labelForSpec(sp spec.Spec, compiledLabel, labelMode string) string {
+	switch labelMode {
+	case "category":
+		if sp.Category != "" && sp.Category != "OTHER" {
+			return sp.Category
+		}
+		return compiledLabel
+	case "specific":
+		if sp.Label != "" {
+			return sp.Label
+		}
+		rest := sp.ID
+		if strings.HasPrefix(rest, "eu.") {
+			rest = strings.TrimPrefix(rest, "eu.")
+		} else if _, after, ok := strings.Cut(rest, "."); ok && after != "" {
+			rest = after
+		} else {
+			return compiledLabel
+		}
+		rest = strings.ReplaceAll(strings.ReplaceAll(rest, ".", "_"), "-", "_")
+		return strings.ToUpper(rest)
+	default:
+		return compiledLabel
+	}
+}
+
+// rule compiles the spec once at balanced sensitivity. The error is the compile error; an unknown id is an error too.
 func (g *registry) rule(id string) (rules.Rule, spec.Spec, error) {
+	return g.ruleAt(id, packSensitivity)
+}
+
+// ruleAt compiles the spec once for the given sensitivity.
+func (g *registry) ruleAt(id, sensitivity string) (rules.Rule, spec.Spec, error) {
 	if g == nil {
 		return rules.Rule{}, spec.Spec{}, fmt.Errorf("unknown spec")
 	}
@@ -45,20 +100,22 @@ func (g *registry) rule(id string) (rules.Rule, spec.Spec, error) {
 	if !ok {
 		return rules.Rule{}, spec.Spec{}, fmt.Errorf("unknown spec")
 	}
+	sens, _ := normalizeSensitivity(sensitivity)
+	key := compileKey{id: id, sensitivity: sens}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if r, ok := g.compiled[id]; ok {
+	if r, ok := g.compiled[key]; ok {
 		return r, sp, nil
 	}
-	if err, ok := g.failed[id]; ok {
+	if err, ok := g.failed[key]; ok {
 		return rules.Rule{}, sp, err
 	}
-	r, err := spec.Compile(sp, spec.CompileOptions{Sensitivity: packSensitivity})
+	r, err := spec.Compile(sp, spec.CompileOptions{Sensitivity: sens})
 	if err != nil {
-		g.failed[id] = err
+		g.failed[key] = err
 		return rules.Rule{}, sp, err
 	}
-	g.compiled[id] = r
+	g.compiled[key] = r
 	return r, sp, nil
 }
 

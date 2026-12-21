@@ -221,14 +221,18 @@ func (s *Set) refresh(force bool) (bool, error) {
 	if len(extra) > 0 {
 		all, metas = insertSpecRules(all, metas, extra, extraMeta)
 	}
-	// The allow list is part of every compiled rule, so every set, the tester and the proxy honour it.
-	all = rules.WithAllowlist(all, allow)
+	// Wrap the global all-rules snapshot with the global allowlist; each rule set merges its own allowlist below.
+	allWrapped := rules.WithAllowlist(all, allow)
 
 	sets := make(map[int64][]rules.Rule, len(setRows))
 	names := make(map[int64]string, len(setRows))
 	var defaults []rules.Rule
 	haveDefault := false
 	for _, set := range setRows {
+		sens, ok := normalizeSensitivity(set.Sensitivity)
+		if !ok {
+			msgs = append(msgs, fmt.Sprintf("rule set %q: unknown sensitivity %q, using balanced", set.Name, set.Sensitivity))
+		}
 		members := make(map[int64]bool, len(set.RuleIDs))
 		for _, id := range set.RuleIDs {
 			members[id] = true
@@ -256,10 +260,25 @@ func (s *Set) refresh(force bool) (bool, error) {
 			if in[i] && metas[i].pack && builtins[metas[i].alias] {
 				continue
 			}
-			if in[i] {
-				picked = append(picked, r)
+			if !in[i] {
+				continue
 			}
+			if metas[i].pack && (sens != packSensitivity || set.LabelMode != "") {
+				if c, sp, err := reg.ruleAt(r.Name, sens); err == nil {
+					c.Label = labelForSpec(sp, c.Label, set.LabelMode)
+					picked = append(picked, c)
+					continue
+				}
+			}
+			picked = append(picked, r)
 		}
+		mergedAllow := allow
+		if len(set.Allowlist) > 0 {
+			mergedAllow = make([]string, 0, len(allow)+len(set.Allowlist))
+			mergedAllow = append(mergedAllow, allow...)
+			mergedAllow = append(mergedAllow, set.Allowlist...)
+		}
+		picked = rules.WithAllowlist(picked, mergedAllow)
 		sets[set.ID] = picked
 		names[set.ID] = set.Name
 		if set.Name == store.DefaultRuleSet {
@@ -270,11 +289,11 @@ func (s *Set) refresh(force bool) (bool, error) {
 	if !haveDefault {
 		// The store always seeds the default set. Without it, fall back to every rule rather than
 		// sending prompts through unanonymized.
-		defaults = all
+		defaults = allWrapped
 	}
 
 	s.cur.Store(&state{
-		all:         all,
+		all:         allWrapped,
 		defaults:    defaults,
 		sets:        sets,
 		clients:     clients,

@@ -10,10 +10,13 @@ const DefaultRuleSet = "default"
 
 // RuleSetRow is one rule set. RuleIDs are its memberships; they are ignored when AllRules is true.
 type RuleSetRow struct {
-	ID       int64
-	Name     string
-	AllRules bool
-	RuleIDs  []int64
+	ID          int64
+	Name        string
+	AllRules    bool
+	Sensitivity string // "strict", "balanced" (default), or "quiet"
+	LabelMode   string // "", "category", or "specific"
+	RuleIDs     []int64
+	Allowlist   []string
 }
 
 // seedDefaultRuleSet inserts the default rule set (all rules) when it is missing.
@@ -29,9 +32,9 @@ func seedDefaultRuleSet(conn *sql.DB) error {
 	return nil
 }
 
-// ListRuleSets returns all rule sets in id order, each with its member rule ids.
+// ListRuleSets returns all rule sets in id order, each with its member rule ids and allowlist entries.
 func (s *Store) ListRuleSets() ([]RuleSetRow, error) {
-	rows, err := s.db.Query(`SELECT id, name, all_rules FROM rule_sets ORDER BY id`)
+	rows, err := s.db.Query(`SELECT id, name, all_rules, sensitivity, label_mode FROM rule_sets ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: list rule sets: %w", err)
 	}
@@ -40,11 +43,14 @@ func (s *Store) ListRuleSets() ([]RuleSetRow, error) {
 	for rows.Next() {
 		var r RuleSetRow
 		var all int
-		if err := rows.Scan(&r.ID, &r.Name, &all); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &all, &r.Sensitivity, &r.LabelMode); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("store: scan rule set: %w", err)
 		}
 		r.AllRules = all != 0
+		if r.Sensitivity == "" {
+			r.Sensitivity = "balanced"
+		}
 		index[r.ID] = len(out)
 		out = append(out, r)
 	}
@@ -58,10 +64,10 @@ func (s *Store) ListRuleSets() ([]RuleSetRow, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: list rule set members: %w", err)
 	}
-	defer members.Close()
 	for members.Next() {
 		var setID, ruleID int64
 		if err := members.Scan(&setID, &ruleID); err != nil {
+			members.Close()
 			return nil, fmt.Errorf("store: scan rule set member: %w", err)
 		}
 		if i, ok := index[setID]; ok {
@@ -69,7 +75,28 @@ func (s *Store) ListRuleSets() ([]RuleSetRow, error) {
 		}
 	}
 	if err := members.Err(); err != nil {
+		members.Close()
 		return nil, fmt.Errorf("store: list rule set members: %w", err)
+	}
+	members.Close()
+
+	allows, err := s.db.Query(`SELECT rule_set_id, entry FROM rule_set_allowlist ORDER BY rule_set_id, entry`)
+	if err != nil {
+		return nil, fmt.Errorf("store: list rule set allowlist: %w", err)
+	}
+	defer allows.Close()
+	for allows.Next() {
+		var setID int64
+		var entry string
+		if err := allows.Scan(&setID, &entry); err != nil {
+			return nil, fmt.Errorf("store: scan rule set allowlist: %w", err)
+		}
+		if i, ok := index[setID]; ok {
+			out[i].Allowlist = append(out[i].Allowlist, entry)
+		}
+	}
+	if err := allows.Err(); err != nil {
+		return nil, fmt.Errorf("store: list rule set allowlist: %w", err)
 	}
 	return out, nil
 }

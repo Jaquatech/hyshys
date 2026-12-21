@@ -2,8 +2,10 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
 	"hyshys/internal/rules/spec"
 )
@@ -52,11 +54,15 @@ func (s *Store) InstallPacks(packs []spec.Pack) (InstallReport, error) {
 		if p.Reviewed {
 			reviewed = 1
 		}
+		packJSON, err := json.Marshal(p)
+		if err != nil {
+			return rep, fmt.Errorf("store: marshal pack %s: %w", p.Pack, err)
+		}
 		if _, err := tx.Exec(
-			`INSERT INTO rule_packs(pack, version, kind, title, reviewed) VALUES (?,?,?,?,?)
+			`INSERT INTO rule_packs(pack, version, kind, title, reviewed, pack_json) VALUES (?,?,?,?,?,?)
 			 ON CONFLICT(pack) DO UPDATE SET version = excluded.version, kind = excluded.kind,
-			   title = excluded.title, reviewed = excluded.reviewed`,
-			p.Pack, p.Version, p.Kind, packTitle(p.Title), reviewed,
+			   title = excluded.title, reviewed = excluded.reviewed, pack_json = excluded.pack_json`,
+			p.Pack, p.Version, p.Kind, packTitle(p.Title), reviewed, string(packJSON),
 		); err != nil {
 			return rep, fmt.Errorf("store: install pack %s: %w", p.Pack, err)
 		}
@@ -141,4 +147,29 @@ func (s *Store) InstallPacks(packs []spec.Pack) (InstallReport, error) {
 		return rep, fmt.Errorf("store: install packs: %w", err)
 	}
 	return rep, nil
+}
+
+// InstalledPacks returns the stored spec.Pack definitions from rule_packs ordered by pack id.
+func (s *Store) InstalledPacks() ([]spec.Pack, error) {
+	rows, err := s.db.Query(`SELECT pack_json FROM rule_packs WHERE pack_json <> '' ORDER BY pack`)
+	if err != nil {
+		return nil, fmt.Errorf("store: list installed packs: %w", err)
+	}
+	defer rows.Close()
+	out := []spec.Pack{}
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, fmt.Errorf("store: scan installed pack: %w", err)
+		}
+		p, err := spec.LoadPack(strings.NewReader(raw))
+		if err != nil {
+			return nil, fmt.Errorf("store: decode installed pack: %w", err)
+		}
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: list installed packs: %w", err)
+	}
+	return out, nil
 }
