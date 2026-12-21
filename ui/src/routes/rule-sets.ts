@@ -244,8 +244,11 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
     const row = get(id);
     if (row.name === DEFAULT) throw badRequest("the default rule set cannot be deleted");
     inTransaction(db, () => {
-      // relay routes have no foreign key: they fall back to the default set
+      // relay routes and model routes have no foreign key on rule_set_id: they fall back to default / caller's set
       db.prepare("UPDATE relay_routes SET rule_set_id = NULL WHERE rule_set_id = ?").run(id);
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'model_routes'").get()) {
+        db.prepare("UPDATE model_routes SET rule_set_id = NULL WHERE rule_set_id = ?").run(id);
+      }
       deleteSet.run(id); // memberships and client assignments cascade; those clients fall back to default
     });
     return reply.code(204).send();

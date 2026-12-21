@@ -10,6 +10,7 @@ const ConnectPage = lazy(() => import("@/pages/ConnectPage").then((m) => ({ defa
 const DebugPage = lazy(() => import("@/pages/DebugPage").then((m) => ({ default: m.DebugPage })));
 const DocsPage = lazy(() => import("@/pages/DocsPage").then((m) => ({ default: m.DocsPage })));
 const LogPage = lazy(() => import("@/pages/LogPage").then((m) => ({ default: m.LogPage })));
+const ModelRoutingPage = lazy(() => import("@/pages/ModelRoutingPage").then((m) => ({ default: m.ModelRoutingPage })));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })));
 const RelayRoutesPage = lazy(() => import("@/pages/RelayRoutesPage").then((m) => ({ default: m.RelayRoutesPage })));
 const RuleSetsPage = lazy(() => import("@/pages/RuleSetsPage").then((m) => ({ default: m.RuleSetsPage })));
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="inspector" element={<Lazy><DebugPage /></Lazy>} />
         <Route path="rules" element={<Lazy><RulesPage /></Lazy>} />
         <Route path="rule-sets" element={<Lazy><RuleSetsPage /></Lazy>} />
+        <Route path="model-routing" element={<Lazy><ModelRoutingPage /></Lazy>} />
         <Route path="routes" element={<Lazy><RelayRoutesPage /></Lazy>} />
         <Route path="test-lab" element={<Lazy><TestLabPage /></Lazy>} />
         <Route path="clients" element={<Lazy><ClientsPage /></Lazy>} />

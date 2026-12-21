@@ -6,6 +6,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 ## [Unreleased]
 
 ### Added
+- Database-backed model routing: new SQLite tables `upstreams` and `model_routes`, hot-reloaded by `internal/ruleset` (`ResolveModel`) across `/v1/chat/completions`, `/v1/messages`, `/api/chat`, `/v1/models`, and `/api/tags` with fallback to `HYSHYS_UPSTREAM`. Upstream API keys are encrypted at rest with AES-256-GCM using `HYSHYS_MASTER_KEY` (bound to the upstream id as AAD) via shared Go (`internal/cryptokey`) and Node (`ui/src/crypto-key.ts`) helpers and are never returned by the API or exported by config export/import. Local upstreams support bounded concurrency queues (`max_concurrent`, `max_queue`, `queue_timeout_s`) that wait in FIFO order and fail closed with `503` when full or timed out — never overflowing to cloud. Adds `ui/src/envfile.ts` (loads `HYSHYS_*` keys from `.env`), admin API routes `/api/upstreams` and `/api/model-routes`, config transfer support (preserving existing encrypted keys), and the **Model routing** page (`/model-routing`).
 - Native Ollama chat support (`p12c`): `POST /api/chat` on the live and debug listeners (NDJSON streaming by default when `stream` is omitted, plus `"stream": false`) and `GET /api/tags` on the live listener (protected by the "Require API key" switch). Cleans and restores `message.content` and `tool_calls[].function.arguments` (JSON objects/arrays or strings) while leaving `thinking` and `images` untouched; errors use `{"error":"..."}`. Adds an **Ollama** snippet tab on the Connect page.
 
 ### Fixed

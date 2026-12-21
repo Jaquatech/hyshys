@@ -71,7 +71,7 @@ describe("Settings page", () => {
   it("says keys and users are not exported", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByText(/Client keys, users, passwords, tokens and traffic are never exported/)).toBeInTheDocument();
+    expect(screen.getByText(/API keys, client keys, users, passwords, tokens and traffic are never exported/)).toBeInTheDocument();
   });
 
   it("export calls the export endpoint", async () => {

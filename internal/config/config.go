@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"hyshys/internal/cryptokey"
 )
 
 // Config holds the settings the proxy starts with.
@@ -33,6 +35,8 @@ type Config struct {
 	PackDir string
 	// RelayAddr (HYSHYS_RELAY_ADDR, default 127.0.0.1:8792) is the relay listener; empty means it is off ("off").
 	RelayAddr string
+	// MasterKey (HYSHYS_MASTER_KEY) is the 32-byte AES-256-GCM key used to decrypt upstream API keys stored in SQLite.
+	MasterKey []byte
 }
 
 // errAllowedHosts never echoes the variable's value.
@@ -116,6 +120,11 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
+	masterKey, err := cryptokey.ParseMasterKey(getenv("HYSHYS_MASTER_KEY"))
+	if err != nil {
+		return Config{}, err
+	}
+
 	relayAddr := strings.TrimSpace(get("HYSHYS_RELAY_ADDR", defaultRelayAddr))
 	if strings.EqualFold(relayAddr, "off") {
 		relayAddr = ""
@@ -135,6 +144,7 @@ func Load(getenv func(string) string) (Config, error) {
 		RelayAddr:       relayAddr,
 		ClientKeys:      clientKeys,
 		UpstreamKey:     strings.TrimSpace(getenv("HYSHYS_UPSTREAM_KEY")),
+		MasterKey:       masterKey,
 	}
 	if cfg.LiveAddr == cfg.DebugAddr {
 		return Config{}, errors.New("live and debug addresses must differ")

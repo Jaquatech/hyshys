@@ -184,3 +184,30 @@ CREATE TABLE IF NOT EXISTS testlab_cases (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Upstreams for AI mode model routing (admin API). api_key_enc holds AES-256-GCM ciphertext encrypted with
+-- HYSHYS_MASTER_KEY (bound to id as AAD), or '' when no key is set; never exported or returned by the API.
+CREATE TABLE IF NOT EXISTS upstreams (
+  id              TEXT PRIMARY KEY,               -- slug: 1-40 of a-z 0-9 -, starts with a letter or digit
+  name            TEXT NOT NULL,                  -- 1-80 characters
+  base_url        TEXT NOT NULL,                  -- http(s) base URL, no user info, query or fragment, no trailing /
+  api_key_enc     TEXT NOT NULL DEFAULT '',       -- v1:<nonce_hex>:<ciphertext_and_tag_hex>, or '' when none
+  max_concurrent  INTEGER NOT NULL DEFAULT 0,     -- 0 = unlimited; 1 to 256 = max simultaneous in-flight requests
+  max_queue       INTEGER NOT NULL DEFAULT 32,    -- 0 to 1000 = max waiting requests when max_concurrent > 0
+  queue_timeout_s INTEGER NOT NULL DEFAULT 60,    -- 1 to 300 = max wait seconds in queue before 503
+  enabled         INTEGER NOT NULL DEFAULT 1,
+  created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Model routes (admin API): maps a model pattern (exact, prefix*, or *) to an upstream, with an optional
+-- rule_set_id override (NULL = follow the caller's client rule set). No foreign key on rule_set_id: nulled on set delete.
+CREATE TABLE IF NOT EXISTS model_routes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  pattern     TEXT NOT NULL UNIQUE,               -- 1-120 printable non-space ASCII chars; * allowed only at end
+  upstream_id TEXT NOT NULL REFERENCES upstreams(id) ON DELETE RESTRICT,
+  rule_set_id INTEGER,
+  enabled     INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);

@@ -161,6 +161,59 @@ type Options struct {
 	// RulesBroken reports whether live chat requests are refused because the rule snapshot has build errors
 	// (HYSHYS_ON_RULE_ERROR=block and at least one error), checked on every request. nil -> never.
 	RulesBroken func() bool
+	// ResolveModel matches a model name and client against DB-backed model routes. nil -> use Upstream / UpstreamKey.
+	ResolveModel func(model, client string) ruleset.ResolvedUpstream
+}
+
+type forwardTarget struct {
+	routed      bool
+	upstreamID  string
+	baseURL     string
+	host        string
+	apiKey      string
+	disabled    bool
+	keyErr      bool
+	maxConc     int
+	maxQueue    int
+	queueWait   time.Duration
+	rules       []rules.Rule
+	ruleSetName string
+}
+
+func (h *handler) targetFor(model, client string) forwardTarget {
+	if h.o.ResolveModel != nil {
+		res := h.o.ResolveModel(model, client)
+		if res.Routed {
+			rs := res.Rules
+			rsName := res.RuleSetName
+			if rs == nil {
+				rs = h.rulesFor(client)
+				rsName = h.ruleSetNameFor(client)
+			}
+			return forwardTarget{
+				routed:      true,
+				upstreamID:  res.UpstreamID,
+				baseURL:     res.BaseURL,
+				host:        res.Host,
+				apiKey:      res.APIKey,
+				disabled:    res.Disabled,
+				keyErr:      res.KeyErr,
+				maxConc:     res.MaxConcurrent,
+				maxQueue:    res.MaxQueue,
+				queueWait:   res.QueueTimeout,
+				rules:       rs,
+				ruleSetName: rsName,
+			}
+		}
+	}
+	return forwardTarget{
+		routed:      false,
+		baseURL:     h.o.Upstream,
+		host:        h.upstream,
+		apiKey:      h.o.UpstreamKey,
+		rules:       h.rulesFor(client),
+		ruleSetName: h.ruleSetNameFor(client),
+	}
 }
 
 // identity is who sent a request. KeyMatched is true when a proxy key (from the database or ClientKeys)
@@ -201,6 +254,7 @@ type handler struct {
 	// streamClient forwards streamed requests. It has no total timeout, since a stream can be long; the idle
 	// watch in streamChat cuts a silent one instead. It shares the transport of o.Client.
 	streamClient *http.Client
+	gates        *gatePool
 
 	touchMu sync.Mutex
 	touched map[int64]time.Time // database key id -> when last_used_at was last written
@@ -213,6 +267,7 @@ func newHandler(o Options) *handler {
 		upstream:     upstreamHost(o.Upstream),
 		extract:      openAIChat{},
 		streamClient: &http.Client{Transport: o.Client.Transport},
+		gates:        newGatePool(),
 		touched:      make(map[int64]time.Time),
 	}
 }
@@ -308,6 +363,45 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 		h.rejectWith(w, wr, start, who, model, *rej)
 		return
 	}
+	target := h.targetFor(req.model, who.Client)
+	if target.routed {
+		if target.disabled {
+			h.rejectUpstream(w, wr, start, who, req.model, target.host, rejection{
+				http.StatusServiceUnavailable, "upstream_error", "target upstream is disabled", "rejected", "target upstream is disabled",
+			})
+			return
+		}
+		if target.keyErr {
+			h.rejectUpstream(w, wr, start, who, req.model, target.host, rejection{
+				http.StatusServiceUnavailable, "upstream_error", "upstream API key is unavailable", "rejected", "upstream api key error",
+			})
+			return
+		}
+		release, outcome := h.gates.acquire(r.Context(), target.upstreamID, target.maxConc, target.maxQueue, target.queueWait)
+		switch outcome {
+		case acquireQueueFull:
+			h.rejectUpstream(w, wr, start, who, req.model, target.host, rejection{
+				http.StatusServiceUnavailable, "upstream_busy", "upstream queue is full", "rejected", "upstream queue full",
+			})
+			return
+		case acquireQueueTimeout:
+			h.rejectUpstream(w, wr, start, who, req.model, target.host, rejection{
+				http.StatusServiceUnavailable, "upstream_busy", "timed out waiting for upstream capacity", "rejected", "upstream queue timeout",
+			})
+			return
+		case acquireCanceled:
+			h.logEvent(store.Event{
+				Client:      who.Client,
+				Model:       req.model,
+				Status:      clientClosedStatus,
+				DurationMS:  h.o.Now().Sub(start).Milliseconds(),
+				Upstream:    target.host,
+				ErrorDetail: clientGoneDetail,
+			})
+			return
+		}
+		defer release()
+	}
 	id := sessionID(r)
 
 	// Without a usable session header the request gets a throw-away map: a chat request carries its whole
@@ -318,7 +412,7 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 	} else {
 		sess = h.o.Sessions.Detached()
 	}
-	sc := newScrubber(h.rulesFor(who.Client), sess)
+	sc := newScrubber(target.rules, sess)
 	doc, err := wr.open(h, req).Open(req.messages)
 	if err == nil {
 		err = sc.scrub(doc)
@@ -348,9 +442,9 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 	var status int
 	var class, detail string
 	if req.stream {
-		status, class, detail = h.streamChat(w, r, wr, who, sess, body)
+		status, class, detail = h.streamChat(w, r, wr, who, target, sess, body)
 	} else {
-		resp, err := h.forward(h.o.Client, r, who, http.MethodPost, wr.path, body)
+		resp, err := h.forwardTo(h.o.Client, r, who, target, http.MethodPost, wr.path, body)
 		if err != nil {
 			status = writeUnreachable(w, wr)
 			class, detail = transportFailure(err)
@@ -365,11 +459,11 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 		Hits:        sc.hits,
 		Status:      status,
 		DurationMS:  h.o.Now().Sub(start).Milliseconds(),
-		Upstream:    h.upstream,
+		Upstream:    target.host,
 		Error:       class,
 		ErrorDetail: detail,
 		RuleHits:    sc.ruleHits(),
-		RuleSet:     h.ruleSetNameFor(who.Client),
+		RuleSet:     target.ruleSetName,
 	})
 }
 
@@ -381,6 +475,10 @@ func (h *handler) reject(w http.ResponseWriter, start time.Time, who identity, m
 
 // rejectWith is reject with the error shape of the request format wr.
 func (h *handler) rejectWith(w http.ResponseWriter, wr wire, start time.Time, who identity, model string, rej rejection) {
+	h.rejectUpstream(w, wr, start, who, model, "", rej)
+}
+
+func (h *handler) rejectUpstream(w http.ResponseWriter, wr wire, start time.Time, who identity, model, upstream string, rej rejection) {
 	if rej.status == http.StatusUnauthorized {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 	}
@@ -390,6 +488,7 @@ func (h *handler) rejectWith(w http.ResponseWriter, wr wire, start time.Time, wh
 		Model:       model,
 		Status:      rej.status,
 		DurationMS:  h.o.Now().Sub(start).Milliseconds(),
+		Upstream:    upstream,
 		Error:       rej.class,
 		ErrorDetail: rej.detail,
 	})
@@ -402,7 +501,20 @@ func (h *handler) models(w http.ResponseWriter, r *http.Request) {
 		h.reject(w, start, identity{}, "", rejectNoKey)
 		return
 	}
-	resp, err := h.forward(h.o.Client, r, who, http.MethodGet, modelsPath, nil)
+	target := h.targetFor("", who.Client)
+	if target.routed && target.disabled {
+		h.rejectUpstream(w, openAIWire, start, who, "", target.host, rejection{
+			http.StatusServiceUnavailable, "upstream_error", "target upstream is disabled", "rejected", "target upstream is disabled",
+		})
+		return
+	}
+	if target.routed && target.keyErr {
+		h.rejectUpstream(w, openAIWire, start, who, "", target.host, rejection{
+			http.StatusServiceUnavailable, "upstream_error", "upstream API key is unavailable", "rejected", "upstream api key error",
+		})
+		return
+	}
+	resp, err := h.forwardTo(h.o.Client, r, who, target, http.MethodGet, modelsPath, nil)
 	if err != nil {
 		writeUnreachable(w, openAIWire)
 		return
@@ -417,7 +529,20 @@ func (h *handler) ollamaTags(w http.ResponseWriter, r *http.Request) {
 		h.rejectWith(w, ollamaWire, start, identity{}, "", rejectNoKey)
 		return
 	}
-	resp, err := h.forward(h.o.Client, r, who, http.MethodGet, ollamaTagsPath, nil)
+	target := h.targetFor("", who.Client)
+	if target.routed && target.disabled {
+		h.rejectUpstream(w, ollamaWire, start, who, "", target.host, rejection{
+			http.StatusServiceUnavailable, "upstream_error", "target upstream is disabled", "rejected", "target upstream is disabled",
+		})
+		return
+	}
+	if target.routed && target.keyErr {
+		h.rejectUpstream(w, ollamaWire, start, who, "", target.host, rejection{
+			http.StatusServiceUnavailable, "upstream_error", "upstream API key is unavailable", "rejected", "upstream api key error",
+		})
+		return
+	}
+	resp, err := h.forwardTo(h.o.Client, r, who, target, http.MethodGet, ollamaTagsPath, nil)
 	if err != nil {
 		writeUnreachable(w, ollamaWire)
 		return
@@ -502,8 +627,9 @@ func (h *handler) debug(w http.ResponseWriter, r *http.Request, wr wire) {
 		return
 	}
 	original := wr.original(req)
+	target := h.targetFor(req.model, who.Client)
 	// A throw-away session: placeholders always start at 1 and live sessions are untouched.
-	sc := newScrubber(h.rulesFor(who.Client), h.o.Sessions.Detached())
+	sc := newScrubber(target.rules, h.o.Sessions.Detached())
 	doc, err := wr.open(h, req).Open(req.messages)
 	if err == nil {
 		err = sc.scrub(doc)
@@ -538,15 +664,15 @@ func (h *handler) debug(w http.ResponseWriter, r *http.Request, wr wire) {
 	writeBody(w, http.StatusOK, "application/json", []byte(`{"status":"ok"}`))
 }
 
-// forward sends one request to the upstream with client, copying only the allowed client headers. A request
-// identified by a mapped proxy key never sends that key upstream: Authorization is replaced by the
-// upstream key, or dropped when none is configured.
-func (h *handler) forward(client *http.Client, r *http.Request, who identity, method, path string, body []byte) (*http.Response, error) {
+// forwardTo sends one request to target with client, copying only the allowed client headers.
+// A routed upstream with its own API key always replaces caller Authorization / X-Api-Key.
+// A request identified by a mapped proxy key never sends that key upstream.
+func (h *handler) forwardTo(client *http.Client, r *http.Request, who identity, target forwardTarget, method, path string, body []byte) (*http.Response, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
 	}
-	req, err := http.NewRequestWithContext(r.Context(), method, h.o.Upstream+path, rd)
+	req, err := http.NewRequestWithContext(r.Context(), method, target.baseURL+path, rd)
 	if err != nil {
 		return nil, err
 	}
@@ -554,19 +680,20 @@ func (h *handler) forward(client *http.Client, r *http.Request, who identity, me
 	if path == messagesPath {
 		names = append(append([]string{}, forwardedHeaders...), anthropicHeaders...)
 	}
+	useRoutedKey := target.routed && target.apiKey != ""
 	for _, name := range names {
-		if (name == "Authorization" || name == "X-Api-Key") && who.KeyMatched {
+		if (name == "Authorization" || name == "X-Api-Key") && (who.KeyMatched || useRoutedKey) {
 			continue
 		}
 		for _, v := range r.Header.Values(name) {
 			req.Header.Add(name, v)
 		}
 	}
-	if who.KeyMatched && h.o.UpstreamKey != "" {
+	if target.apiKey != "" && (useRoutedKey || who.KeyMatched) {
 		if path == messagesPath {
-			req.Header.Set("X-Api-Key", h.o.UpstreamKey)
+			req.Header.Set("X-Api-Key", target.apiKey)
 		} else {
-			req.Header.Set("Authorization", "Bearer "+h.o.UpstreamKey)
+			req.Header.Set("Authorization", "Bearer "+target.apiKey)
 		}
 	}
 	if method == http.MethodPost && req.Header.Get("Content-Type") == "" {
