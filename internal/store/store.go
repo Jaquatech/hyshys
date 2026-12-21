@@ -58,6 +58,14 @@ func Open(path string) (*Store, error) {
 		conn.Close()
 		return nil, fmt.Errorf("store: migrate relay routes: %w", err)
 	}
+	if err := addColumns(conn, "rule_packs", rulePackColumns); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: migrate rule packs: %w", err)
+	}
+	if err := addColumns(conn, "rule_sets", ruleSetColumns); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: migrate rule sets: %w", err)
+	}
 	if err := seedBuiltins(conn); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("store: seed rules: %w", err)

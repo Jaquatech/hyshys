@@ -12,7 +12,12 @@ import {
 } from "./model-routing.js";
 import { NEW_ROUTE_DEFAULTS, readRouteFields, validRouteId } from "./relay-routes.js";
 import { validateEnabled, validateLabel, validateName, validatePattern, validateStage } from "./rules.js";
-import { validateSetName } from "./rule-sets.js";
+import {
+  validateAllowlistEntries,
+  validateLabelMode,
+  validateSensitivity,
+  validateSetName,
+} from "./rule-sets.js";
 import { ALLOWLIST, normalizeAllowlist, REQUIRE_KEY } from "./settings.js";
 import { readFields as readCaseFields } from "./testlab.js";
 
@@ -94,6 +99,9 @@ interface ParsedSet {
   name: string;
   all_rules: boolean;
   rules: string[];
+  sensitivity?: "strict" | "balanced" | "quiet";
+  label_mode?: "" | "category" | "specific";
+  allowlist?: string[];
 }
 
 interface ParsedRoute {
@@ -180,9 +188,33 @@ export function exportConfig(db: DatabaseSync, now: Date): Record<string, unknow
     const key = keyOf.get(m.rule_id);
     if (key !== undefined) members.set(m.rule_set_id, [...(members.get(m.rule_set_id) ?? []), key]);
   }
-  const setRows = db.prepare("SELECT id, name, all_rules FROM rule_sets").all() as unknown as { id: number; name: string; all_rules: number }[];
+  const withSetSens = hasColumn(db, "rule_sets", "sensitivity");
+  const withSetLabel = hasColumn(db, "rule_sets", "label_mode");
+  const withSetAllow = hasTable(db, "rule_set_allowlist");
+  const allowBySet = new Map<number, string[]>();
+  if (withSetAllow) {
+    for (const a of db
+      .prepare("SELECT rule_set_id, entry FROM rule_set_allowlist ORDER BY rule_set_id, entry")
+      .all() as unknown as { rule_set_id: number; entry: string }[]) {
+      allowBySet.set(a.rule_set_id, [...(allowBySet.get(a.rule_set_id) ?? []), a.entry]);
+    }
+  }
+  const setCols = `id, name, all_rules, ${withSetSens ? "sensitivity" : "'balanced' AS sensitivity"}, ${withSetLabel ? "label_mode" : "'' AS label_mode"}`;
+  const setRows = db
+    .prepare(`SELECT ${setCols} FROM rule_sets`)
+    .all() as unknown as { id: number; name: string; all_rules: number; sensitivity: string; label_mode: string }[];
   const ruleSets = setRows
-    .map((s) => ({ name: s.name, all_rules: s.all_rules !== 0, rules: (members.get(s.id) ?? []).sort() }))
+    .map((s) => {
+      const al = allowBySet.get(s.id) ?? [];
+      return {
+        name: s.name,
+        all_rules: s.all_rules !== 0,
+        rules: (members.get(s.id) ?? []).sort(),
+        ...(s.sensitivity && s.sensitivity !== "balanced" ? { sensitivity: s.sensitivity } : {}),
+        ...(s.label_mode ? { label_mode: s.label_mode } : {}),
+        ...(al.length > 0 ? { allowlist: al } : {}),
+      };
+    })
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
   const clientSets = (
@@ -374,7 +406,11 @@ export function parseConfig(db: DatabaseSync, body: unknown): Parsed {
         const name = o.name === DEFAULT_SET ? DEFAULT_SET : validateSetName(o.name);
         if (o.all_rules !== undefined && typeof o.all_rules !== "boolean") throw badRequest("all_rules must be true or false");
         if (!Array.isArray(o.rules) || o.rules.some((k) => typeof k !== "string")) throw badRequest("rules must be a list of rule keys");
-        return { name, all_rules: o.all_rules === true, rules: [...new Set(o.rules as string[])] };
+        const outSet: ParsedSet = { name, all_rules: o.all_rules === true, rules: [...new Set(o.rules as string[])] };
+        if (Object.hasOwn(o, "sensitivity")) outSet.sensitivity = validateSensitivity(o.sensitivity);
+        if (Object.hasOwn(o, "label_mode")) outSet.label_mode = validateLabelMode(o.label_mode);
+        if (Object.hasOwn(o, "allowlist")) outSet.allowlist = validateAllowlistEntries(o.allowlist);
+        return outSet;
       });
     });
     noDuplicates(out.rule_sets.map((s) => s.name), "rule set", true);
@@ -615,6 +651,14 @@ function applyRuleSets(db: DatabaseSync, parsed: ParsedSet[], rep: Report, run: 
   const memberStmt = db.prepare("SELECT rule_id FROM rule_set_rules WHERE rule_set_id = ?");
   const inFile = new Set(parsed.map((s) => s.name));
 
+  const withSetSens = hasColumn(db, "rule_sets", "sensitivity");
+  const withSetLabel = hasColumn(db, "rule_sets", "label_mode");
+  const withSetAllow = hasTable(db, "rule_set_allowlist");
+  const setAllow = (id: number, list: string[] | undefined) => {
+    if (!withSetAllow || list === undefined) return;
+    run("DELETE FROM rule_set_allowlist WHERE rule_set_id = ?", id);
+    for (const e of list) run("INSERT INTO rule_set_allowlist (rule_set_id, entry) VALUES (?, ?)", id, e);
+  };
   for (const f of parsed) {
     const wanted = new Set<number>();
     for (const key of f.rules) {
@@ -631,6 +675,9 @@ function applyRuleSets(db: DatabaseSync, parsed: ParsedSet[], rep: Report, run: 
     const lines: string[] = [];
     if (!row) {
       setId = Number(run("INSERT INTO rule_sets (name, all_rules) VALUES (?, ?)", f.name, allRules ? 1 : 0).lastInsertRowid);
+      if (withSetSens && f.sensitivity !== undefined) run("UPDATE rule_sets SET sensitivity = ? WHERE id = ?", f.sensitivity, setId);
+      if (withSetLabel && f.label_mode !== undefined) run("UPDATE rule_sets SET label_mode = ? WHERE id = ?", f.label_mode, setId);
+      setAllow(setId, f.allowlist);
       for (const id of wanted) run("INSERT INTO rule_set_rules (rule_set_id, rule_id) VALUES (?, ?)", setId, id);
       rep.add("rule_sets", "added", f.name, `${wanted.size} rules`);
       continue;
@@ -641,11 +688,26 @@ function applyRuleSets(db: DatabaseSync, parsed: ParsedSet[], rep: Report, run: 
     const minus = [...have].filter((id) => !wanted.has(id)).length;
     if (plus + minus > 0) lines.push(`Rules: +${plus} -${minus}`);
     if ((row.all_rules !== 0) !== allRules) lines.push(`All rules: ${onOff(row.all_rules !== 0)} -> ${onOff(allRules)}`);
+    if (withSetSens && f.sensitivity !== undefined) {
+      const curSens = (db.prepare("SELECT sensitivity FROM rule_sets WHERE id = ?").get(setId) as { sensitivity: string }).sensitivity;
+      if (curSens !== f.sensitivity) lines.push(`Sensitivity: ${curSens} -> ${f.sensitivity}`);
+    }
+    if (withSetLabel && f.label_mode !== undefined) {
+      const curLabel = (db.prepare("SELECT label_mode FROM rule_sets WHERE id = ?").get(setId) as { label_mode: string }).label_mode;
+      if (curLabel !== f.label_mode) lines.push(`Label mode: ${curLabel} -> ${f.label_mode}`);
+    }
+    if (withSetAllow && f.allowlist !== undefined) {
+      const curAllow = (db.prepare("SELECT entry FROM rule_set_allowlist WHERE rule_set_id = ? ORDER BY entry").all(setId) as { entry: string }[]).map((x) => x.entry);
+      if (!same(curAllow, [...f.allowlist].sort())) lines.push(`Allowlist: ${curAllow.length} -> ${f.allowlist.length} entries`);
+    }
     if (lines.length === 0) {
       rep.count("rule_sets", "unchanged");
       continue;
     }
     run("UPDATE rule_sets SET all_rules = ? WHERE id = ?", allRules ? 1 : 0, setId);
+    if (withSetSens && f.sensitivity !== undefined) run("UPDATE rule_sets SET sensitivity = ? WHERE id = ?", f.sensitivity, setId);
+    if (withSetLabel && f.label_mode !== undefined) run("UPDATE rule_sets SET label_mode = ? WHERE id = ?", f.label_mode, setId);
+    setAllow(setId, f.allowlist);
     run("DELETE FROM rule_set_rules WHERE rule_set_id = ?", setId);
     for (const id of wanted) run("INSERT INTO rule_set_rules (rule_set_id, rule_id) VALUES (?, ?)", setId, id);
     rep.add("rule_sets", "changed", f.name, lines.join("; "));

@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS rule_packs (
   kind         TEXT NOT NULL DEFAULT '',
   title        TEXT NOT NULL DEFAULT '',  -- English title (first available language when none)
   reviewed     INTEGER NOT NULL DEFAULT 0,
-  installed_at TEXT NOT NULL DEFAULT (datetime('now'))
+  installed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  pack_json    TEXT NOT NULL DEFAULT ''   -- serialized spec.Pack JSON (eu05a2)
 );
 
 -- A pack rule is a row with kind 'builtin', spec_id set, pattern and name = the spec id. The proxy adds the
@@ -86,10 +87,12 @@ CREATE INDEX IF NOT EXISTS idx_debug_events_ts ON debug_events(ts);
 -- used for clients without an assignment. A set with all_rules = 1 holds every rule; its rule_set_rules
 -- rows are ignored. Other sets hold exactly their rule_set_rules rows.
 CREATE TABLE IF NOT EXISTS rule_sets (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  name       TEXT NOT NULL UNIQUE,
-  all_rules  INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT NOT NULL UNIQUE,
+  all_rules   INTEGER NOT NULL DEFAULT 0,
+  sensitivity TEXT NOT NULL DEFAULT 'balanced', -- strict, balanced (default), or quiet
+  label_mode  TEXT NOT NULL DEFAULT '',         -- '', 'category', or 'specific'
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS rule_set_rules (
@@ -168,6 +171,35 @@ CREATE TABLE IF NOT EXISTS relay_routes (
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Per-rule-set allowlist entries (eu05a2). Applied in addition to the global settings allowlist.
+CREATE TABLE IF NOT EXISTS rule_set_allowlist (
+  rule_set_id INTEGER NOT NULL REFERENCES rule_sets(id) ON DELETE CASCADE,
+  entry       TEXT NOT NULL,
+  PRIMARY KEY (rule_set_id, entry)
+);
+
+-- Profiles (eu05a2): declarative country/domain/sensitivity policies that resolve into ordinary rule sets.
+CREATE TABLE IF NOT EXISTS profiles (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  name                TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  json                TEXT NOT NULL,
+  applied_rule_set_id INTEGER REFERENCES rule_sets(id) ON DELETE SET NULL,
+  modified            INTEGER NOT NULL DEFAULT 0,
+  created_at          TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Configuration audit log (eu05a2): metadata only, never prompt text or secrets.
+CREATE TABLE IF NOT EXISTS audit_log (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  at     TEXT NOT NULL DEFAULT (datetime('now')),
+  user   TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  object TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_audit_log_at ON audit_log(at);
+
 -- Test lab cases (admin API, tl02): a saved test for the relay listener, run by the proxy's /testlab/* calls.
 -- No column for a token or key: the Authorization value and the HysHys key are passed through at start only.
 -- route_id is the relay route id as text, no foreign key (the route may be created later or deleted).
@@ -211,3 +243,32 @@ CREATE TABLE IF NOT EXISTS model_routes (
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Per-rule-set allowlist entries (eu05a2). Applied in addition to the global settings allowlist.
+CREATE TABLE IF NOT EXISTS rule_set_allowlist (
+  rule_set_id INTEGER NOT NULL REFERENCES rule_sets(id) ON DELETE CASCADE,
+  entry       TEXT NOT NULL,
+  PRIMARY KEY (rule_set_id, entry)
+);
+
+-- Profiles (eu05a2): declarative country/domain/sensitivity policies that resolve into ordinary rule sets.
+CREATE TABLE IF NOT EXISTS profiles (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  name                TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  json                TEXT NOT NULL,
+  applied_rule_set_id INTEGER REFERENCES rule_sets(id) ON DELETE SET NULL,
+  modified            INTEGER NOT NULL DEFAULT 0,
+  created_at          TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Configuration audit log (eu05a2): metadata only, never prompt text or secrets.
+CREATE TABLE IF NOT EXISTS audit_log (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  at     TEXT NOT NULL DEFAULT (datetime('now')),
+  user   TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  object TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_audit_log_at ON audit_log(at);
