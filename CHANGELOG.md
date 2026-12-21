@@ -5,6 +5,9 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+- Native Ollama chat support (`p12c`): `POST /api/chat` on the live and debug listeners (NDJSON streaming by default when `stream` is omitted, plus `"stream": false`) and `GET /api/tags` on the live listener (protected by the "Require API key" switch). Cleans and restores `message.content` and `tool_calls[].function.arguments` (JSON objects/arrays or strings) while leaving `thinking` and `images` untouched; errors use `{"error":"..."}`. Adds an **Ollama** snippet tab on the Connect page.
+
 ### Fixed
 - European detector overlaps: `ipv4` no longer matches inside 5+ group dotted runs (`Rule.SpanOK` / `ipv4SpanOK`), so French dotted phones like `01.23.45.67.89` mask as `<PHONE_1>` and OIDs like `1.2.3.4.5` stay untouched; `card` now requires unseparated 13–19 digits or 3–5 consistently separated blocks of 3–6 digits so spaced French NIRs are not captured as `<CARD_1>`; `es.nif` now precedes `es.dni`/`es.nie` in `country-es.json` and `eu.vat.es` accepts hyphens; in `addRule` (`canDisplace`), a higher-confidence spec rule with context displaces an overlapping lower-confidence spec rule with context (e.g. `se.personnummer` over `es.nuss`), and a strictly wider spec match displaces an earlier substring spec match of equal or lower confidence (e.g. `eu.vat.es` over `es.dni`). `confusions/seed.jsonl` cases default to `strict` sensitivity (with 3 new `balanced` cases). Evaluation harness improves from 103/110 to **109/110** passing checks (8/8 seed confusions; all country and EU specs at 1.0000 precision and recall).
 - Inspector: dry runs with an empty client or model string (such as Relay dry runs or anonymous requests) now show "unknown client" and "no model" in the list and heading instead of an empty segment (`·  ·`).

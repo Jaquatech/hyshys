@@ -3,13 +3,14 @@
 export const DEFAULT_LIVE_ADDR = "127.0.0.1:8787";
 export const DEFAULT_DEBUG_ADDR = "127.0.0.1:8790";
 
-export type SnippetTab = "python" | "node" | "curl" | "anthropic" | "env";
+export type SnippetTab = "python" | "node" | "curl" | "anthropic" | "ollama" | "env";
 
 export const SNIPPET_TABS: { id: SnippetTab; label: string }[] = [
   { id: "python", label: "Python" },
   { id: "node", label: "Node" },
   { id: "curl", label: "curl" },
   { id: "anthropic", label: "Anthropic" },
+  { id: "ollama", label: "Ollama" },
   { id: "env", label: "Env vars" },
 ];
 
@@ -63,6 +64,16 @@ export function buildSnippet(tab: SnippetTab, base: string, key: string): string
         '  -H "Content-Type: application/json" \\',
         `  -d '{"model":"claude-sonnet-4-5","max_tokens":256,"messages":[{"role":"user","content":"Hello"}]}'`,
       ].join("\n");
+    case "ollama": {
+      const host = base.replace(/\/v1$/, "");
+      return [
+        `# OLLAMA_HOST=${host}`,
+        `curl ${host}/api/chat \\`,
+        `  -H "Authorization: Bearer ${key}" \\`,
+        '  -H "Content-Type: application/json" \\',
+        `  -d '{"model":"llama3.2","messages":[{"role":"user","content":"Hello"}]}'`,
+      ].join("\n");
+    }
     case "env":
       return [`OPENAI_BASE_URL=${base}`, `OPENAI_API_KEY=${key}`].join("\n");
   }

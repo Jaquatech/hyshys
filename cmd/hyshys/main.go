@@ -267,6 +267,7 @@ func withRoutes(name string, api http.Handler, tester bool) http.Handler {
 	mux.HandleFunc("GET /healthz", health(name))
 	mux.HandleFunc("GET /version", version.Handler())
 	mux.Handle("/v1/", api)
+	mux.Handle("/api/", api)
 	if tester {
 		mux.Handle("/rules/", api)
 	}

@@ -678,3 +678,27 @@ func TestTestlabOnDebugOnly(t *testing.T) {
 		t.Errorf("start with the relay off = %d, want 409", resp.StatusCode)
 	}
 }
+
+func TestOllamaRoutesMounted(t *testing.T) {
+	h := newHarness(t)
+	resp, err := http.Post(h.debug.URL+"/api/chat", "application/json", strings.NewReader(
+		`{"model":"llama3.2","messages":[{"role":"user","content":"Mail anna@example.com"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || string(body) != `{"status":"ok"}` {
+		t.Fatalf("debug /api/chat = %d %s, want 200 ok", resp.StatusCode, string(body))
+	}
+	// Live /api/chat is mounted and returns Ollama's error shape.
+	liveResp, err := http.Post(h.live.URL+"/api/chat", "application/json", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	liveBody, _ := io.ReadAll(liveResp.Body)
+	liveResp.Body.Close()
+	if liveResp.StatusCode != http.StatusBadRequest || !strings.Contains(string(liveBody), `"error":`) {
+		t.Errorf("live /api/chat empty body = %d %s, want 400 {\"error\":...}", liveResp.StatusCode, string(liveBody))
+	}
+}

@@ -34,6 +34,8 @@ const (
 	chatPath         = "/v1/chat/completions"
 	messagesPath     = "/v1/messages"
 	modelsPath       = "/v1/models"
+	ollamaChatPath   = "/api/chat"
+	ollamaTagsPath   = "/api/tags"
 	rulesStatusPath  = "/rules/status"
 	rulesBuiltinPath = "/rules/builtin"
 	rulesTestPath    = "/rules/test"
@@ -67,8 +69,11 @@ type wire struct {
 	restore func(body []byte, sess *session.Session) (json.RawMessage, error)
 	fail    func(w http.ResponseWriter, status int, message, typ string)
 	// original and cleaned give the debug payloads. original is called before anything is cleaned.
-	original func(req *chatRequest) string
-	cleaned  func(req *chatRequest, messages json.RawMessage) string
+	original          func(req *chatRequest) string
+	cleaned           func(req *chatRequest, messages json.RawMessage) string
+	defaultStream     bool
+	isStream          func(*http.Response) bool
+	streamContentType string
 }
 
 var openAIWire = wire{
@@ -238,6 +243,8 @@ func NewLive(o Options) http.Handler {
 	mux.HandleFunc("POST "+chatPath, h.liveChat)
 	mux.HandleFunc("POST "+messagesPath, h.liveMessages)
 	mux.HandleFunc("GET "+modelsPath, h.models)
+	mux.HandleFunc("POST "+ollamaChatPath, h.liveOllamaChat)
+	mux.HandleFunc("GET "+ollamaTagsPath, h.ollamaTags)
 	return mux
 }
 
@@ -247,6 +254,7 @@ func NewDebug(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+chatPath, h.debugChat)
 	mux.HandleFunc("POST "+messagesPath, h.debugMessages)
+	mux.HandleFunc("POST "+ollamaChatPath, h.debugOllamaChat)
 	mux.HandleFunc("GET "+rulesStatusPath, h.rulesStatus)
 	mux.HandleFunc("GET "+rulesBuiltinPath, h.rulesBuiltin)
 	mux.HandleFunc("POST "+rulesTestPath, h.rulesTest)
@@ -275,6 +283,8 @@ func (h *handler) liveChat(w http.ResponseWriter, r *http.Request) { h.live(w, r
 
 func (h *handler) liveMessages(w http.ResponseWriter, r *http.Request) { h.live(w, r, anthropicWire) }
 
+func (h *handler) liveOllamaChat(w http.ResponseWriter, r *http.Request) { h.live(w, r, ollamaWire) }
+
 func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 	start := h.o.Now()
 	who := h.resolve(r)
@@ -286,7 +296,7 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 		h.rejectWith(w, wr, start, who, "", rejectRulesError)
 		return
 	}
-	req, rej := parseChat(w, r)
+	req, rej := parseChat(w, r, wr.defaultStream)
 	model := ""
 	if req != nil {
 		model = req.model
@@ -400,6 +410,21 @@ func (h *handler) models(w http.ResponseWriter, r *http.Request) {
 	relay(w, resp, nil, openAIWire)
 }
 
+func (h *handler) ollamaTags(w http.ResponseWriter, r *http.Request) {
+	start := h.o.Now()
+	who := h.resolve(r)
+	if h.keyRefused(who) {
+		h.rejectWith(w, ollamaWire, start, identity{}, "", rejectNoKey)
+		return
+	}
+	resp, err := h.forward(h.o.Client, r, who, http.MethodGet, ollamaTagsPath, nil)
+	if err != nil {
+		writeUnreachable(w, ollamaWire)
+		return
+	}
+	relay(w, resp, nil, ollamaWire)
+}
+
 // transportFailure classifies a failed forward: upstream_timeout for a timeout, else upstream_unreachable.
 // Each has a fixed detail. The error text is never used, since it may contain the address.
 func transportFailure(err error) (class, detail string) {
@@ -462,6 +487,8 @@ func (h *handler) debugChat(w http.ResponseWriter, r *http.Request) { h.debug(w,
 
 func (h *handler) debugMessages(w http.ResponseWriter, r *http.Request) { h.debug(w, r, anthropicWire) }
 
+func (h *handler) debugOllamaChat(w http.ResponseWriter, r *http.Request) { h.debug(w, r, ollamaWire) }
+
 func (h *handler) debug(w http.ResponseWriter, r *http.Request, wr wire) {
 	start := h.o.Now()
 	who := h.resolve(r)
@@ -469,7 +496,7 @@ func (h *handler) debug(w http.ResponseWriter, r *http.Request, wr wire) {
 		h.rejectWith(w, wr, start, identity{}, "", rejectNoKey)
 		return
 	}
-	req, rej := parseChat(w, r)
+	req, rej := parseChat(w, r, wr.defaultStream)
 	if rej != nil {
 		wr.fail(w, rej.status, rej.message, rej.typ)
 		return
