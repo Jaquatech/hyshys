@@ -84,13 +84,13 @@ func streamFailure(err error, client context.Context, iw *idleWatch) (class, det
 // streamChat forwards a request with "stream": true and relays the reply as it arrives. A reply that is not a 2xx
 // event stream goes through relay, as a non-streamed reply does. It returns the status sent to the client, the event
 // error class and the event error detail.
-func (h *handler) streamChat(w http.ResponseWriter, r *http.Request, wr wire, who identity, sess *session.Session, body []byte) (int, string, string) {
+func (h *handler) streamChat(w http.ResponseWriter, r *http.Request, wr wire, who identity, target forwardTarget, sess *session.Session, body []byte) (int, string, string) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	iw := newIdleWatch(streamIdleTimeout, cancel)
 	defer iw.stop()
 
-	resp, err := h.forward(h.streamClient, r.WithContext(ctx), who, http.MethodPost, wr.path, body)
+	resp, err := h.forwardTo(h.streamClient, r.WithContext(ctx), who, target, http.MethodPost, wr.path, body)
 	if err != nil {
 		if r.Context().Err() != nil {
 			return clientClosedStatus, "", clientGoneDetail

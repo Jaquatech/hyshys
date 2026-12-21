@@ -25,6 +25,8 @@ type Source interface {
 	RequireAPIKey() (bool, error)
 	Allowlist() ([]string, error)
 	RelayRoutes() ([]store.RelayRoute, error)
+	Upstreams() ([]store.UpstreamRow, error)
+	ModelRoutes() ([]store.ModelRouteRow, error)
 	DataVersion() (int64, error)
 }
 
@@ -36,17 +38,19 @@ type KeyRef struct {
 
 // state is one published snapshot. It is never modified after it is stored.
 type state struct {
-	all      []rules.Rule                // every enabled rule, in priority order
-	defaults []rules.Rule                // rules of the default rule set
-	sets     map[int64][]rules.Rule      // rules per rule set id, shared compiled rules
-	clients  map[string]int64            // client name -> rule set id
-	names    map[int64]string            // rule set id -> name
-	keys     map[string]KeyRef           // SHA-256 hex of an active key -> its client
-	keyed    map[string]bool             // clients with at least one active database key
-	require  bool                        // the "Require API key" switch
-	routes   map[string]store.RelayRoute // enabled relay routes by id
-	errs     []string
-	version  int64
+	all         []rules.Rule                // every enabled rule, in priority order
+	defaults    []rules.Rule                // rules of the default rule set
+	sets        map[int64][]rules.Rule      // rules per rule set id, shared compiled rules
+	clients     map[string]int64            // client name -> rule set id
+	names       map[int64]string            // rule set id -> name
+	keys        map[string]KeyRef           // SHA-256 hex of an active key -> its client
+	keyed       map[string]bool             // clients with at least one active database key
+	require     bool                        // the "Require API key" switch
+	routes      map[string]store.RelayRoute // enabled relay routes by id
+	upstreams   map[string]upstreamEntry    // all upstreams (enabled or disabled) by id
+	modelRoutes []store.ModelRouteRow       // enabled model routes in precedence order
+	errs        []string
+	version     int64
 }
 
 // Set holds the current compiled rules.
@@ -55,7 +59,8 @@ type Set struct {
 	mu  sync.Mutex // serialises Refresh; readers never take it
 	cur atomic.Pointer[state]
 
-	spec []rules.Rule // compiled spec rules added by AddSpecRules (guarded by mu)
+	spec      []rules.Rule // compiled spec rules added by AddSpecRules (guarded by mu)
+	masterKey []byte       // 32-byte key for decrypting upstreams.api_key_enc (guarded by mu)
 
 	reg atomic.Pointer[registry] // pack registry from SetPacks; nil until set
 }
@@ -151,10 +156,22 @@ func (s *Set) refresh(force bool) (bool, error) {
 		}
 	}
 
+	upstreamRows, err := s.src.Upstreams()
+	if err != nil {
+		return false, fmt.Errorf("ruleset: list upstreams: %w", err)
+	}
+	modelRouteRows, err := s.src.ModelRoutes()
+	if err != nil {
+		return false, fmt.Errorf("ruleset: list model routes: %w", err)
+	}
+	upstreams, upstreamMsgs := loadUpstreams(upstreamRows, s.masterKey)
+	modelRoutes := enabledModelRoutes(modelRouteRows)
+
 	// Each enabled row is compiled once. Rows that fail to build are reported and left out of every set.
 	var all []rules.Rule
 	var metas []meta
 	var msgs []string
+	msgs = append(msgs, upstreamMsgs...)
 	var userRows []store.RuleRow // built-in and user rows; pack rows are handled below
 	anyMember := make(map[int64]bool)
 	for _, set := range setRows {
@@ -257,17 +274,19 @@ func (s *Set) refresh(force bool) (bool, error) {
 	}
 
 	s.cur.Store(&state{
-		all:      all,
-		defaults: defaults,
-		sets:     sets,
-		clients:  clients,
-		names:    names,
-		keys:     keys,
-		keyed:    keyed,
-		require:  require,
-		routes:   routes,
-		errs:     msgs,
-		version:  version,
+		all:         all,
+		defaults:    defaults,
+		sets:        sets,
+		clients:     clients,
+		names:       names,
+		keys:        keys,
+		keyed:       keyed,
+		require:     require,
+		routes:      routes,
+		upstreams:   upstreams,
+		modelRoutes: modelRoutes,
+		errs:        msgs,
+		version:     version,
 	})
 	return true, nil
 }

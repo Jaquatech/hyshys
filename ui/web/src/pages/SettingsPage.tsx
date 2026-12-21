@@ -152,8 +152,9 @@ export function SettingsPage() {
         <CardContent className="grid gap-3 pt-6">
           <h2 className="text-base font-semibold">Export configuration</h2>
           <p className="text-sm text-muted-foreground">
-            Downloads one .json file with your rules, rule sets, client assignments, Relay routes, settings and Test
-            lab cases. Client keys, users, passwords, tokens and traffic are never exported.
+            Downloads one .json file with your rules, rule sets, client assignments, upstreams, model routes, Relay
+            routes, settings and Test lab cases. API keys, client keys, users, passwords, tokens and traffic are never
+            exported.
           </p>
           {exportError !== null && (
             <p role="alert" className="text-sm text-destructive">

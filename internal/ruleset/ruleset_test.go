@@ -255,6 +255,14 @@ func (f *fakeSource) RelayRoutes() ([]store.RelayRoute, error) {
 	return nil, nil
 }
 
+func (f *fakeSource) Upstreams() ([]store.UpstreamRow, error) {
+	return nil, nil
+}
+
+func (f *fakeSource) ModelRoutes() ([]store.ModelRouteRow, error) {
+	return nil, nil
+}
+
 func (f *fakeSource) DataVersion() (int64, error) {
 	if f.versErr != nil {
 		return 0, f.versErr

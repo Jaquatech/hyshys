@@ -1,7 +1,13 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { buildApp } from "./app.js";
+import { loadEnvFiles } from "./envfile.js";
 import { parseAllowedHosts } from "./host-guard.js";
+
+const fileEnv = loadEnvFiles([new URL("../../.env", import.meta.url), ".env"]);
+for (const [k, v] of Object.entries(fileEnv)) {
+  if (!process.env[k]) process.env[k] = v;
+}
 
 const dbPath = process.env.HYSHYS_DB ?? "../hyshys.db";
 const db = new DatabaseSync(dbPath);

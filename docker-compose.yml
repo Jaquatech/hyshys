@@ -15,6 +15,7 @@ services:
       HYSHYS_ALLOWED_HOSTS: proxy
       HYSHYS_UPSTREAM: ${HYSHYS_UPSTREAM:-https://api.openai.com}
       HYSHYS_UPSTREAM_KEY: ${HYSHYS_UPSTREAM_KEY:-}
+      HYSHYS_MASTER_KEY: ${HYSHYS_MASTER_KEY:-}
     ports:
       - "127.0.0.1:6111:8787"
       - "127.0.0.1:6112:8792"
@@ -35,6 +36,7 @@ services:
       HYSHYS_DB: /data/hyshys.db
       HYSHYS_DEBUG_URL: http://proxy:8790
       HYSHYS_UPSTREAM: ${HYSHYS_UPSTREAM:-https://api.openai.com}
+      HYSHYS_MASTER_KEY: ${HYSHYS_MASTER_KEY:-}
     ports: ["127.0.0.1:6110:8788"]
     volumes: [data:/data]
 

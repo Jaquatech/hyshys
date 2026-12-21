@@ -67,6 +67,7 @@ func run() error {
 	// Rules come from the database. Without them the proxy would pass prompts through unanonymized,
 	// so a failure to load them at startup stops the program.
 	set := ruleset.New(st)
+	set.SetMasterKey(cfg.MasterKey)
 	if err := installPacks(cfg.PackDir, st, set); err != nil {
 		return err
 	}
@@ -206,9 +207,10 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 			}
 			return set.HasKeys(client)
 		},
-		TouchKey:    st.TouchClientKey,
-		UpstreamKey: cfg.UpstreamKey,
-		RequireKey:  set.RequireKey,
+		TouchKey:     st.TouchClientKey,
+		UpstreamKey:  cfg.UpstreamKey,
+		RequireKey:   set.RequireKey,
+		ResolveModel: set.ResolveModel,
 	}
 	guard := hostguard.New(cfg.AllowedHosts, cfg.LiveAddr, cfg.DebugAddr, cfg.RelayAddr)
 	live = guard.Wrap(withRoutes("hyshys-live", proxy.NewLive(opts), false))

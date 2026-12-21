@@ -37,6 +37,8 @@ summary is shown and the sidebar counts reload. Errors (not a JSON file, the API
 - **rule_sets**: `{name, all_rules, rules: [rule keys]}`. A user rule is referred to by its name; if a user rule has the
   same name as a built-in, the built-in wins, so avoid such names.
 - **client_rule_sets**: `{client, rule_set}` (the set by name).
+- **upstreams**: `{id, name, base_url, max_concurrent, max_queue, queue_timeout_s, enabled}`. API keys (`api_key` and `api_key_enc`) are never exported or imported; updating an existing upstream preserves its stored encrypted key.
+- **model_routes**: `{pattern, upstream_id, rule_set, enabled}` (`rule_set` by name, `null` = follow caller's rule set).
 - **relay_routes**: all fields of a route, the rule set by name (`null` = default). `use_client_set` only when the
   database has that column. A route never carries an Authorization value.
 - **settings**: the Require API key switch and the allow list.

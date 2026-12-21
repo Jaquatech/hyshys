@@ -310,3 +310,29 @@ func TestValidClientName(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadMasterKey(t *testing.T) {
+	hexKey := "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+	b64Key := "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+
+	cfg, err := Load(envFrom(map[string]string{}))
+	if err != nil || cfg.MasterKey != nil {
+		t.Fatalf("unset: got len=%d err=%v", len(cfg.MasterKey), err)
+	}
+	cfg, err = Load(envFrom(map[string]string{"HYSHYS_MASTER_KEY": hexKey}))
+	if err != nil || len(cfg.MasterKey) != 32 {
+		t.Fatalf("hex: got len=%d err=%v", len(cfg.MasterKey), err)
+	}
+	cfg, err = Load(envFrom(map[string]string{"HYSHYS_MASTER_KEY": b64Key}))
+	if err != nil || len(cfg.MasterKey) != 32 {
+		t.Fatalf("b64: got len=%d err=%v", len(cfg.MasterKey), err)
+	}
+	bad := "not-a-valid-master-key-secret"
+	_, err = Load(envFrom(map[string]string{"HYSHYS_MASTER_KEY": bad}))
+	if err == nil {
+		t.Fatal("expected error for invalid HYSHYS_MASTER_KEY")
+	}
+	if strings.Contains(err.Error(), bad) {
+		t.Fatalf("error echoed HYSHYS_MASTER_KEY value: %v", err)
+	}
+}

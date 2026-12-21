@@ -4,6 +4,12 @@ import type { DatabaseSync, SQLInputValue, StatementResultingChanges } from "nod
 import { ApiError, badRequest, objectBody } from "../http.js";
 import { hasStageColumn } from "../pack-columns.js";
 import { validateClientName } from "./client-keys.js";
+import {
+  NEW_UPSTREAM_DEFAULTS,
+  readUpstreamFields,
+  validateModelPattern,
+  validUpstreamId,
+} from "./model-routing.js";
 import { NEW_ROUTE_DEFAULTS, readRouteFields, validRouteId } from "./relay-routes.js";
 import { validateEnabled, validateLabel, validateName, validatePattern, validateStage } from "./rules.js";
 import { validateSetName } from "./rule-sets.js";
@@ -18,11 +24,29 @@ const FORMAT = "hyshys-config";
 const VERSION = 1;
 const MAX_BODY = 5 * 1024 * 1024;
 const DEFAULT_SET = "default";
-const SECTIONS = ["rules", "rule_sets", "client_rule_sets", "relay_routes", "settings", "testlab_cases"] as const;
+const SECTIONS = [
+  "rules",
+  "rule_sets",
+  "client_rule_sets",
+  "upstreams",
+  "model_routes",
+  "relay_routes",
+  "settings",
+  "testlab_cases",
+] as const;
 type Section = (typeof SECTIONS)[number];
 const TOP_KEYS = new Set<string>(["format", "version", "exported_at", "app_version", ...SECTIONS]);
 // Field names that must never be read from a file, wherever they sit in an item.
-const SECRET_KEYS = new Set(["key_hash", "key_prefix", "password_hash", "password", "token", "authorization"]);
+const SECRET_KEYS = new Set([
+  "key_hash",
+  "key_prefix",
+  "password_hash",
+  "password",
+  "token",
+  "authorization",
+  "api_key",
+  "api_key_enc",
+]);
 
 interface RuleRow {
   id: number;
@@ -78,6 +102,18 @@ interface ParsedRoute {
   rule_set: string | null;
 }
 
+interface ParsedUpstream {
+  id: string;
+  fields: ReturnType<typeof readUpstreamFields>;
+}
+
+interface ParsedModelRoute {
+  pattern: string;
+  upstream_id: string;
+  rule_set: string | null;
+  enabled: boolean;
+}
+
 interface ParsedCase {
   name: string;
   route_id: string;
@@ -93,6 +129,8 @@ interface Parsed {
   rules?: ParsedRule[];
   rule_sets?: ParsedSet[];
   client_rule_sets?: { client: string; rule_set: string }[];
+  upstreams?: ParsedUpstream[];
+  model_routes?: ParsedModelRoute[];
   relay_routes?: ParsedRoute[];
   settings?: { require_api_key?: boolean; allowlist?: string[] };
   testlab_cases?: ParsedCase[];
@@ -101,6 +139,9 @@ interface Parsed {
 
 const hasColumn = (db: DatabaseSync, table: string, column: string): boolean =>
   (db.prepare(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[]).some((c) => c.name === column);
+
+const hasTable = (db: DatabaseSync, table: string): boolean =>
+  db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !== undefined;
 
 const ruleKey = (r: RuleRow): string => (r.kind === "builtin" ? r.spec_id || r.name : r.name);
 
@@ -186,6 +227,37 @@ export function exportConfig(db: DatabaseSync, now: Date): Record<string, unknow
     seed: c.seed,
   }));
 
+  const upstreams = hasTable(db, "upstreams")
+    ? (
+        db
+          .prepare("SELECT id, name, base_url, max_concurrent, max_queue, queue_timeout_s, enabled FROM upstreams ORDER BY id")
+          .all() as unknown as Record<string, SQLInputValue>[]
+      ).map((u) => ({
+        id: u.id,
+        name: u.name,
+        base_url: u.base_url,
+        max_concurrent: u.max_concurrent,
+        max_queue: u.max_queue,
+        queue_timeout_s: u.queue_timeout_s,
+        enabled: u.enabled !== 0,
+      }))
+    : [];
+
+  const modelRoutes = hasTable(db, "model_routes")
+    ? (
+        db
+          .prepare(
+            "SELECT r.pattern, r.upstream_id, s.name AS rule_set_name, r.enabled FROM model_routes r LEFT JOIN rule_sets s ON s.id = r.rule_set_id ORDER BY r.pattern",
+          )
+          .all() as unknown as Record<string, SQLInputValue>[]
+      ).map((r) => ({
+        pattern: r.pattern,
+        upstream_id: r.upstream_id,
+        rule_set: (r.rule_set_name as string | null) ?? null,
+        enabled: r.enabled !== 0,
+      }))
+    : [];
+
   return {
     format: FORMAT,
     version: VERSION,
@@ -194,6 +266,8 @@ export function exportConfig(db: DatabaseSync, now: Date): Record<string, unknow
     rules,
     rule_sets: ruleSets,
     client_rule_sets: clientSets,
+    upstreams,
+    model_routes: modelRoutes,
     relay_routes: routes,
     settings: { require_api_key: setting(REQUIRE_KEY) === "1", allowlist },
     testlab_cases: cases,
@@ -319,6 +393,57 @@ export function parseConfig(db: DatabaseSync, body: unknown): Parsed {
     noDuplicates(out.client_rule_sets.map((c) => c.client), "client");
   }
 
+  const upstreams = list(file, "upstreams");
+  if (upstreams) {
+    out.upstreams = upstreams.map((raw, i) => {
+      const where = `upstreams[${i}]`;
+      const o = item(raw, where, warnings);
+      return at(where, (): ParsedUpstream => {
+        if (!validUpstreamId(o.id)) {
+          throw badRequest("id must be 1 to 40 characters: a-z, 0-9 or -, starting with a letter or digit");
+        }
+        if (!Object.hasOwn(o, "name")) throw badRequest("name must be 1 to 80 characters");
+        if (!Object.hasOwn(o, "base_url")) throw badRequest("base_url is required");
+        const { api_key: _k, api_key_enc: _e, has_key: _h, ...rest } = o;
+        let fields: ReturnType<typeof readUpstreamFields>;
+        try {
+          fields = readUpstreamFields(rest, NEW_UPSTREAM_DEFAULTS);
+        } catch (err) {
+          if (err instanceof ApiError && err.message.startsWith("target_url")) {
+            throw badRequest(err.message.replace(/^target_url/, "base_url"));
+          }
+          throw err;
+        }
+        return { id: o.id, fields };
+      });
+    });
+    noDuplicates(out.upstreams.map((u) => u.id), "upstream id");
+  }
+
+  const modelRoutes = list(file, "model_routes");
+  if (modelRoutes) {
+    out.model_routes = modelRoutes.map((raw, i) => {
+      const where = `model_routes[${i}]`;
+      const o = item(raw, where, warnings);
+      return at(where, (): ParsedModelRoute => {
+        const pattern = validateModelPattern(o.pattern);
+        if (!validUpstreamId(o.upstream_id)) throw badRequest("upstream_id must be a valid upstream id");
+        const ruleSet = o.rule_set;
+        if (ruleSet !== undefined && ruleSet !== null && typeof ruleSet !== "string") {
+          throw badRequest("rule_set must be a rule set name or null");
+        }
+        const enabled = o.enabled === undefined ? true : validateEnabled(o.enabled);
+        return {
+          pattern,
+          upstream_id: o.upstream_id,
+          rule_set: (ruleSet as string | null | undefined) ?? null,
+          enabled,
+        };
+      });
+    });
+    noDuplicates(out.model_routes.map((r) => r.pattern), "model pattern");
+  }
+
   const routes = list(file, "relay_routes");
   if (routes) {
     out.relay_routes = routes.map((raw, i) => {
@@ -405,6 +530,8 @@ function applyConfig(db: DatabaseSync, p: Parsed): ImportResult {
   if (p.rules) applyRules(db, p.rules, rep, run);
   if (p.rule_sets) applyRuleSets(db, p.rule_sets, rep, run);
   if (p.client_rule_sets) applyClients(db, p.client_rule_sets, rep, run);
+  if (p.upstreams) applyUpstreams(db, p.upstreams, p.model_routes !== undefined, rep, run);
+  if (p.model_routes) applyModelRoutes(db, p.model_routes, rep, run);
   if (p.relay_routes) applyRoutes(db, p.relay_routes, rep, run);
   if (p.settings) applySettings(db, p.settings, rep, run);
   if (p.testlab_cases) applyCases(db, p.testlab_cases, rep, run);
@@ -530,6 +657,9 @@ function applyRuleSets(db: DatabaseSync, parsed: ParsedSet[], rep: Report, run: 
     run("DELETE FROM client_rule_sets WHERE rule_set_id = ?", row.id);
     run("DELETE FROM rule_set_rules WHERE rule_set_id = ?", row.id);
     run("UPDATE relay_routes SET rule_set_id = NULL WHERE rule_set_id = ?", row.id);
+    if (hasTable(db, "model_routes")) {
+      run("UPDATE model_routes SET rule_set_id = NULL WHERE rule_set_id = ?", row.id);
+    }
     run("DELETE FROM rule_sets WHERE id = ?", row.id);
     rep.add("rule_sets", "removed", name);
   }
@@ -567,6 +697,142 @@ function applyClients(db: DatabaseSync, parsed: { client: string; rule_set: stri
     if (inFile.has(client)) continue;
     run("DELETE FROM client_rule_sets WHERE client = ?", client);
     rep.add("client_rule_sets", "removed", client);
+  }
+}
+
+function applyUpstreams(db: DatabaseSync, parsed: ParsedUpstream[], modelRoutesInFile: boolean, rep: Report, run: Run): void {
+  rep.open("upstreams");
+  const current = new Map(
+    (db.prepare("SELECT * FROM upstreams").all() as unknown as Record<string, SQLInputValue>[]).map((u) => [String(u.id), u]),
+  );
+  const keep = new Set<string>();
+  for (const f of parsed) {
+    keep.add(f.id);
+    const x = f.fields;
+    const row = current.get(f.id);
+    if (!row) {
+      run(
+        `INSERT INTO upstreams (id, name, base_url, api_key_enc, max_concurrent, max_queue, queue_timeout_s, enabled)
+         VALUES (?, ?, ?, '', ?, ?, ?, ?)`,
+        f.id,
+        x.name,
+        x.base_url,
+        x.max_concurrent,
+        x.max_queue,
+        x.queue_timeout_s,
+        x.enabled ? 1 : 0,
+      );
+      rep.add("upstreams", "added", f.id, x.base_url);
+      continue;
+    }
+    const flag = (v: unknown) => onOff(v !== 0);
+    const lines = diffLines([
+      ["Name", row.name, x.name],
+      ["Base URL", row.base_url, x.base_url],
+      ["Max concurrent", row.max_concurrent, x.max_concurrent],
+      ["Max queue", row.max_queue, x.max_queue],
+      ["Queue timeout (s)", row.queue_timeout_s, x.queue_timeout_s],
+      ["Enabled", flag(row.enabled), onOff(x.enabled)],
+    ]);
+    if (lines.length === 0) {
+      rep.count("upstreams", "unchanged");
+      continue;
+    }
+    // Preserve api_key_enc when updating non-key fields.
+    run(
+      `UPDATE upstreams SET name = ?, base_url = ?, max_concurrent = ?, max_queue = ?, queue_timeout_s = ?, enabled = ?,
+         updated_at = datetime('now') WHERE id = ?`,
+      x.name,
+      x.base_url,
+      x.max_concurrent,
+      x.max_queue,
+      x.queue_timeout_s,
+      x.enabled ? 1 : 0,
+      f.id,
+    );
+    rep.add("upstreams", "changed", f.id, lines.join("; "));
+  }
+  for (const id of current.keys()) {
+    if (keep.has(id)) continue;
+    const dependents = db
+      .prepare("SELECT pattern FROM model_routes WHERE upstream_id = ?")
+      .all(id) as unknown as { pattern: string }[];
+    if (dependents.length > 0) {
+      run("DELETE FROM model_routes WHERE upstream_id = ?", id);
+      if (!modelRoutesInFile) {
+        for (const d of dependents) rep.add("model_routes", "removed", d.pattern, `Upstream removed: ${id}`);
+      }
+    }
+    run("DELETE FROM upstreams WHERE id = ?", id);
+    rep.add("upstreams", "removed", id);
+  }
+}
+
+function applyModelRoutes(db: DatabaseSync, parsed: ParsedModelRoute[], rep: Report, run: Run): void {
+  rep.open("model_routes");
+  const sets = setIds(db);
+  const names = new Map([...sets].map(([n, id]) => [id, n]));
+  const upstreamIds = new Set(
+    (db.prepare("SELECT id FROM upstreams").all() as unknown as { id: string }[]).map((u) => u.id),
+  );
+  const current = new Map(
+    (db.prepare("SELECT * FROM model_routes").all() as unknown as Record<string, SQLInputValue>[]).map((r) => [
+      String(r.pattern),
+      r,
+    ]),
+  );
+  const keep = new Set<string>();
+  for (const f of parsed) {
+    if (!upstreamIds.has(f.upstream_id)) {
+      throw badRequest(`model_routes: "${f.pattern}" refers to unknown upstream "${f.upstream_id}"`);
+    }
+    keep.add(f.pattern);
+    let setId: number | null = null;
+    if (f.rule_set !== null) {
+      const id = sets.get(f.rule_set);
+      if (id === undefined) {
+        rep.warnings.push(
+          `model_routes: "${f.pattern}" uses the rule set "${f.rule_set}", which does not exist here, set to caller's rule set`,
+        );
+      } else {
+        setId = id;
+      }
+    }
+    const row = current.get(f.pattern);
+    if (!row) {
+      run(
+        "INSERT INTO model_routes (pattern, upstream_id, rule_set_id, enabled) VALUES (?, ?, ?, ?)",
+        f.pattern,
+        f.upstream_id,
+        setId,
+        f.enabled ? 1 : 0,
+      );
+      rep.add("model_routes", "added", f.pattern, f.upstream_id);
+      continue;
+    }
+    const setName = (id: unknown) => (typeof id === "number" ? (names.get(id) ?? String(id)) : "caller's set");
+    const lines = diffLines([
+      ["Upstream", row.upstream_id, f.upstream_id],
+      ["Rule set", setName(row.rule_set_id), setName(setId)],
+      ["Enabled", onOff(row.enabled !== 0), onOff(f.enabled)],
+    ]);
+    if (lines.length === 0) {
+      rep.count("model_routes", "unchanged");
+      continue;
+    }
+    run(
+      "UPDATE model_routes SET upstream_id = ?, rule_set_id = ?, enabled = ?, updated_at = datetime('now') WHERE id = ?",
+      f.upstream_id,
+      setId,
+      f.enabled ? 1 : 0,
+      row.id as number,
+    );
+    rep.add("model_routes", "changed", f.pattern, lines.join("; "));
+  }
+  for (const [pattern, row] of current) {
+    if (keep.has(pattern)) continue;
+    run("DELETE FROM model_routes WHERE id = ?", row.id as number);
+    rep.add("model_routes", "removed", pattern);
   }
 }
 
