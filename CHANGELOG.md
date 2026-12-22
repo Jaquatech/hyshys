@@ -5,6 +5,14 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Security
+- Model routing **Test connection** (`POST /api/upstreams/test`): a saved, encrypted upstream API key is now only sent to the Base URL it was saved for. Previously a caller with admin API access could pass `upstream_id` with a different `base_url` and receive the decrypted key at a server they control. The probe also no longer follows redirects (so credentials are never forwarded to another host) and ignores model-list replies over 2 MB.
+- Go toolchain 1.23 → **1.27.5** (`go.mod`, CI via `go-version-file`, Docker `golang:1.27.5-alpine`), fixing standard-library advisories GO-2026-7052, GO-2026-7051, GO-2026-7049, GO-2026-7039, GO-2026-7038 and GO-2026-7037 (`govulncheck`: no vulnerabilities found). Proxy runtime image `alpine:3.22` → `alpine:3.24`.
+- npm: `jsdom` 25 → 31 in `ui/web` (test-only) to clear the high-severity `parse5` advisory GHSA-wp8c-jm64-5g84, and `minimatch` patched in `ui` (GHSA-3924-r96c-gp9w). `npm audit` now reports 0 vulnerabilities in both packages.
+
+### Changed
+- Dependency updates: `modernc.org/sqlite` 1.34.5 → 1.64.0, `github.com/tiktoken-go/tokenizer` 0.7.0 → 0.10.0, `golang.org/x/sys` 0.22.0 → 0.51.0 and other indirect Go modules; in-range npm patch updates (`fastify` 5.12.10, Radix UI, `react-router-dom` 7.18.8, `tailwind-merge`, `geist`).
+
 ### Added
 - Model routing **New upstream** dialog: adds a **Provider type** selector (`Ollama (local or cloud)`, `Anthropic API`, `OpenAI-compatible`, `Local GPU server (vLLM / LM Studio)`) that pre-fills default Base URLs and Ollama quick-fill chips (`Docker host :11434`, `Localhost :11434`, `Ollama Cloud`), a **Test connection** button backed by `POST /api/upstreams/test` (probes `/api/tags` or `/v1/models` with an 8 s timeout and returns discovered models), and an optional initial model route picker. Both Go (`internal/ruleset/upstreams.go`) and Node (`ui/src/routes/model-routing.ts`) now strip trailing `/v1` segments from upstream Base URLs.
 - Playground **Samples…** picker: replaces the single **Load sample** button with a dialog offering 6 curated fictional built-in samples plus user-managed custom samples stored in `localStorage` (`hyshys:playground-samples`).
@@ -13,6 +21,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Test lab: adds **Suggest all**, smart parameter suggestions (`prefix` for `sequence`, `decimals` for `decimal`), fixed-width green button confirmation (`Applied` / `Matched`) on **Suggest** without shifting the row, and a prominent callout explaining that tokens are held in memory separately per Relay route and never saved.
 
 ### Fixed
+- Overview: the **Requests over time** chart no longer renders duplicate axis labels (and React key warnings) when the window has exactly two bars.
 - Docker UI image: includes `LICENSE`, `go.mod`, `ui/package-lock.json`, and `ui/web/package-lock.json` in the `ui` container so **Docs → System information** lists third-party npm packages, Go modules, and the licence summary.
 - Test lab: prevents the **Duplicate** and **Delete** icon buttons in the saved cases list from overflowing under the right-hand card when route names are long.
 - Overview: preserves the selected `?w=` time window as `?range=` on **Needs attention** failing-client links and **Open traffic**, and shows **Show the last 30 d** in the Traffic empty-with-filters banner.

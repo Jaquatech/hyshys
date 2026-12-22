@@ -175,7 +175,7 @@ func TestMessagesStreamInterleavedBlocksDoNotShare(t *testing.T) {
 		antStop(1), antStop(0), antMsgStop)
 	got := antCollect(t, body)
 	if got[0] != "x "+antValue+" x" || got[1] != "y "+antValue+" y" {
-		t.Errorf("blocks = %q", got)
+		t.Errorf("blocks = %v", got)
 	}
 }
 

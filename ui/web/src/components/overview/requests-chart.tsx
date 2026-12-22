@@ -35,7 +35,7 @@ export function RequestsChart({ series, window }: { series: SeriesPoint[]; windo
     .join(" ");
   const totalEvents = bars.reduce((s, b) => s + b.events, 0);
   const totalHits = bars.reduce((s, b) => s + b.hits, 0);
-  const ticks = bars.length > 1 ? [0, Math.floor((bars.length - 1) / 2), bars.length - 1] : bars.length === 1 ? [0] : [];
+  const ticks = [...new Set(bars.length > 1 ? [0, Math.floor((bars.length - 1) / 2), bars.length - 1] : bars.length === 1 ? [0] : [])];
 
   return (
     <Panel

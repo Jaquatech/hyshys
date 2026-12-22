@@ -163,10 +163,10 @@ test("POST /api/upstreams/test probes ollama and openai endpoints and normalizes
   const db = new DatabaseSync(join(dir, "test.db"));
   db.exec(SCHEMA);
   db.exec("INSERT INTO rule_sets (name, all_rules) VALUES ('default', 1)");
-  const seen: { url: string; headers: Record<string, string> }[] = [];
+  const seen: { url: string; headers: Record<string, string>; redirect?: string }[] = [];
   const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url);
-    seen.push({ url: u, headers: (init?.headers as Record<string, string>) ?? {} });
+    seen.push({ url: u, headers: (init?.headers as Record<string, string>) ?? {}, redirect: init?.redirect });
     if (u.endsWith("/api/tags")) {
       return new Response(JSON.stringify({ models: [{ name: "qwen2.5:7b" }, { name: "llama3.2" }] }), {
         status: 200,
@@ -204,6 +204,34 @@ test("POST /api/upstreams/test probes ollama and openai endpoints and normalizes
     assert.deepEqual(openaiRes.json().models, ["gpt-4o-mini"]);
     assert.equal(seen[1].url, "https://api.openai.com/v1/models");
     assert.equal(seen[1].headers.authorization, "Bearer fictional-key-01");
+
+    // A saved key is never sent to a different Base URL than the one it was saved for.
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/upstreams",
+      payload: { id: "cloud-saved", name: "Cloud", base_url: "https://api.example.com", api_key: "fictional-saved-key" },
+    });
+    assert.equal(created.statusCode, 201, created.body);
+    const before = seen.length;
+    const exfil = await app.inject({
+      method: "POST",
+      url: "/api/upstreams/test",
+      payload: { base_url: "https://attacker.example.net", type: "openai", upstream_id: "cloud-saved" },
+    });
+    assert.equal(exfil.statusCode, 200);
+    assert.equal(exfil.json().ok, false);
+    assert.match(exfil.json().message, /saved Base URL/);
+    assert.equal(seen.length, before, "no request may be sent with the saved key to another host");
+
+    // Same URL (with a trailing /v1) does use the saved key.
+    const same = await app.inject({
+      method: "POST",
+      url: "/api/upstreams/test",
+      payload: { base_url: "https://api.example.com/v1/", type: "openai", upstream_id: "cloud-saved" },
+    });
+    assert.equal(same.json().ok, true);
+    assert.equal(seen.at(-1)?.headers.authorization, "Bearer fictional-saved-key");
+    assert.equal(seen.at(-1)?.redirect, "manual");
   } finally {
     await app.close();
     db.close();

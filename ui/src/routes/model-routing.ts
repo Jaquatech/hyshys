@@ -82,6 +82,9 @@ export function validateModelPattern(v: unknown): string {
   return v;
 }
 
+// Largest model-list reply the connection test parses (characters).
+const MAX_PROBE_BODY = 2 * 1024 * 1024;
+
 export function normalizeUpstreamBaseUrl(raw: string): string {
   return raw.replace(/\/+$/, "").replace(/\/v1$/i, "").replace(/\/+$/, "");
 }
@@ -350,6 +353,17 @@ export function registerModelRouting(
       apiKey = body.api_key.trim();
     } else if (typeof body.upstream_id === "string" && body.upstream_id.trim() !== "") {
       const row = findUpstream.get(body.upstream_id.trim()) as unknown as UpstreamRow | undefined;
+      // A saved key is only ever sent to the URL it was saved for. Otherwise a caller could point base_url at
+      // a server they control and read back a key the API never returns.
+      if (row && row.api_key_enc !== "" && normalizeUpstreamBaseUrl(row.base_url) !== baseUrl) {
+        return {
+          ok: false,
+          status: null,
+          latency_ms: 0,
+          models: [] as string[],
+          message: "The saved API key is only used with its saved Base URL. Save the new URL first, or paste the key to test it.",
+        };
+      }
       if (row && row.api_key_enc !== "") {
         const { key, error } = getMasterKey();
         if (error !== null) {
@@ -392,8 +406,18 @@ export function registerModelRouting(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetchImpl(probeUrl, { method: "GET", headers, signal: controller.signal });
+      // redirect: "manual" so credentials are never forwarded to another host.
+      const res = await fetchImpl(probeUrl, { method: "GET", headers, signal: controller.signal, redirect: "manual" });
       const latencyMs = Math.max(0, Date.now() - started);
+      if (res.status >= 300 && res.status < 400) {
+        return {
+          ok: false,
+          status: res.status,
+          latency_ms: latencyMs,
+          models: [] as string[],
+          message: `Upstream redirected (HTTP ${res.status}). Use the final Base URL directly.`,
+        };
+      }
       if (!res.ok) {
         return {
           ok: false,
@@ -408,7 +432,9 @@ export function registerModelRouting(
       }
       const models: string[] = [];
       try {
-        const json = (await res.json()) as {
+        const text = await res.text();
+        if (text.length > MAX_PROBE_BODY) throw new Error("probe body too large");
+        const json = JSON.parse(text) as {
           models?: { name?: unknown; model?: unknown }[];
           data?: { id?: unknown }[];
         };

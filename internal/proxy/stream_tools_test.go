@@ -89,7 +89,7 @@ func TestStreamTwoToolCallsInterleaved(t *testing.T) {
 		"data: [DONE]")
 	got := streamedArguments(t, rec.Body.String())
 	if got[0] != `{"to":"alice@example.fi"}` || got[1] != `{"to":"bob@example.fi"}` {
-		t.Errorf("arguments = %q", got)
+		t.Errorf("arguments = %v", got)
 	}
 }
 
