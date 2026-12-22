@@ -219,6 +219,17 @@ describe("TestLabPage", () => {
     });
   });
 
+  it("shows green confirmation directly on the Suggest button without shifting the row", async () => {
+    calls = stubApi(api(() => IDLE));
+    renderPage();
+    await pick("Nightly orders");
+    const suggestBtn = await screen.findByRole("button", { name: "Suggest a generator for customer_email" });
+    expect(suggestBtn).toHaveTextContent("Suggest");
+    fireEvent.click(suggestBtn);
+    expect(suggestBtn).toHaveTextContent("Matched");
+    expect(suggestBtn.className).toContain("bg-safe/15");
+  });
+
   it("lets a viewer look but not edit or run", async () => {
     const VIEWER = { id: 2, username: "bob", role: "viewer" };
     stubApi(

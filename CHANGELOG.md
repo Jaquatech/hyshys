@@ -10,7 +10,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Playground **Samples…** picker: replaces the single **Load sample** button with a dialog offering 6 curated fictional built-in samples plus user-managed custom samples stored in `localStorage` (`hyshys:playground-samples`).
 - Traffic **What happened & what to check** panel: explains Relay, AI, queue, credential, schema, timeout, and unreachable failures in plain language with quick links to the relevant page.
 - Coverage matrix: adds a **Universal & EU-wide baseline** card strip above the matrix (Contact & people, Banking & payment, Secrets & credentials, Network & telecom, Company & trade), counts active built-in twins (`fi.hetu`/`fi.ytunnus`), defaults to **Full country packs** with a toggle to **All EU VAT countries**, and shows clickable `EU / Built-in` pills for inherited categories instead of blank dashes.
-- Test lab: adds **Suggest all**, smart parameter suggestions (`prefix` for `sequence`, `decimals` for `decimal`), inline feedback (`→ <type>` / `✓ Already <type>`) next to **Suggest**, and a prominent callout explaining that tokens are held in memory separately per Relay route and never saved.
+- Test lab: adds **Suggest all**, smart parameter suggestions (`prefix` for `sequence`, `decimals` for `decimal`), fixed-width green button confirmation (`Applied` / `Matched`) on **Suggest** without shifting the row, and a prominent callout explaining that tokens are held in memory separately per Relay route and never saved.
 
 ### Fixed
 - Test lab: prevents the **Duplicate** and **Delete** icon buttons in the saved cases list from overflowing under the right-hand card when route names are long.
