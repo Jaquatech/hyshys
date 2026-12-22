@@ -45,6 +45,7 @@ interface RuleSetMatrixProps {
   onRemoveClient: (key: string, client: string) => void;
   onRemoveNew: (key: string) => void;
   onRequestDelete: (set: RuleSet) => void;
+  onRequestMode?: (set: RuleSet, mode: "enforce" | "shadow") => void;
   onAddSet: () => void;
 }
 
@@ -64,6 +65,7 @@ export function RuleSetMatrix({
   onRemoveClient,
   onRemoveNew,
   onRequestDelete,
+  onRequestMode,
   onAddSet,
 }: RuleSetMatrixProps) {
   const [menu, setMenu] = useState<string | null>(null);
@@ -210,6 +212,21 @@ export function RuleSetMatrix({
                               >
                                 Rename
                               </button>
+                              {onRequestMode && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="rounded px-2 py-1.5 text-left text-sm hover:bg-accent"
+                                  onClick={() => {
+                                    setMenu(null);
+                                    if (column.base !== null) {
+                                      onRequestMode(column.base, column.base.mode === "shadow" ? "enforce" : "shadow");
+                                    }
+                                  }}
+                                >
+                                  {column.base.mode === "shadow" ? "Switch to enforce…" : "Switch to shadow"}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 role="menuitem"
@@ -227,6 +244,15 @@ export function RuleSetMatrix({
                       )}
                     </div>
                     {problem !== null && <p className="text-xs text-destructive">{problem}</p>}
+                    {column.base?.mode === "shadow" && (
+                      <Badge
+                        variant="outline"
+                        className="w-fit border-warning/40 bg-warning/10 text-warning"
+                        title="Shadow mode: reports what would be replaced, forwards original requests unchanged"
+                      >
+                        Shadow: reports only
+                      </Badge>
+                    )}
 
                     <ul aria-label={`Clients of ${name || "the new rule set"}`} className="flex min-w-0 flex-wrap gap-1">
                       {column.draft.clients.map((client) => (

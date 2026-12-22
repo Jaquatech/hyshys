@@ -225,6 +225,7 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 		ShadowFor:        set.ShadowFor,
 		RuleSourceForSet: set.RulesForSet,
 		SpecRule:         set.SpecRule,
+		SpecRuleAt:       set.SpecRuleAt,
 		RuleStatus:       func() proxy.RuleStatus { return ruleStatus(set, cfg.OnRuleError) },
 		RulesBroken: func() bool {
 			if cfg.OnRuleError != "block" {

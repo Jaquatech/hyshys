@@ -139,6 +139,19 @@ func (s *Set) SpecRule(id string) (rules.Rule, bool) {
 	return r, err == nil
 }
 
+// SpecRuleAt returns the compiled rule of a spec id at the given sensitivity and label mode, for profile previews
+// in the tester. Empty sensitivity defaults to balanced; empty labelMode keeps the spec's compiled label.
+func (s *Set) SpecRuleAt(id, sensitivity, labelMode string) (rules.Rule, bool) {
+	r, sp, err := s.reg.Load().ruleAt(id, sensitivity)
+	if err != nil {
+		return rules.Rule{}, false
+	}
+	if labelMode != "" {
+		r.Label = labelForSpec(sp, r.Label, labelMode)
+	}
+	return r, true
+}
+
 // packRowsInUse picks the pack rows to compile: not retired, and switched on or a member of some rule set.
 // They come back in registry order. Rows whose spec no pack defines are reported in msgs and left out.
 func packRowsInUse(g *registry, rows []store.RuleRow, member map[int64]bool) (picked []store.RuleRow, msgs []string) {

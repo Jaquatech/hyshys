@@ -40,6 +40,8 @@ type rulesTestRequest struct {
 	Rules        []ruleDef `json:"rules"`
 	IncludeSaved bool      `json:"include_saved"`
 	RuleSetID    *int64    `json:"rule_set_id"` // optional: use this rule set's rules as the saved rules
+	Sensitivity  string    `json:"sensitivity,omitempty"`
+	LabelMode    string    `json:"label_mode,omitempty"`
 }
 
 type ruleDef struct {
@@ -294,10 +296,17 @@ func (h *handler) testRules(req rulesTestRequest, saved []rules.Rule) ([]rules.R
 	for _, d := range req.Rules {
 		def := rules.Def{Name: d.Name, Kind: d.Kind, Pattern: d.Pattern, Label: d.Label}
 		// A built-in name wins; otherwise a builtin draft may name a pack spec id (kept in draft order).
-		if d.Kind == "builtin" && h.o.SpecRule != nil && !rules.IsBuiltinName(d.Pattern) {
-			if r, ok := h.o.SpecRule(d.Pattern); ok {
-				draft = append(draft, r)
-				continue
+		if d.Kind == "builtin" && !rules.IsBuiltinName(d.Pattern) {
+			if h.o.SpecRuleAt != nil && (req.Sensitivity != "" || req.LabelMode != "") {
+				if r, ok := h.o.SpecRuleAt(d.Pattern, req.Sensitivity, req.LabelMode); ok {
+					draft = append(draft, r)
+					continue
+				}
+			} else if h.o.SpecRule != nil {
+				if r, ok := h.o.SpecRule(d.Pattern); ok {
+					draft = append(draft, r)
+					continue
+				}
 			}
 		}
 		built, buildErrs := rules.Build([]rules.Def{def})

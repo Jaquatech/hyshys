@@ -139,7 +139,10 @@ type Options struct {
 	RuleSourceForSet func(id int64) ([]rules.Rule, bool)
 	// SpecRule returns the compiled rule of a pack spec id. Used by POST /rules/test for a draft rule of kind
 	// builtin whose pattern is not a built-in name; nil or false -> unknown built-in, as before.
-	SpecRule   func(id string) (rules.Rule, bool)
+	SpecRule func(id string) (rules.Rule, bool)
+	// SpecRuleAt returns the compiled rule of a pack spec id at the requested sensitivity and label mode.
+	// Used by POST /rules/test when sensitivity or label_mode is provided; nil -> falls back to SpecRule.
+	SpecRuleAt func(id, sensitivity, labelMode string) (rules.Rule, bool)
 	RuleStatus func() RuleStatus // debug only; nil -> computed from the current rules
 	Sessions   *session.Store    // live only; nil -> a store with a 30 minute TTL
 	Hint       bool              // live only: add PlaceholderHint when values were replaced; false when unset
