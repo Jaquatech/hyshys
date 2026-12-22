@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Eye, Save } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Eye, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { RelayRoute } from "@/lib/api-relay";
 import { previewTestlab, type TestlabPreview } from "@/lib/api-testlab";
-import { errorMessage } from "@/lib/utils";
+import { cn, errorMessage } from "@/lib/utils";
 import {
   buildInput,
   FALLBACK_GENERATORS,
@@ -39,7 +39,24 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
   const [preview, setPreview] = useState<TestlabPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
-  const [suggestNotes, setSuggestNotes] = useState<Record<string, string>>({});
+  const [suggestedRows, setSuggestedRows] = useState<Record<string, "updated" | "matched">>({});
+  const [allSuggested, setAllSuggested] = useState(false);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) clearTimeout(resetTimerRef.current);
+    };
+  }, []);
+
+  const scheduleReset = () => {
+    if (resetTimerRef.current !== null) clearTimeout(resetTimerRef.current);
+    resetTimerRef.current = setTimeout(() => {
+      setSuggestedRows({});
+      setAllSuggested(false);
+      resetTimerRef.current = null;
+    }, 2000);
+  };
 
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
   const names = [KEEP, ...(generators.length > 0 ? generators : FALLBACK_GENERATORS).filter((g) => g !== KEEP)];
@@ -66,28 +83,38 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
     const current = draft.rows[path] ?? { type: KEEP, params: "" };
     const next = suggestRow(leaf);
     set({ rows: { ...draft.rows, [path]: next } });
-    const label = next.type === KEEP ? "keep as it is" : next.type;
     const unchanged = current.type === next.type && current.params === next.params;
-    setSuggestNotes((prev) => ({
+    setSuggestedRows((prev) => ({
       ...prev,
-      [path]: unchanged ? `✓ Already ${label}` : `→ ${label}`,
+      [path]: unchanged ? "matched" : "updated",
     }));
+    scheduleReset();
   };
 
   const suggestAll = () => {
     if (leaves.length === 0) return;
     const nextRows = { ...draft.rows };
-    const nextNotes: Record<string, string> = {};
+    const nextState: Record<string, "updated" | "matched"> = {};
     for (const leaf of leaves) {
       const current = draft.rows[leaf.path] ?? { type: KEEP, params: "" };
       const next = suggestRow(leaf);
       nextRows[leaf.path] = next;
-      const label = next.type === KEEP ? "keep as it is" : next.type;
       const unchanged = current.type === next.type && current.params === next.params;
-      nextNotes[leaf.path] = unchanged ? `✓ Already ${label}` : `→ ${label}`;
+      nextState[leaf.path] = unchanged ? "matched" : "updated";
     }
     set({ rows: nextRows });
-    setSuggestNotes(nextNotes);
+    setSuggestedRows(nextState);
+    setAllSuggested(true);
+    scheduleReset();
+  };
+
+  const clearRowFeedback = (path: string) => {
+    setSuggestedRows((prev) => {
+      if (!(path in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[path];
+      return copy;
+    });
   };
 
   const runPreview = async () => {
@@ -163,8 +190,24 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label>Fields and generators</Label>
               {leaves.length > 0 && canWrite && (
-                <Button type="button" variant="outline" size="sm" onClick={suggestAll}>
-                  Suggest all
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={cn(
+                    "min-w-[6.5rem] justify-center",
+                    allSuggested && "border border-safe/40 bg-safe/15 text-safe hover:bg-safe/25 hover:text-safe",
+                  )}
+                  onClick={suggestAll}
+                >
+                  {allSuggested ? (
+                    <>
+                      <Check className="size-3.5" aria-hidden />
+                      Suggested
+                    </>
+                  ) : (
+                    "Suggest all"
+                  )}
                 </Button>
               )}
             </div>
@@ -174,9 +217,9 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
               <ul className="grid gap-2" aria-label="Fields">
                 {paths.map((path) => {
                   const row = draft.rows[path] ?? { type: KEEP, params: "" };
-                  const note = suggestNotes[path];
+                  const suggestState = suggestedRows[path];
                   return (
-                    <li key={path} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)_auto]">
+                    <li key={path} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)_6.5rem]">
                       <code className="truncate text-sm" title={path}>
                         {path}
                       </code>
@@ -186,12 +229,7 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
                         value={row.type}
                         onChange={(e) => {
                           set({ rows: { ...draft.rows, [path]: { ...row, type: e.target.value } } });
-                          setSuggestNotes((prev) => {
-                            if (!(path in prev)) return prev;
-                            const copy = { ...prev };
-                            delete copy[path];
-                            return copy;
-                          });
+                          clearRowFeedback(path);
                         }}
                       >
                         {!names.includes(row.type) && <option value={row.type}>{row.type}</option>}
@@ -206,24 +244,31 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
                         placeholder='Parameters, e.g. {"min": 1}'
                         className="font-mono"
                         value={row.params}
-                        onChange={(e) => set({ rows: { ...draft.rows, [path]: { ...row, params: e.target.value } } })}
+                        onChange={(e) => {
+                          set({ rows: { ...draft.rows, [path]: { ...row, params: e.target.value } } });
+                          clearRowFeedback(path);
+                        }}
                       />
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Suggest a generator for ${path}`}
-                          onClick={() => suggest(path)}
-                        >
-                          Suggest
-                        </Button>
-                        {note && (
-                          <span className="whitespace-nowrap text-xs text-text-2" role="status">
-                            {note}
-                          </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                          "w-full justify-center",
+                          suggestState && "border border-safe/40 bg-safe/15 text-safe hover:bg-safe/25 hover:text-safe",
                         )}
-                      </div>
+                        aria-label={`Suggest a generator for ${path}`}
+                        onClick={() => suggest(path)}
+                      >
+                        {suggestState ? (
+                          <>
+                            <Check className="size-3.5" aria-hidden />
+                            {suggestState === "updated" ? "Applied" : "Matched"}
+                          </>
+                        ) : (
+                          "Suggest"
+                        )}
+                      </Button>
                     </li>
                   );
                 })}
