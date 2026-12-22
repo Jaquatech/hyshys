@@ -14,7 +14,7 @@ import {
   KEEP,
   parseMessage,
   rowPaths,
-  suggestGenerator,
+  suggestRow,
   leafPaths,
   withRows,
   type Draft,
@@ -39,6 +39,7 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
   const [preview, setPreview] = useState<TestlabPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [suggestNotes, setSuggestNotes] = useState<Record<string, string>>({});
 
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
   const names = [KEEP, ...(generators.length > 0 ? generators : FALLBACK_GENERATORS).filter((g) => g !== KEEP)];
@@ -62,8 +63,31 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
   const suggest = (path: string) => {
     const leaf = leaves.find((l) => l.path === path);
     if (leaf === undefined) return;
-    const type = suggestGenerator(leaf.name, leaf.kind, leaf.value);
-    set({ rows: { ...draft.rows, [path]: { type, params: "" } } });
+    const current = draft.rows[path] ?? { type: KEEP, params: "" };
+    const next = suggestRow(leaf);
+    set({ rows: { ...draft.rows, [path]: next } });
+    const label = next.type === KEEP ? "keep as it is" : next.type;
+    const unchanged = current.type === next.type && current.params === next.params;
+    setSuggestNotes((prev) => ({
+      ...prev,
+      [path]: unchanged ? `✓ Already ${label}` : `→ ${label}`,
+    }));
+  };
+
+  const suggestAll = () => {
+    if (leaves.length === 0) return;
+    const nextRows = { ...draft.rows };
+    const nextNotes: Record<string, string> = {};
+    for (const leaf of leaves) {
+      const current = draft.rows[leaf.path] ?? { type: KEEP, params: "" };
+      const next = suggestRow(leaf);
+      nextRows[leaf.path] = next;
+      const label = next.type === KEEP ? "keep as it is" : next.type;
+      const unchanged = current.type === next.type && current.params === next.params;
+      nextNotes[leaf.path] = unchanged ? `✓ Already ${label}` : `→ ${label}`;
+    }
+    set({ rows: nextRows });
+    setSuggestNotes(nextNotes);
   };
 
   const runPreview = async () => {
@@ -136,13 +160,21 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
           </div>
 
           <div className="grid gap-2">
-            <Label>Fields and generators</Label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label>Fields and generators</Label>
+              {leaves.length > 0 && canWrite && (
+                <Button type="button" variant="outline" size="sm" onClick={suggestAll}>
+                  Suggest all
+                </Button>
+              )}
+            </div>
             {paths.length === 0 ? (
               <p className="text-sm text-muted-foreground">The example has no text, number or true/false values yet.</p>
             ) : (
               <ul className="grid gap-2" aria-label="Fields">
                 {paths.map((path) => {
                   const row = draft.rows[path] ?? { type: KEEP, params: "" };
+                  const note = suggestNotes[path];
                   return (
                     <li key={path} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)_auto]">
                       <code className="truncate text-sm" title={path}>
@@ -152,7 +184,15 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
                         aria-label={`Generator for ${path}`}
                         className={SELECT_CLASS}
                         value={row.type}
-                        onChange={(e) => set({ rows: { ...draft.rows, [path]: { ...row, type: e.target.value } } })}
+                        onChange={(e) => {
+                          set({ rows: { ...draft.rows, [path]: { ...row, type: e.target.value } } });
+                          setSuggestNotes((prev) => {
+                            if (!(path in prev)) return prev;
+                            const copy = { ...prev };
+                            delete copy[path];
+                            return copy;
+                          });
+                        }}
                       >
                         {!names.includes(row.type) && <option value={row.type}>{row.type}</option>}
                         {names.map((n) => (
@@ -168,15 +208,22 @@ export function CaseEditor({ draft, onChange, routes, generators, canWrite, dirt
                         value={row.params}
                         onChange={(e) => set({ rows: { ...draft.rows, [path]: { ...row, params: e.target.value } } })}
                       />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Suggest a generator for ${path}`}
-                        onClick={() => suggest(path)}
-                      >
-                        Suggest
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Suggest a generator for ${path}`}
+                          onClick={() => suggest(path)}
+                        >
+                          Suggest
+                        </Button>
+                        {note && (
+                          <span className="whitespace-nowrap text-xs text-text-2" role="status">
+                            {note}
+                          </span>
+                        )}
+                      </div>
                     </li>
                   );
                 })}

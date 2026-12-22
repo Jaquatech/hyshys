@@ -59,8 +59,8 @@ func TestResolveModelPrecedenceAndSecurity(t *testing.T) {
 		},
 		clients: map[string]int64{"agent-1": 3},
 		upstreams: []store.UpstreamRow{
-			{ID: "ollama", Name: "Ollama", BaseURL: "http://127.0.0.1:11434/", MaxConcurrent: 1, MaxQueue: 2, QueueTimeoutS: 10, Enabled: true},
-			{ID: "cloud-a", Name: "Cloud A", BaseURL: "https://api.example.com", APIKeyEnc: encKey, Enabled: true},
+			{ID: "ollama", Name: "Ollama", BaseURL: "http://127.0.0.1:11434/v1/", MaxConcurrent: 1, MaxQueue: 2, QueueTimeoutS: 10, Enabled: true},
+			{ID: "cloud-a", Name: "Cloud A", BaseURL: "https://api.example.com/v1", APIKeyEnc: encKey, Enabled: true},
 			{ID: "off-up", Name: "Disabled Up", BaseURL: "https://off.example.com", Enabled: false},
 		},
 		modelRoutes: []store.ModelRouteRow{

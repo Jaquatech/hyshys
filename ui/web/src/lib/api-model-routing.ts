@@ -53,11 +53,30 @@ export interface ModelRouteInput {
   enabled?: boolean;
 }
 
+export type ProviderType = "anthropic" | "openai" | "ollama" | "local-openai";
+
+export interface TestUpstreamInput {
+  base_url: string;
+  type: ProviderType;
+  upstream_id?: string;
+  api_key?: string;
+}
+
+export interface TestUpstreamResult {
+  ok: boolean;
+  status: number | null;
+  latency_ms: number;
+  models: string[];
+  message: string;
+}
+
 export const listUpstreams = () => api<UpstreamsResponse>("GET", "/upstreams");
 export const createUpstream = (body: UpstreamInput) => api<Upstream>("POST", "/upstreams", body);
 export const updateUpstream = (id: string, body: UpstreamInput) =>
   api<Upstream>("PUT", `/upstreams/${encodeURIComponent(id)}`, body);
 export const deleteUpstream = (id: string) => api<void>("DELETE", `/upstreams/${encodeURIComponent(id)}`);
+export const testUpstreamConnection = (body: TestUpstreamInput) =>
+  api<TestUpstreamResult>("POST", "/upstreams/test", body);
 
 export const listModelRoutes = () => api<ModelRoute[]>("GET", "/model-routes");
 export const createModelRoute = (body: ModelRouteInput) => api<ModelRoute>("POST", "/model-routes", body);

@@ -301,6 +301,9 @@ export function RulesInbox() {
         rule={selected}
         allRules={rules ?? []}
         twinPack={twinPack(selected, twins)}
+        usedBySets={(ruleSets ?? [])
+          .filter((s) => !s.all_rules && (s.rule_ids ?? []).includes(selected.id))
+          .map((s) => s.name)}
         builtins={builtins}
         builtinsError={builtinsError}
         onToggle={(rule, enabled) => void toggle(rule, enabled)}

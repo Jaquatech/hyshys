@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
-import { encryptUpstreamKey, parseMasterKey } from "../crypto-key.js";
+import { decryptUpstreamKey, encryptUpstreamKey, parseMasterKey } from "../crypto-key.js";
 import { badRequest, conflict, inTransaction, notFound, objectBody, parseId } from "../http.js";
 import { validateTargetUrl } from "./relay-routes.js";
 
@@ -82,11 +82,15 @@ export function validateModelPattern(v: unknown): string {
   return v;
 }
 
+export function normalizeUpstreamBaseUrl(raw: string): string {
+  return raw.replace(/\/+$/, "").replace(/\/v1$/i, "").replace(/\/+$/, "");
+}
+
 export function readUpstreamFields(body: Record<string, unknown>, base: UpstreamFields): UpstreamFields {
   const has = (k: string) => Object.hasOwn(body, k);
   return {
     name: has("name") ? validateUpstreamName(body.name) : base.name,
-    base_url: has("base_url") ? validateTargetUrl(body.base_url).replace(/^/, "") : base.base_url,
+    base_url: has("base_url") ? normalizeUpstreamBaseUrl(validateTargetUrl(body.base_url)) : base.base_url,
     max_concurrent: has("max_concurrent")
       ? validateInt(body.max_concurrent, "max_concurrent", 0, 256)
       : base.max_concurrent,
@@ -150,9 +154,10 @@ export function ensureModelRoutingTables(db: DatabaseSync): void {
 export function registerModelRouting(
   app: FastifyInstance,
   db: DatabaseSync,
-  options: { masterKeyRaw?: string } = {},
+  options: { masterKeyRaw?: string; fetch?: typeof globalThis.fetch } = {},
 ): void {
   ensureModelRoutingTables(db);
+  const fetchImpl = options.fetch ?? globalThis.fetch;
   const getMasterKey = () => parseMasterKey(options.masterKeyRaw ?? process.env.HYSHYS_MASTER_KEY);
 
   const listUpstreams = db.prepare("SELECT * FROM upstreams ORDER BY name COLLATE NOCASE, id");
@@ -321,6 +326,135 @@ export function registerModelRouting(
       );
     });
     return upstreamView(findUpstream.get(id) as unknown as UpstreamRow);
+  });
+
+  app.post("/api/upstreams/test", async (req) => {
+    const body = objectBody(req.body);
+    let baseUrl: string;
+    try {
+      baseUrl = normalizeUpstreamBaseUrl(validateTargetUrl(body.base_url));
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith("target_url")) {
+        throw badRequest(err.message.replace(/^target_url/, "base_url"));
+      }
+      throw err;
+    }
+
+    const type = typeof body.type === "string" ? body.type : "openai";
+    if (!["anthropic", "openai", "ollama", "local-openai"].includes(type)) {
+      throw badRequest("type must be one of: anthropic, openai, ollama, local-openai");
+    }
+
+    let apiKey = "";
+    if (typeof body.api_key === "string" && body.api_key.trim() !== "") {
+      apiKey = body.api_key.trim();
+    } else if (typeof body.upstream_id === "string" && body.upstream_id.trim() !== "") {
+      const row = findUpstream.get(body.upstream_id.trim()) as unknown as UpstreamRow | undefined;
+      if (row && row.api_key_enc !== "") {
+        const { key, error } = getMasterKey();
+        if (error !== null) {
+          return { ok: false, status: null, latency_ms: 0, models: [] as string[], message: error };
+        }
+        if (key === null) {
+          return {
+            ok: false,
+            status: null,
+            latency_ms: 0,
+            models: [] as string[],
+            message: "HYSHYS_MASTER_KEY is not configured; cannot decrypt the saved API key.",
+          };
+        }
+        try {
+          apiKey = decryptUpstreamKey(key, row.id, row.api_key_enc);
+        } catch {
+          return {
+            ok: false,
+            status: null,
+            latency_ms: 0,
+            models: [] as string[],
+            message: "Could not decrypt the saved API key with the current HYSHYS_MASTER_KEY.",
+          };
+        }
+      }
+    }
+
+    const path = type === "ollama" ? "/api/tags" : "/v1/models";
+    const probeUrl = `${baseUrl}${path}`;
+    const headers: Record<string, string> = { accept: "application/json" };
+    if (type === "anthropic") {
+      if (apiKey !== "") headers["x-api-key"] = apiKey;
+      headers["anthropic-version"] = "2023-06-01";
+    } else if (apiKey !== "") {
+      headers.authorization = `Bearer ${apiKey}`;
+    }
+
+    const started = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetchImpl(probeUrl, { method: "GET", headers, signal: controller.signal });
+      const latencyMs = Math.max(0, Date.now() - started);
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          latency_ms: latencyMs,
+          models: [] as string[],
+          message:
+            res.status === 401 || res.status === 403
+              ? `Upstream rejected credentials (HTTP ${res.status}). Check the API key.`
+              : `Upstream returned HTTP ${res.status} from ${path}.`,
+        };
+      }
+      const models: string[] = [];
+      try {
+        const json = (await res.json()) as {
+          models?: { name?: unknown; model?: unknown }[];
+          data?: { id?: unknown }[];
+        };
+        const seen = new Set<string>();
+        const add = (value: unknown) => {
+          if (typeof value === "string" && value.trim() !== "" && !seen.has(value.trim())) {
+            seen.add(value.trim());
+            models.push(value.trim());
+          }
+        };
+        if (Array.isArray(json.models)) {
+          for (const item of json.models) add(item.name ?? item.model);
+        }
+        if (Array.isArray(json.data)) {
+          for (const item of json.data) add(item.id);
+        }
+        models.sort((a, b) => a.localeCompare(b));
+      } catch {
+        // Non-JSON 2xx still counts as reachable.
+      }
+      const capped = models.slice(0, 100);
+      return {
+        ok: true,
+        status: res.status,
+        latency_ms: latencyMs,
+        models: capped,
+        message:
+          capped.length > 0
+            ? `Connected in ${latencyMs} ms · ${capped.length} model${capped.length === 1 ? "" : "s"} found.`
+            : `Connected in ${latencyMs} ms · no models listed.`,
+      };
+    } catch (err) {
+      const latencyMs = Math.max(0, Date.now() - started);
+      const aborted = err instanceof Error && err.name === "AbortError";
+      return {
+        ok: false,
+        status: null,
+        latency_ms: latencyMs,
+        models: [] as string[],
+        message: aborted
+          ? "Connection timed out after 8 s."
+          : `Could not reach ${probeUrl}. Check the URL, firewall, or Docker host address.`,
+      };
+    } finally {
+      clearTimeout(timer);
+    }
   });
 
   app.delete<{ Params: { id: string } }>("/api/upstreams/:id", async (req, reply) => {

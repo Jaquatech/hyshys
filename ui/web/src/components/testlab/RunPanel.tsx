@@ -111,6 +111,37 @@ export function RunPanel({ caseId, caseName, routeId, route, dirty, canWrite, st
 
         {canWrite ? (
           <>
+            <div className="rounded-lg border border-hush/30 bg-hush/10 px-3.5 py-2.5 text-sm text-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p>
+                  <strong>Tokens stay in memory only</strong> — kept separately per Relay API route while this tab is
+                  open. Switching between routes keeps each route&apos;s token so you do not have to paste it again.
+                </p>
+                {(token !== "" || key !== "") && (
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-md border border-hush/40 bg-background/60 px-2 py-0.5 text-xs text-text-2">
+                      Held in memory for <code className="font-mono">{routeId}</code>
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setToken("");
+                        setKey("");
+                        setSecrets(routeId, { token: "", key: "" });
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <p className="mt-1 text-xs text-text-2">
+                Never saved to the database, the saved case, or browser storage (reloading the page clears them).
+              </p>
+            </div>
+
             <div className="grid gap-1.5">
               <Label htmlFor="tl-token">Target token</Label>
               <Input
@@ -123,9 +154,9 @@ export function RunPanel({ caseId, caseName, routeId, route, dirty, canWrite, st
                   remember({ token: e.target.value });
                 }}
               />
-              <p className="text-xs text-muted-foreground">
-                Sent as <code>Authorization: Bearer …</code> to the target. Kept in memory for this route while the app is
-                open; never saved with the case or in the browser.
+              <p className="text-sm text-text-2">
+                Sent as <code className="font-mono text-xs">Authorization: Bearer …</code> to the target. Kept in memory
+                separately for each API route — never saved.
               </p>
             </div>
             {needsKey && (
@@ -141,8 +172,9 @@ export function RunPanel({ caseId, caseName, routeId, route, dirty, canWrite, st
                     remember({ key: e.target.value });
                   }}
                 />
-                <p className="text-xs text-muted-foreground">
-                  This route requires a key. Sent as <code>X-HysHys-Key</code>; kept in memory only, like the token.
+                <p className="text-sm text-text-2">
+                  This route requires a key. Sent as <code className="font-mono text-xs">X-HysHys-Key</code>; kept in
+                  memory only per route, like the token.
                 </p>
               </div>
             )}

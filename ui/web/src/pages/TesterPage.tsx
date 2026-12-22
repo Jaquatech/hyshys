@@ -6,6 +6,7 @@ import { InputPane } from "@/components/tester/InputPane";
 import { MatchesTable } from "@/components/tester/MatchesTable";
 import { OutputPane } from "@/components/tester/OutputPane";
 import { buildNameResolver } from "@/components/tester/rule-names";
+import { SamplePickerDialog } from "@/components/tester/SamplePickerDialog";
 import { usePlaygroundSets } from "@/components/tester/use-playground-sets";
 import { useTesterRun } from "@/components/tester/use-tester-run";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ function PlaygroundBody() {
   const sets = usePlaygroundSets();
   const [text, setText] = useState(SAMPLE_TEXT);
   const [drafts, setDrafts] = useState<DraftRule[]>([]);
+  const [samplesOpen, setSamplesOpen] = useState(false);
 
   const bytes = byteLength(text);
   const tooLong = bytes > MAX_TEXT_BYTES;
@@ -71,8 +73,8 @@ function PlaygroundBody() {
                 </option>
               ))}
             </select>
-            <Button variant="outline" size="sm" onClick={() => setText(SAMPLE_TEXT)}>
-              Load sample
+            <Button variant="outline" size="sm" onClick={() => setSamplesOpen(true)}>
+              Samples…
             </Button>
           </>
         }
@@ -110,6 +112,13 @@ function PlaygroundBody() {
       )}
 
       <DraftsAndTiming drafts={drafts} onDraftsChange={setDrafts} data={data} resolveName={resolveName} />
+
+      <SamplePickerDialog
+        open={samplesOpen}
+        currentText={text}
+        onClose={() => setSamplesOpen(false)}
+        onSelect={setText}
+      />
     </div>
   );
 }

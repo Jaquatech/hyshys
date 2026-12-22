@@ -36,8 +36,8 @@ export function DashboardPage() {
     () =>
       data === undefined
         ? []
-        : buildAttention({ stats: data, requireKey: requireKey.data?.enabled, version: version.data }),
-    [data, requireKey.data, version.data],
+        : buildAttention({ stats: data, requireKey: requireKey.data?.enabled, version: version.data, window: timeWindow }),
+    [data, requireKey.data, version.data, timeWindow],
   );
 
   return (
@@ -80,7 +80,7 @@ export function DashboardPage() {
               wouldHushByLabel={data.would_hush_by_label}
               shadowEvents={data.shadow_events_window}
             />
-            <RequestsChart series={data.series} />
+            <RequestsChart series={data.series} window={timeWindow} />
             <AttentionPanel items={attention} />
             <ClientsPanel clients={data.by_client} shadowClients={data.would_hush_by_client} />
           </div>

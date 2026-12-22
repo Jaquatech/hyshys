@@ -5,6 +5,19 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+- Model routing **New upstream** dialog: adds a **Provider type** selector (`Ollama (local or cloud)`, `Anthropic API`, `OpenAI-compatible`, `Local GPU server (vLLM / LM Studio)`) that pre-fills default Base URLs and Ollama quick-fill chips (`Docker host :11434`, `Localhost :11434`, `Ollama Cloud`), a **Test connection** button backed by `POST /api/upstreams/test` (probes `/api/tags` or `/v1/models` with an 8 s timeout and returns discovered models), and an optional initial model route picker. Both Go (`internal/ruleset/upstreams.go`) and Node (`ui/src/routes/model-routing.ts`) now strip trailing `/v1` segments from upstream Base URLs.
+- Playground **Samples…** picker: replaces the single **Load sample** button with a dialog offering 6 curated fictional built-in samples plus user-managed custom samples stored in `localStorage` (`hyshys:playground-samples`).
+- Traffic **What happened & what to check** panel: explains Relay, AI, queue, credential, schema, timeout, and unreachable failures in plain language with quick links to the relevant page.
+- Coverage matrix: adds a **Universal & EU-wide baseline** card strip above the matrix (Contact & people, Banking & payment, Secrets & credentials, Network & telecom, Company & trade), counts active built-in twins (`fi.hetu`/`fi.ytunnus`), defaults to **Full country packs** with a toggle to **All EU VAT countries**, and shows clickable `EU / Built-in` pills for inherited categories instead of blank dashes.
+- Test lab: adds **Suggest all**, smart parameter suggestions (`prefix` for `sequence`, `decimals` for `decimal`), inline feedback (`→ <type>` / `✓ Already <type>`) next to **Suggest**, and a prominent callout explaining that tokens are held in memory separately per Relay route and never saved.
+
+### Fixed
+- Test lab: prevents the **Duplicate** and **Delete** icon buttons in the saved cases list from overflowing under the right-hand card when route names are long.
+- Overview: preserves the selected `?w=` time window as `?range=` on **Needs attention** failing-client links and **Open traffic**, and shows **Show the last 30 d** in the Traffic empty-with-filters banner.
+- Rules: widens the status column and adds tooltips for `In sets`, `On`, `Off`, and `Retired`, and displays an amber `Active in N set(s) (off in default)` badge listing the active rule sets in the rule editor.
+- Traffic: fixes the empty-matches message for `rejected` events to say `"Refused before forwarding. Nothing was sent upstream."` instead of claiming the prompt went out unchanged.
+
 ## [0.8.0] - 2026-12-22
 
 ### Added

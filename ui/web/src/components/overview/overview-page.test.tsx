@@ -177,6 +177,17 @@ describe("needs attention", () => {
     expect(link.getAttribute("href")).toContain("client=claude-code");
   });
 
+  it("preserves the Overview time window on failing-client and Open traffic links", async () => {
+    stubApi();
+    renderPage("/?w=30d");
+
+    const failLink = await screen.findByRole("link", { name: /claude-code has failing requests/ });
+    expect(failLink.getAttribute("href")).toContain("client=claude-code");
+    expect(failLink.getAttribute("href")).toContain("range=30d");
+    const trafficLink = screen.getByRole("link", { name: "Open traffic" });
+    expect(trafficLink).toHaveAttribute("href", "/traffic?range=30d");
+  });
+
   it("lists the rule compile errors with a link to the Rules page", async () => {
     stubApi({ "/api/stats": { status: 200, body: { ...stats, rule_errors: 2 } } });
     renderPage();

@@ -55,11 +55,19 @@ func (s *Set) SetMasterKey(key []byte) {
 	s.masterKey = cp
 }
 
+func normalizeUpstreamBaseURL(raw string) string {
+	base := strings.TrimRight(raw, "/")
+	if len(base) >= 3 && strings.EqualFold(base[len(base)-3:], "/v1") {
+		base = strings.TrimRight(base[:len(base)-3], "/")
+	}
+	return base
+}
+
 func loadUpstreams(rows []store.UpstreamRow, masterKey []byte) (map[string]upstreamEntry, []string) {
 	out := make(map[string]upstreamEntry, len(rows))
 	var errs []string
 	for _, u := range rows {
-		base := strings.TrimRight(u.BaseURL, "/")
+		base := normalizeUpstreamBaseURL(u.BaseURL)
 		host := ""
 		if parsed, err := url.Parse(base); err == nil {
 			host = parsed.Host

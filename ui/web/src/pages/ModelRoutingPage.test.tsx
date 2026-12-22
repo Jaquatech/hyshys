@@ -141,4 +141,36 @@ describe("ModelRoutingPage", () => {
       );
     });
   });
+
+  it("fills preset URLs and tests connection in New upstream dialog", async () => {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(input, "http://local").pathname;
+      if (path === "/api/auth/status") {
+        return new Response(JSON.stringify({ setup_required: false, user: { id: 1, username: "admin", role: "admin" } }));
+      }
+      if (path === "/api/upstreams/test" && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({ ok: true, status: 200, latency_ms: 14, models: ["llama3.2", "qwen2.5:7b"], message: "Connected in 14 ms · 2 models found." }),
+        );
+      }
+      if (path === "/api/upstreams") {
+        return new Response(JSON.stringify({ master_key_configured: true, upstreams: [] }));
+      }
+      if (path === "/api/model-routes") return new Response(JSON.stringify([]));
+      if (path === "/api/rule-sets") return new Response(JSON.stringify([]));
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "New upstream" }));
+    fireEvent.change(screen.getByLabelText("Provider type"), { target: { value: "openai" } });
+    expect((screen.getByLabelText("Base URL") as HTMLInputElement).value).toBe("https://api.openai.com");
+    fireEvent.change(screen.getByLabelText("Provider type"), { target: { value: "ollama" } });
+    expect((screen.getByLabelText("Base URL") as HTMLInputElement).value).toBe("http://127.0.0.1:11434");
+
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText(/Connected in 14 ms · 2 models found/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Pick a discovered model for the initial route:")).toBeInTheDocument();
+  });
 });

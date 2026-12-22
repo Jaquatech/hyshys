@@ -26,6 +26,7 @@ interface CoverageMatrixProps {
 
 export function CoverageMatrix({ data, activeSpecIds, focusCountries }: CoverageMatrixProps) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedInherited, setSelectedInherited] = useState<{ country: string; category: string; label: string; rules: string[] } | null>(null);
   const [showAll, setShowAll] = useState(false);
 
   const cellMap = useMemo(() => {
@@ -43,18 +44,69 @@ export function CoverageMatrix({ data, activeSpecIds, focusCountries }: Coverage
     return map;
   }, [data.cells, activeSpecIds]);
 
-  const countries = useMemo(() => {
-    if (!focusCountries || focusCountries.length === 0 || showAll) return data.countries;
-    const focus = new Set(["EU", ...focusCountries]);
-    const filtered = data.countries.filter((cc) => focus.has(cc));
-    return filtered.length > 0 ? filtered : data.countries;
-  }, [data.countries, focusCountries, showAll]);
+  const packCountries = data.pack_countries;
+  const hasPackSubset = Boolean(packCountries && packCountries.length > 0 && data.countries.length > packCountries.length);
 
-  const hasHiddenCountries = Boolean(focusCountries && focusCountries.length > 0 && data.countries.length > countries.length);
+  const countries = useMemo(() => {
+    if (showAll) return data.countries;
+    if (focusCountries && focusCountries.length > 0) {
+      const focus = new Set(["EU", ...focusCountries]);
+      const filtered = data.countries.filter((cc) => focus.has(cc));
+      return filtered.length > 0 ? filtered : data.countries;
+    }
+    if (hasPackSubset && packCountries) {
+      const set = new Set(packCountries);
+      const filtered = data.countries.filter((cc) => set.has(cc));
+      return filtered.length > 0 ? filtered : data.countries;
+    }
+    return data.countries;
+  }, [data.countries, focusCountries, hasPackSubset, packCountries, showAll]);
+
+  const hasToggle = Boolean(
+    (focusCountries && focusCountries.length > 0 && data.countries.length > countries.length) ||
+      hasPackSubset ||
+      showAll,
+  );
   const selectedCell = selectedKey ? cellMap.get(selectedKey) ?? null : null;
+  const inheritedMap = data.inherited_by_category ?? {};
 
   return (
     <div className="grid min-w-0 gap-3">
+      {data.universal && data.universal.length > 0 && (
+        <section aria-label="Universal and EU-wide baseline" className="grid gap-2">
+          <p className="text-xs font-medium text-text-2">Universal &amp; EU-wide baseline</p>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            {data.universal.map((group) => {
+              const activeCount = group.items.filter((i) => i.active).length;
+              return (
+                <div key={group.id} className="grid content-start gap-1.5 rounded-lg border border-line bg-glass p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-medium text-foreground">{group.title}</span>
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-text-3">
+                      {activeCount}/{group.items.length}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {group.items.map((item) => (
+                      <Badge
+                        key={item.key}
+                        variant="outline"
+                        className={cn(
+                          "px-1.5 py-0 text-[10px]",
+                          item.active ? "border-safe/40 bg-safe/10 text-safe" : "text-text-3",
+                        )}
+                      >
+                        {item.name}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-2">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
@@ -66,17 +118,25 @@ export function CoverageMatrix({ data, activeSpecIds, focusCountries }: Coverage
             Experimental (unreviewed)
           </span>
           <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-sm border border-hush/40 bg-hush/10" />
+            EU / Built-in
+          </span>
+          <span className="inline-flex items-center gap-1.5">
             <span aria-hidden className="size-2.5 rounded-sm border border-line bg-glass" />
             Not included
           </span>
         </div>
-        {(hasHiddenCountries || (showAll && focusCountries && focusCountries.length > 0)) && (
+        {hasToggle && (
           <button
             type="button"
             onClick={() => setShowAll((prev) => !prev)}
             className="text-xs font-medium text-hush underline-offset-2 hover:underline"
           >
-            {showAll ? "Show selected countries only" : `Show all countries (${data.countries.length})`}
+            {showAll
+              ? focusCountries && focusCountries.length > 0
+                ? "Show selected countries only"
+                : `Full country packs (${packCountries?.length ?? countries.length})`
+              : `All EU VAT countries (${data.countries.length})`}
           </button>
         )}
       </div>
@@ -109,6 +169,29 @@ export function CoverageMatrix({ data, activeSpecIds, focusCountries }: Coverage
                     const key = `${cc}\0${cat}`;
                     const cell = cellMap.get(key);
                     if (!cell) {
+                      const inherited = inheritedMap[cat];
+                      if (inherited) {
+                        const isPicked = selectedInherited?.country === cc && selectedInherited.category === cat;
+                        return (
+                          <td key={key} className="px-1.5 py-1.5 text-center">
+                            <button
+                              type="button"
+                              aria-label={`${countryName(cc)}, ${categoryLabel(cat)}: covered by ${inherited.label}`}
+                              aria-pressed={isPicked}
+                              onClick={() => {
+                                setSelectedKey(null);
+                                setSelectedInherited(isPicked ? null : { country: cc, category: cat, ...inherited });
+                              }}
+                              className={cn(
+                                "inline-flex min-w-[3.25rem] items-center justify-center rounded-md border border-hush/30 bg-hush/10 px-1.5 py-1 text-[10px] font-medium text-hush transition-colors hover:bg-hush/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hush",
+                                isPicked && "ring-2 ring-hush ring-offset-1 ring-offset-ink",
+                              )}
+                            >
+                              EU / Built-in
+                            </button>
+                          </td>
+                        );
+                      }
                       return (
                         <td key={key} className="px-2 py-1.5 text-center text-text-3">
                           <span aria-hidden>—</span>
@@ -124,7 +207,10 @@ export function CoverageMatrix({ data, activeSpecIds, focusCountries }: Coverage
                           type="button"
                           aria-label={label}
                           aria-pressed={selected}
-                          onClick={() => setSelectedKey(selected ? null : key)}
+                          onClick={() => {
+                            setSelectedInherited(null);
+                            setSelectedKey(selected ? null : key);
+                          }}
                           className={cn(
                             "inline-flex min-w-[3.25rem] items-center justify-center rounded-md border px-2 py-1 font-mono text-[11px] font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hush",
                             STATUS_STYLE[cell.status],
@@ -141,6 +227,41 @@ export function CoverageMatrix({ data, activeSpecIds, focusCountries }: Coverage
             </tbody>
           </table>
         </div>
+      )}
+
+      {selectedInherited && (
+        <section
+          aria-label={`Inherited rules for ${countryName(selectedInherited.country)}, ${categoryLabel(selectedInherited.category)}`}
+          className="grid gap-2 rounded-lg border border-line-2 bg-ink-2 p-3 text-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-semibold">
+              {countryName(selectedInherited.country)} · {categoryLabel(selectedInherited.category)}
+            </h4>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="border-hush/40 bg-hush/10 text-hush">
+                EU / Built-in
+              </Badge>
+              <button
+                type="button"
+                onClick={() => setSelectedInherited(null)}
+                className="text-xs text-text-2 hover:text-foreground"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+          <p className="text-xs text-text-2">
+            No separate national spec is needed. Covered by: {selectedInherited.label}.
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {selectedInherited.rules.map((r) => (
+              <Badge key={r} variant="outline" className="font-mono text-[11px]">
+                {r}
+              </Badge>
+            ))}
+          </div>
+        </section>
       )}
 
       {selectedCell && (

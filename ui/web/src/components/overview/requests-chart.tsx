@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import type { SeriesPoint } from "@/lib/api-dashboard";
 import { chartBars } from "@/lib/overview";
 import { parseServerTime } from "@/lib/time";
+import type { TimeWindow } from "@/lib/use-window";
 import { cn } from "@/lib/utils";
 
 const W = 640;
@@ -19,7 +20,7 @@ function tickLabel(ts: string, span: number): string {
 }
 
 // "Requests over time": bars are requests, the line is values hushed (each on its own scale). Pure SVG.
-export function RequestsChart({ series }: { series: SeriesPoint[] }) {
+export function RequestsChart({ series, window }: { series: SeriesPoint[]; window?: TimeWindow }) {
   const bars = chartBars(series);
   const unit = bars[0]?.span === 24 ? "day" : "hour";
   const maxEvents = Math.max(1, ...bars.map((b) => b.events));
@@ -41,7 +42,10 @@ export function RequestsChart({ series }: { series: SeriesPoint[] }) {
       title="Requests over time"
       subtitle={`Per ${unit}. Bars are requests, the line is values hushed.`}
       actions={
-        <Link to="/traffic" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
+        <Link
+          to={window && window !== "24h" ? `/traffic?range=${window}` : "/traffic"}
+          className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+        >
           Open traffic
         </Link>
       }
