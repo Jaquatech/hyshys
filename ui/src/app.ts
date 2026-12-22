@@ -18,6 +18,7 @@ import { registerModelRouting } from "./routes/model-routing.js";
 import { registerPacksAndProfiles } from "./routes/packs-profiles.js";
 import { registerRules } from "./routes/rules.js";
 import { registerRelayRoutes } from "./routes/relay-routes.js";
+import { registerReports } from "./routes/reports.js";
 import { registerRuleSets } from "./routes/rule-sets.js";
 import { registerRuleStatus } from "./routes/rule-status.js";
 import { registerSettings } from "./routes/settings.js";
@@ -83,6 +84,7 @@ export function buildApp(deps: AppDeps, options: AppOptions = {}): FastifyInstan
   registerDebug(app, deps.db);
   registerEvents(app, deps.db);
   registerStats(app, deps.db);
+  registerReports(app, deps.db, { env: options.env ?? process.env });
   registerSettings(app, deps.db);
   registerTestRelay(app, { debugUrl: deps.debugUrl, fetch: deps.fetch });
   registerTestlab(app, deps.db, { debugUrl: deps.debugUrl, fetch: deps.fetch });

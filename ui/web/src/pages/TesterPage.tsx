@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useCanWrite } from "@/components/auth/auth-context";
 import { DraftsAndTiming } from "@/components/tester/DraftsAndTiming";
+import { ExplainPanel } from "@/components/tester/ExplainPanel";
 import { InputPane } from "@/components/tester/InputPane";
 import { MatchesTable } from "@/components/tester/MatchesTable";
 import { OutputPane } from "@/components/tester/OutputPane";
@@ -96,6 +97,16 @@ function PlaygroundBody() {
 
       {data !== null && matchedText !== null && (
         <MatchesTable text={matchedText} matches={data.matches} errors={data.errors} resolveName={resolveName} />
+      )}
+
+      {data !== null && matchedText !== null && (
+        <ExplainPanel
+          text={matchedText}
+          matches={data.matches}
+          needsContext={data.needs_context ?? []}
+          rules={sets.rules ?? []}
+          resolveName={resolveName}
+        />
       )}
 
       <DraftsAndTiming drafts={drafts} onDraftsChange={setDrafts} data={data} resolveName={resolveName} />
