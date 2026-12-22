@@ -1,5 +1,5 @@
 # Two images from one file: --target proxy (Go) and --target ui (admin API and web UI).
-FROM golang:1.23-alpine AS go-build
+FROM golang:1.27.5-alpine AS go-build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -17,7 +17,7 @@ RUN npm ci --prefix web
 COPY ui ./
 RUN npm run build && npm run build --prefix web && npm prune --omit=dev
 
-FROM alpine:3.22 AS proxy
+FROM alpine:3.24 AS proxy
 COPY --from=go-build /out/hyshys /usr/local/bin/hyshys
 RUN mkdir /data && chown 1000:1000 /data
 USER 1000:1000

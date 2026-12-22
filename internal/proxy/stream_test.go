@@ -336,7 +336,7 @@ func TestLiveStreamTwoChoicesIndependent(t *testing.T) {
 		}
 	}
 	if text[0] != "A "+streamEmail || text[1] != "B "+streamEmail {
-		t.Errorf("choice texts = %q, want each restored independently", text)
+		t.Errorf("choice texts = %v, want each restored independently", text)
 	}
 }
 
