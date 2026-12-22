@@ -99,6 +99,14 @@ export interface TestRequest {
   text: string;
   rules?: TestRuleInput[];
   include_saved?: boolean;
+  sensitivity?: "strict" | "balanced" | "quiet";
+  label_mode?: "" | "category" | "specific";
+}
+
+export interface TestWhy {
+  tier: "T0" | "T1" | "T2";
+  keyword?: string;
+  distance?: number;
 }
 
 // start/end are BYTE offsets into the UTF-8 text; use byteToCharOffsets before slicing JS strings.
@@ -109,6 +117,14 @@ export interface TestMatch {
   start: number;
   end: number;
   value: string;
+  why?: TestWhy;
+}
+
+export interface TestNeedContext {
+  rule_name: string;
+  start: number;
+  end: number;
+  keywords: string[];
 }
 
 export interface TestRuleStat {
@@ -116,12 +132,14 @@ export interface TestRuleStat {
   label: string;
   candidates: number;
   matches: number;
+  context_rejected?: number;
   micros: number;
 }
 
 export interface TestResponse {
   cleaned: string;
   matches: TestMatch[];
+  needs_context?: TestNeedContext[];
   rules: TestRuleStat[];
   errors: string[];
   total_micros: number;

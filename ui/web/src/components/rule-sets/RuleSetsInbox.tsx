@@ -58,6 +58,9 @@ export function RuleSetsInbox() {
   const [deleteTarget, setDeleteTarget] = useState<RuleSet | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [enforceTarget, setEnforceTarget] = useState<RuleSet | null>(null);
+  const [enforceBusy, setEnforceBusy] = useState(false);
+  const [enforceError, setEnforceError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -178,6 +181,52 @@ export function RuleSetsInbox() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const requestMode = async (target: RuleSet, nextMode: "enforce" | "shadow") => {
+    if (target.id === null) return;
+    if (nextMode === "enforce") {
+      setEnforceError(null);
+      setEnforceTarget(target);
+      return;
+    }
+    try {
+      const updated = await updateRuleSet(target.id, {
+        name: target.name,
+        rule_ids: target.rule_ids,
+        clients: target.clients,
+        mode: "shadow",
+      });
+      const { moved: _moved, ...set } = updated;
+      setSets((prev) => (prev === null ? prev : prev.map((s) => (s.id === set.id ? set : s))));
+      setNotice(`${target.name} is now in shadow mode (reports only).`);
+    } catch (err) {
+      setSaveError(`Could not switch ${target.name} to shadow mode: ${errorMessage(err)}`);
+    }
+  };
+
+  const confirmEnforce = async () => {
+    const target = enforceTarget;
+    if (target === null || target.id === null) return;
+    setEnforceBusy(true);
+    setEnforceError(null);
+    try {
+      const updated = await updateRuleSet(target.id, {
+        name: target.name,
+        rule_ids: target.rule_ids,
+        clients: target.clients,
+        mode: "enforce",
+        confirm: true,
+      });
+      const { moved: _moved, ...set } = updated;
+      setSets((prev) => (prev === null ? prev : prev.map((s) => (s.id === set.id ? set : s))));
+      setEnforceTarget(null);
+      setNotice(`${target.name} is now enforcing rules.`);
+    } catch (err) {
+      setEnforceError(errorMessage(err));
+    } finally {
+      setEnforceBusy(false);
+    }
+  };
+
   const confirmDelete = async () => {
     const target = deleteTarget;
     if (target === null || target.id === null) return;
@@ -277,6 +326,7 @@ export function RuleSetsInbox() {
           setDeleteError(null);
           setDeleteTarget(set);
         }}
+        onRequestMode={(set, mode) => void requestMode(set, mode)}
         onAddSet={addSet}
       />
       <p className="text-xs text-muted-foreground">
@@ -306,6 +356,21 @@ export function RuleSetsInbox() {
           </Button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={enforceTarget !== null}
+        title="Switch rule set to enforce?"
+        description={
+          enforceTarget !== null
+            ? `${enforceTarget.name} will start replacing detected values in live requests instead of only reporting counts.`
+            : ""
+        }
+        confirmLabel="Enforce"
+        busy={enforceBusy}
+        error={enforceError}
+        onConfirm={() => void confirmEnforce()}
+        onCancel={() => setEnforceTarget(null)}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

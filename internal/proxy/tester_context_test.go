@@ -95,3 +95,32 @@ func TestRulesTestNeedsContextCappedAndNeverNull(t *testing.T) {
 		t.Errorf("needs_context is not an empty list: %s", rec.Body.String())
 	}
 }
+
+func TestRulesTestSensitivityAndLabelMode(t *testing.T) {
+	o := options(closedURL(t), &fakeLog{})
+	o.SpecRuleAt = func(id, sensitivity, labelMode string) (rules.Rule, bool) {
+		if id != "es.dni" {
+			return rules.Rule{}, false
+		}
+		label := "DNI"
+		if labelMode == "category" {
+			label = "NATIONAL_ID"
+		}
+		if sensitivity == "strict" {
+			label += "_STRICT"
+		}
+		return rules.Rule{
+			Name:  id,
+			Label: label,
+			Re:    regexp.MustCompile(`\b\d{8}[A-Z]\b`),
+		}, true
+	}
+	h := proxy.NewDebug(o)
+	rec := postTest(t, h, `{"text":"12345678Z","sensitivity":"strict","label_mode":"category","rules":[{"name":"es.dni","kind":"builtin","pattern":"es.dni","label":"DNI"}]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d (%s)", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"<NATIONAL_ID_STRICT_1>"`) {
+		t.Fatalf("expected strict+category placeholder, got %s", rec.Body.String())
+	}
+}
