@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AttentionPanel } from "@/components/overview/attention-panel";
 import { ClientsPanel } from "@/components/overview/clients-panel";
 import { ConnectGuide } from "@/components/overview/connect-guide";
+import { DpoReportButton } from "@/components/overview/dpo-report-button";
 import { FlowPanel } from "@/components/overview/flow-panel";
 import { HushedPanel } from "@/components/overview/hushed-panel";
 import { RequestsChart } from "@/components/overview/requests-chart";
@@ -47,6 +48,7 @@ export function DashboardPage() {
         actions={
           <div className="flex flex-col items-end gap-3">
             <div className="flex flex-wrap items-center justify-end gap-2">
+              <DpoReportButton hours={hours} />
               <Link to="/playground" className={cn(buttonVariants({ variant: "outline" }))}>
                 Try a prompt
               </Link>
