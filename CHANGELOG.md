@@ -13,6 +13,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - Test lab: adds **Suggest all**, smart parameter suggestions (`prefix` for `sequence`, `decimals` for `decimal`), fixed-width green button confirmation (`Applied` / `Matched`) on **Suggest** without shifting the row, and a prominent callout explaining that tokens are held in memory separately per Relay route and never saved.
 
 ### Fixed
+- Docker UI image: includes `LICENSE`, `go.mod`, `ui/package-lock.json`, and `ui/web/package-lock.json` in the `ui` container so **Docs → System information** lists third-party npm packages, Go modules, and the licence summary.
 - Test lab: prevents the **Duplicate** and **Delete** icon buttons in the saved cases list from overflowing under the right-hand card when route names are long.
 - Overview: preserves the selected `?w=` time window as `?range=` on **Needs attention** failing-client links and **Open traffic**, and shows **Show the last 30 d** in the Traffic empty-with-filters banner.
 - Rules: widens the status column and adds tooltips for `In sets`, `On`, `Off`, and `Retired`, and displays an amber `Active in N set(s) (off in default)` badge listing the active rule sets in the rule editor.

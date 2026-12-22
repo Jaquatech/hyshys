@@ -27,10 +27,12 @@ ENTRYPOINT ["hyshys"]
 FROM node:24-alpine AS ui
 WORKDIR /app/ui
 COPY --from=ui-build /src/ui/package.json ./
+COPY ui/package-lock.json ./
+COPY ui/web/package-lock.json ./web/package-lock.json
 COPY --from=ui-build /src/ui/node_modules ./node_modules
 COPY --from=ui-build /src/ui/dist ./dist
 COPY --from=ui-build /src/ui/web/dist ./web/dist
-COPY README.md CHANGELOG.md /app/
+COPY README.md CHANGELOG.md LICENSE go.mod /app/
 COPY docs /app/docs
 COPY db /app/db
 RUN mkdir /data && chown 1000:1000 /data
