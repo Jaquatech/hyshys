@@ -5,9 +5,9 @@ before they leave your machine and restores the original values in responses.
 
 > *hys hys* (Finnish): hush-hush.
 
-Status: 0.7.0, early development. The proxy (including streaming), the admin UI, client keys and admin sign-in are
-in place. Request formats are OpenAI-style chat completions, Anthropic Messages (`/v1/messages`, streaming too), and
-native Ollama chat (`/api/chat`, NDJSON streaming and non-streaming); see "Supported request formats". Detection of names is off until enabled.
+Status: 0.8.0. The proxy (including streaming, database-backed Model routing, and Shadow mode), the admin UI (4-step Profile wizard, Coverage matrix, Explain panel, and DPO report), client keys, and admin sign-in are in place. Request formats are OpenAI-style chat completions, Anthropic Messages (`/v1/messages`, streaming too), and native Ollama chat (`/api/chat`, NDJSON streaming and non-streaming); see "Supported request formats". Detection of names is off until enabled.
+
+Quick links: **[HysHys + Nordveil demo](docs/DEMO.md)** · **[Importable demo config](docs/demo-config.json)** · **[Sizing guide](docs/SIZING.md)** · **[Use cases](docs/USE-CASES.md)**
 
 ## Layout
 

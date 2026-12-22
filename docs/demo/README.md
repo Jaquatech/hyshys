@@ -4,7 +4,7 @@ All data is made up. **Nothing here has been run yet.** Rehearse before the demo
 
 ## Combined HysHys + Nordveil demo (Docker)
 
-For the Docker-based Relay + Test lab + Nordveil demo (including the importable configuration, three API routes, Test lab cases, and architecture diagrams), see [`nordveil/README.md`](./nordveil/README.md) and [`nordveil/hyshys-config.json`](./nordveil/hyshys-config.json).
+For the Docker-based Relay + Test lab + Nordveil demo (matching [Jaquatech/nordveil `docs/DEMO.md`](https://github.com/Jaquatech/nordveil/blob/main/docs/DEMO.md), with importable configuration, three API routes, Test lab cases, sizing guide, and use cases), see [`docs/DEMO.md`](../DEMO.md), [`docs/demo-config.json`](../demo-config.json), [`docs/SIZING.md`](../SIZING.md), and [`docs/USE-CASES.md`](../USE-CASES.md).
 
 ## Preparation
 1. Ollama running, `ollama pull qwen3:4b-instruct`.
@@ -44,10 +44,8 @@ The Inspector and Playground use the local instance (8790).
 
 Folder 1 and route B use the cloud debug port 8791. Both proxies share one database, so Inspector should list them too; check this in rehearsal.
 
-## About routing (be open about it)
-Automatic routing is **not built**. Today's demo uses two proxy instances: the **port** picks the model server and the
-**client header** picks the rules. XML and JSON travel as text inside the chat message; a raw XML body is not accepted.
-Planned: one port, the model name picks the upstream.
+## About routing
+HysHys `v0.8.0` includes database-backed **Model routing** (`/model-routing`) with AES-256-GCM encrypted upstream keys and bounded fail-closed queues for local models. The older local script setup below uses two proxy instances where the **port** picks the model server and the **client header** picks the rules. XML and JSON travel as text inside the chat message; a raw XML body is not accepted.
 
 ## Files
 - Any other text file: `.\scripts\send-file.ps1 -Path .\2-ollama\ticket.txt` (run from `docs\demo`). Attachments are not cleaned; the text must be in the message.

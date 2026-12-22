@@ -1,8 +1,8 @@
 {
   "format": "hyshys-config",
   "version": 1,
-  "exported_at": "2026-12-21T11:00:00.000Z",
-  "app_version": "0.7.0",
+  "exported_at": "2026-12-22T12:00:00.000Z",
+  "app_version": "0.8.0",
   "rules": [
     {
       "key": "Email",
@@ -487,93 +487,137 @@
       "rules": []
     },
     {
-      "name": "powershell",
+      "name": "nordveil-ingest",
       "all_rules": false,
       "rules": [
         "API key",
         "AWS key",
+        "Business ID (FI)",
         "Email",
         "IBAN",
         "IPv4",
         "JWT",
         "Password / secret",
+        "Payment card",
         "Person name",
         "Personal ID (FI)",
         "Phone",
         "Private key",
-        "de.id_card",
-        "de.leitweg",
-        "de.passport",
-        "de.rvnr",
-        "es.dni",
-        "es.nie",
-        "es.nuss",
-        "es.passport",
         "eu.imei",
         "eu.imsi",
+        "eu.msisdn"
+      ]
+    },
+    {
+      "name": "office-fi-shadow",
+      "all_rules": false,
+      "mode": "shadow",
+      "rules": [
+        "API key",
+        "AWS key",
+        "Business ID (FI)",
+        "Email",
+        "IBAN",
+        "IPv4",
+        "JWT",
+        "Password / secret",
+        "Payment card",
+        "Person name",
+        "Personal ID (FI)",
+        "Phone",
+        "Private key",
+        "eu.bic",
+        "eu.eori",
+        "eu.imei",
+        "eu.imsi",
+        "eu.lei",
         "eu.msisdn",
+        "eu.rf_reference",
         "eu.sepa_creditor_id",
-        "fr.nir",
-        "it.codicefiscale",
-        "nl.bsn",
-        "nl.passport",
-        "pl.id_card",
-        "pl.passport",
-        "pl.pesel",
+        "eu.vat.fi",
+        "eu.vat.se",
+        "fi.alv",
+        "fi.veronumero",
+        "se.orgnr",
         "se.personnummer"
       ]
     }
   ],
   "client_rule_sets": [
     {
-      "client": "powershell",
-      "rule_set": "powershell"
+      "client": "pilot-office-fi",
+      "rule_set": "office-fi-shadow"
+    }
+  ],
+  "upstreams": [
+    {
+      "id": "ollama-local",
+      "name": "Local Ollama (host)",
+      "base_url": "http://host.docker.internal:11434",
+      "max_concurrent": 2,
+      "max_queue": 16,
+      "queue_timeout_s": 60,
+      "enabled": true
+    }
+  ],
+  "model_routes": [
+    {
+      "pattern": "llama*",
+      "upstream_id": "ollama-local",
+      "rule_set": null,
+      "enabled": false
+    },
+    {
+      "pattern": "qwen*",
+      "upstream_id": "ollama-local",
+      "rule_set": null,
+      "enabled": false
     }
   ],
   "relay_routes": [
     {
-      "id": "sales-data-api",
-      "name": "Sales Data API",
+      "id": "sales",
+      "name": "Sales data API (Nordveil)",
       "target_url": "http://host.docker.internal:6101/v1/ingest/sales-data-api",
       "methods": [
         "POST"
       ],
-      "rule_set": null,
-      "require_key": true,
-      "use_client_set": false,
+      "rule_set": "nordveil-ingest",
+      "require_key": false,
+      "use_client_set": true,
       "dry_run": false,
       "enabled": true,
-      "max_body_kb": 1024,
+      "max_body_kb": 2048,
       "timeout_s": 30
     },
     {
-      "id": "ticket-api",
-      "name": "Ticket API",
-      "target_url": "http://host.docker.internal:6101/v1/ingest/ticket-api",
+      "id": "tickets",
+      "name": "Ticket data API (Nordveil)",
+      "target_url": "http://host.docker.internal:6101/v1/ingest/ticket-data-api",
       "methods": [
         "POST"
       ],
-      "rule_set": null,
-      "require_key": true,
-      "use_client_set": false,
+      "rule_set": "nordveil-ingest",
+      "require_key": false,
+      "use_client_set": true,
       "dry_run": false,
       "enabled": true,
-      "max_body_kb": 1024,
+      "max_body_kb": 2048,
       "timeout_s": 30
     },
     {
-      "id": "mobile-connection-api",
-      "name": "Mobile Connection API",
-      "target_url": "http://host.docker.internal:6101/v1/ingest/mobile-connection-api",
+      "id": "mobile",
+      "name": "Mobile connection data API (Nordveil)",
+      "target_url": "http://host.docker.internal:6101/v1/ingest/mobile-connection-data-api",
       "methods": [
         "POST"
       ],
-      "rule_set": null,
-      "require_key": true,
-      "use_client_set": false,
+      "rule_set": "nordveil-ingest",
+      "require_key": false,
+      "use_client_set": true,
       "dry_run": false,
       "enabled": true,
-      "max_body_kb": 1024,
+      "max_body_kb": 2048,
       "timeout_s": 30
     }
   ],
@@ -584,7 +628,7 @@
   "testlab_cases": [
     {
       "name": "Sales",
-      "route_id": "sales-data-api",
+      "route_id": "sales",
       "message": {
         "order_id": "SO-10001",
         "order_date": "2026-12-07T10:15:00+02:00",
@@ -592,8 +636,9 @@
         "product": "Gateway",
         "quantity": 3,
         "amount": 1249.5,
-        "customer_name": "Anna Virtanen",
-        "customer_email": "anna@example.com",
+        "channel": "web",
+        "customer_name": "Matti Esimerkki",
+        "customer_email": "matti@example.com",
         "customer_phone": "+358401234567",
         "iban": "FI2112345600000785"
       },
@@ -601,21 +646,21 @@
         {
           "path": "order_id",
           "type": "sequence",
-          "prefix": "SO-",
-          "start": 10001
+          "prefix": "SO-"
         },
         {
           "path": "order_date",
-          "type": "timestamp"
+          "type": "timestamp",
+          "from": "2026-11-20T00:00:00Z",
+          "to": "2026-12-21T23:59:59Z"
         },
         {
           "path": "office",
           "type": "list",
           "values": [
             "Helsinki",
-            "Berlin",
-            "Paris",
-            "Amsterdam"
+            "Oulu",
+            "Tampere"
           ]
         },
         {
@@ -623,9 +668,9 @@
           "type": "list",
           "values": [
             "Gateway",
-            "Router",
-            "Switch",
-            "Access point"
+            "License",
+            "Router X2",
+            "Sensor"
           ]
         },
         {
@@ -637,9 +682,18 @@
         {
           "path": "amount",
           "type": "decimal",
-          "min": 10,
-          "max": 5000,
+          "min": 25,
+          "max": 2500,
           "decimals": 2
+        },
+        {
+          "path": "channel",
+          "type": "list",
+          "values": [
+            "web",
+            "phone",
+            "partner"
+          ]
         },
         {
           "path": "customer_name",
@@ -659,13 +713,13 @@
         }
       ],
       "id_field": "",
-      "per_minute": 60,
-      "total": 100,
+      "per_minute": 120,
+      "total": 60,
       "seed": 1
     },
     {
       "name": "Ticket",
-      "route_id": "ticket-api",
+      "route_id": "tickets",
       "message": {
         "ticket_id": "INC-20001",
         "created_at": "2026-12-07T09:02:00+02:00",
@@ -675,20 +729,21 @@
         "team": "Service Desk",
         "resolution_minutes": 95,
         "sla_met": true,
-        "requester_name": "Emma Lindholm",
-        "requester_email": "emma@example.com",
+        "requester_name": "Liisa Testaaja",
+        "requester_email": "liisa@example.com",
         "description": "VPN fails from 192.0.2.10, call me on +358501234567"
       },
       "fields": [
         {
           "path": "ticket_id",
           "type": "sequence",
-          "prefix": "INC-",
-          "start": 20001
+          "prefix": "INC-"
         },
         {
           "path": "created_at",
-          "type": "timestamp"
+          "type": "timestamp",
+          "from": "2026-11-20T00:00:00Z",
+          "to": "2026-12-21T23:59:59Z"
         },
         {
           "path": "priority",
@@ -733,7 +788,7 @@
           "path": "resolution_minutes",
           "type": "int",
           "min": 5,
-          "max": 600
+          "max": 480
         },
         {
           "path": "sla_met",
@@ -754,13 +809,13 @@
         }
       ],
       "id_field": "",
-      "per_minute": 60,
-      "total": 100,
+      "per_minute": 120,
+      "total": 60,
       "seed": 1
     },
     {
       "name": "Mobile connection",
-      "route_id": "mobile-connection-api",
+      "route_id": "mobile",
       "message": {
         "event_id": "CDR-30001",
         "start_time": "2026-12-07T08:45:12+02:00",
@@ -783,7 +838,9 @@
         },
         {
           "path": "start_time",
-          "type": "timestamp"
+          "type": "timestamp",
+          "from": "2026-11-20T00:00:00Z",
+          "to": "2026-12-21T23:59:59Z"
         },
         {
           "path": "connection_type",
@@ -807,21 +864,21 @@
           "type": "list",
           "values": [
             "Uusimaa",
-            "Bavaria",
-            "Ile-de-France",
-            "North Holland"
+            "Pirkanmaa",
+            "Varsinais-Suomi",
+            "Pohjois-Pohjanmaa"
           ]
         },
         {
           "path": "duration_seconds",
           "type": "int",
-          "min": 1,
+          "min": 5,
           "max": 3600
         },
         {
           "path": "data_mb",
           "type": "decimal",
-          "min": 0,
+          "min": 1,
           "max": 500,
           "decimals": 3
         },
@@ -847,8 +904,8 @@
         }
       ],
       "id_field": "",
-      "per_minute": 120,
-      "total": 200,
+      "per_minute": 180,
+      "total": 100,
       "seed": 1
     }
   ]
