@@ -317,7 +317,7 @@ func cleanLeaf(body []byte, lf jsonLeaf, sc *scrubber) ([]byte, bool) {
 	hi := lo + len(value)
 
 	var inside []rules.Match
-	for _, m := range rules.Find(text, sc.rules) {
+	for _, m := range sc.find(text) {
 		if m.Start >= lo && m.End <= hi {
 			m.Start -= lo
 			m.End -= lo
@@ -333,9 +333,17 @@ func cleanLeaf(body []byte, lf jsonLeaf, sc *scrubber) ([]byte, bool) {
 		if len(inside) != 1 || inside[0].Start != 0 || inside[0].End != len(value) {
 			return nil, false
 		}
+		if sc.shadow {
+			sc.countOnly(inside)
+			return nil, false
+		}
 		sc.record(Segment{Message: -1, Part: -1, Field: lf.key, Call: -1}, inside, 0)
 		enc, err := encodeJSON(sc.sess.Placeholder(inside[0].Label, inside[0].Value))
 		return enc, err == nil
+	}
+	if sc.shadow {
+		sc.countOnly(inside)
+		return nil, false
 	}
 	cleaned := applyMatches(value, inside, sc.sess)
 	sc.record(Segment{Message: -1, Part: -1, Field: lf.key, Call: -1}, inside, 0)

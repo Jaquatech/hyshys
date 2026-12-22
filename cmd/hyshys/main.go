@@ -92,6 +92,9 @@ func run() error {
 	log.Printf("hyshys live on %s, debug on %s", cfg.LiveAddr, cfg.DebugAddr)
 	log.Printf("upstream %s", safeURL(cfg.Upstream))
 	log.Printf("database %s, debug retention %s, event retention %s", cfg.DBPath, cfg.DebugRetention, cfg.EventRetention)
+	if cfg.ShadowAll {
+		log.Printf("shadow mode: HYSHYS_SHADOW_ALL is on; requests are evaluated without modification")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -218,6 +221,8 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 		RuleSource:       set.Rules,
 		RuleSourceFor:    set.RulesFor,
 		RuleSetNameFor:   set.RuleSetNameFor,
+		ShadowAll:        cfg.ShadowAll,
+		ShadowFor:        set.ShadowFor,
 		RuleSourceForSet: set.RulesForSet,
 		SpecRule:         set.SpecRule,
 		RuleStatus:       func() proxy.RuleStatus { return ruleStatus(set, cfg.OnRuleError) },
@@ -262,14 +267,17 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 // their rules come from set on every request.
 func buildRelay(cfg config.Config, st *store.Store, events proxy.EventLogger, sessions *session.Store, set *ruleset.Set) http.Handler {
 	api := proxy.NewRelay(proxy.RelayOptions{
-		Route:               set.Route,
-		RulesForRoute:       set.RulesForRoute,
-		KeyFor:              set.KeyFor,
-		TouchKey:            st.TouchClientKey,
-		Sessions:            sessions,
-		Log:                 events,
-		RuleSetNameForRoute: set.RuleSetNameForRoute,
-		RulesForRouteClient: set.RulesForRouteClient,
+		Route:                set.Route,
+		RulesForRoute:        set.RulesForRoute,
+		KeyFor:               set.KeyFor,
+		TouchKey:             st.TouchClientKey,
+		Sessions:             sessions,
+		Log:                  events,
+		RuleSetNameForRoute:  set.RuleSetNameForRoute,
+		RulesForRouteClient:  set.RulesForRouteClient,
+		ShadowAll:            cfg.ShadowAll,
+		ShadowForRoute:       set.ShadowForRoute,
+		ShadowForRouteClient: set.ShadowForRouteClient,
 		RulesBroken: func() bool {
 			if cfg.OnRuleError != "block" {
 				return false

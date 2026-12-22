@@ -14,6 +14,7 @@ interface SetRow {
   id: number;
   name: string;
   all_rules: number;
+  mode?: string;
   created_at: string;
 }
 
@@ -28,6 +29,7 @@ export interface RuleSetView {
   all_rules: boolean;
   sensitivity: "strict" | "balanced" | "quiet";
   label_mode: "" | "category" | "specific";
+  mode: "enforce" | "shadow";
   allowlist: string[];
   rule_ids: number[];
   clients: string[];
@@ -36,6 +38,14 @@ export interface RuleSetView {
 
 const VALID_SENSITIVITY = new Set(["strict", "balanced", "quiet"]);
 const VALID_LABEL_MODE = new Set(["", "category", "specific"]);
+const VALID_MODE = new Set(["enforce", "shadow"]);
+
+export function validateRuleSetMode(v: unknown): "enforce" | "shadow" {
+  if (typeof v !== "string" || !VALID_MODE.has(v)) {
+    throw badRequest("mode must be enforce or shadow");
+  }
+  return v as "enforce" | "shadow";
+}
 
 export function validateSensitivity(v: unknown): "strict" | "balanced" | "quiet" {
   if (typeof v !== "string" || !VALID_SENSITIVITY.has(v)) {
@@ -97,8 +107,9 @@ export function validateRuleIds(v: unknown): number[] {
 export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
   const withSens = hasCol(db, "rule_sets", "sensitivity");
   const withLabelMode = hasCol(db, "rule_sets", "label_mode");
+  const withMode = hasCol(db, "rule_sets", "mode");
   const withAllowlist = hasTable(db, "rule_set_allowlist");
-  const setCols = `id, name, all_rules, ${withSens ? "sensitivity" : "'balanced' AS sensitivity"}, ${withLabelMode ? "label_mode" : "'' AS label_mode"}, created_at`;
+  const setCols = `id, name, all_rules, ${withSens ? "sensitivity" : "'balanced' AS sensitivity"}, ${withLabelMode ? "label_mode" : "'' AS label_mode"}, ${withMode ? "mode" : "'enforce' AS mode"}, created_at`;
   const sets = db.prepare(
     `SELECT ${setCols} FROM rule_sets ORDER BY (name = 'default') DESC, name COLLATE NOCASE`,
   );
@@ -156,7 +167,7 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
         allows.set(r.rule_set_id, [...(allows.get(r.rule_set_id) ?? []), r.entry]);
       }
     }
-    const out = (sets.all() as unknown as (SetRow & { sensitivity?: string; label_mode?: string })[]).map(
+    const out = (sets.all() as unknown as (SetRow & { sensitivity?: string; label_mode?: string; mode?: string })[]).map(
       (row): RuleSetView => ({
         id: row.id,
         name: row.name,
@@ -169,6 +180,7 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
           | ""
           | "category"
           | "specific",
+        mode: row.mode === "shadow" ? "shadow" : "enforce",
         allowlist: allows.get(row.id) ?? [],
         rule_ids: row.all_rules !== 0 ? [] : (members.get(row.id) ?? []),
         clients: clients.get(row.id) ?? [],
@@ -182,6 +194,7 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
         all_rules: true,
         sensitivity: "balanced",
         label_mode: "",
+        mode: "enforce",
         allowlist: [],
         rule_ids: [],
         clients: [],
@@ -278,6 +291,7 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
     const clients = body.clients === undefined ? [] : validateClients(body.clients);
     const sensitivity = body.sensitivity === undefined ? "balanced" : validateSensitivity(body.sensitivity);
     const labelMode = body.label_mode === undefined ? "" : validateLabelMode(body.label_mode);
+    const mode = body.mode === undefined ? "enforce" : validateRuleSetMode(body.mode);
     const allowlist = body.allowlist === undefined ? [] : validateAllowlistEntries(body.allowlist);
 
     const { id, moved } = inTransaction(db, () => {
@@ -287,6 +301,15 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
       const created = Number(insertSet.run(name).lastInsertRowid);
       if (withSens) db.prepare("UPDATE rule_sets SET sensitivity = ? WHERE id = ?").run(sensitivity, created);
       if (withLabelMode) db.prepare("UPDATE rule_sets SET label_mode = ? WHERE id = ?").run(labelMode, created);
+      if (withMode) db.prepare("UPDATE rule_sets SET mode = ? WHERE id = ?").run(mode, created);
+      if (mode === "shadow" && hasTable(db, "audit_log")) {
+        db.prepare("INSERT INTO audit_log (user, action, object, detail) VALUES (?, ?, ?, ?)").run(
+          req.user?.username ?? "",
+          "rule_set.shadow",
+          name,
+          `rule_set_id=${created} mode=shadow`,
+        );
+      }
       setAllowlist(created, allowlist);
       setMembers(created, ruleIds);
       return { id: created, moved: setClients(created, false, clients) };
@@ -314,9 +337,15 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
     const clients = body.clients === undefined ? [] : validateClients(body.clients);
     const hasSens = Object.hasOwn(body, "sensitivity");
     const hasLabel = Object.hasOwn(body, "label_mode");
+    const hasMode = Object.hasOwn(body, "mode");
     const hasAllow = Object.hasOwn(body, "allowlist");
     const sensitivity = hasSens ? validateSensitivity(body.sensitivity) : undefined;
     const labelMode = hasLabel ? validateLabelMode(body.label_mode) : undefined;
+    const nextMode = hasMode ? validateRuleSetMode(body.mode) : undefined;
+    const curMode: "enforce" | "shadow" = row.mode === "shadow" ? "shadow" : "enforce";
+    if (nextMode === "enforce" && curMode === "shadow" && body.confirm !== true) {
+      throw badRequest("turning a rule set from shadow to enforce requires confirm: true");
+    }
     const allowlist = hasAllow ? validateAllowlistEntries(body.allowlist) : undefined;
 
     const moved = inTransaction(db, () => {
@@ -332,6 +361,18 @@ export function registerRuleSets(app: FastifyInstance, db: DatabaseSync): void {
       }
       if (withLabelMode && labelMode !== undefined) {
         db.prepare("UPDATE rule_sets SET label_mode = ? WHERE id = ?").run(labelMode, id);
+      }
+      if (withMode && nextMode !== undefined) {
+        db.prepare("UPDATE rule_sets SET mode = ? WHERE id = ?").run(nextMode, id);
+      }
+      if (nextMode !== undefined && nextMode !== curMode && hasTable(db, "audit_log")) {
+        const action = nextMode === "enforce" ? "rule_set.enforce" : "rule_set.shadow";
+        db.prepare("INSERT INTO audit_log (user, action, object, detail) VALUES (?, ?, ?, ?)").run(
+          req.user?.username ?? "",
+          action,
+          name,
+          `rule_set_id=${id} mode=${curMode}->${nextMode}`,
+        );
       }
       if (allowlist !== undefined) setAllowlist(id, allowlist);
       if (hasTable(db, "profiles")) {

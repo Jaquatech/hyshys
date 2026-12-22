@@ -73,10 +73,14 @@ export function DashboardPage() {
             <FlowPanel stats={data} hours={hours} ruleCount={rules.data?.loaded} />
           )}
           <div className="grid items-stretch gap-4 lg:grid-cols-12">
-            <HushedPanel byLabel={data.by_label} />
+            <HushedPanel
+              byLabel={data.by_label}
+              wouldHushByLabel={data.would_hush_by_label}
+              shadowEvents={data.shadow_events_window}
+            />
             <RequestsChart series={data.series} />
             <AttentionPanel items={attention} />
-            <ClientsPanel clients={data.by_client} />
+            <ClientsPanel clients={data.by_client} shadowClients={data.would_hush_by_client} />
           </div>
         </>
       )}

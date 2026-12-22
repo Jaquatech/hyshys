@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 
-	"hyshys/internal/rules"
 	"hyshys/internal/session"
 )
 
@@ -380,13 +379,13 @@ func walkJSON(dec *json.Decoder, buf *bytes.Buffer, tok json.Token, f func(strin
 func (s *scrubber) toolInput(text string, seg Segment) string {
 	before := s.hits
 	out, err := mapJSONStrings([]byte(text), func(v string) string {
-		return s.apply(v, seg, rules.Find(v, s.rules))
+		return s.apply(v, seg, s.find(v))
 	})
 	if err != nil {
 		s.hits = before
-		return s.apply(text, seg, rules.Find(text, s.rules))
+		return s.apply(text, seg, s.find(text))
 	}
-	if s.hits == before {
+	if s.shadow || s.hits == before {
 		return text
 	}
 	return string(out)

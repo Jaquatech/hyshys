@@ -38,19 +38,21 @@ type KeyRef struct {
 
 // state is one published snapshot. It is never modified after it is stored.
 type state struct {
-	all         []rules.Rule                // every enabled rule, in priority order
-	defaults    []rules.Rule                // rules of the default rule set
-	sets        map[int64][]rules.Rule      // rules per rule set id, shared compiled rules
-	clients     map[string]int64            // client name -> rule set id
-	names       map[int64]string            // rule set id -> name
-	keys        map[string]KeyRef           // SHA-256 hex of an active key -> its client
-	keyed       map[string]bool             // clients with at least one active database key
-	require     bool                        // the "Require API key" switch
-	routes      map[string]store.RelayRoute // enabled relay routes by id
-	upstreams   map[string]upstreamEntry    // all upstreams (enabled or disabled) by id
-	modelRoutes []store.ModelRouteRow       // enabled model routes in precedence order
-	errs        []string
-	version     int64
+	all           []rules.Rule                // every enabled rule, in priority order
+	defaults      []rules.Rule                // rules of the default rule set
+	defaultShadow bool                        // whether the default rule set is in shadow mode
+	sets          map[int64][]rules.Rule      // rules per rule set id, shared compiled rules
+	shadow        map[int64]bool              // rule set id -> mode == "shadow"
+	clients       map[string]int64            // client name -> rule set id
+	names         map[int64]string            // rule set id -> name
+	keys          map[string]KeyRef           // SHA-256 hex of an active key -> its client
+	keyed         map[string]bool             // clients with at least one active database key
+	require       bool                        // the "Require API key" switch
+	routes        map[string]store.RelayRoute // enabled relay routes by id
+	upstreams     map[string]upstreamEntry    // all upstreams (enabled or disabled) by id
+	modelRoutes   []store.ModelRouteRow       // enabled model routes in precedence order
+	errs          []string
+	version       int64
 }
 
 // Set holds the current compiled rules.
@@ -225,8 +227,10 @@ func (s *Set) refresh(force bool) (bool, error) {
 	allWrapped := rules.WithAllowlist(all, allow)
 
 	sets := make(map[int64][]rules.Rule, len(setRows))
+	shadow := make(map[int64]bool, len(setRows))
 	names := make(map[int64]string, len(setRows))
 	var defaults []rules.Rule
+	defaultShadow := false
 	haveDefault := false
 	for _, set := range setRows {
 		sens, ok := normalizeSensitivity(set.Sensitivity)
@@ -280,9 +284,11 @@ func (s *Set) refresh(force bool) (bool, error) {
 		}
 		picked = rules.WithAllowlist(picked, mergedAllow)
 		sets[set.ID] = picked
+		shadow[set.ID] = strings.EqualFold(set.Mode, "shadow")
 		names[set.ID] = set.Name
 		if set.Name == store.DefaultRuleSet {
 			defaults = picked
+			defaultShadow = shadow[set.ID]
 			haveDefault = true
 		}
 	}
@@ -293,19 +299,21 @@ func (s *Set) refresh(force bool) (bool, error) {
 	}
 
 	s.cur.Store(&state{
-		all:         allWrapped,
-		defaults:    defaults,
-		sets:        sets,
-		clients:     clients,
-		names:       names,
-		keys:        keys,
-		keyed:       keyed,
-		require:     require,
-		routes:      routes,
-		upstreams:   upstreams,
-		modelRoutes: modelRoutes,
-		errs:        msgs,
-		version:     version,
+		all:           allWrapped,
+		defaults:      defaults,
+		defaultShadow: defaultShadow,
+		sets:          sets,
+		shadow:        shadow,
+		clients:       clients,
+		names:         names,
+		keys:          keys,
+		keyed:         keyed,
+		require:       require,
+		routes:        routes,
+		upstreams:     upstreams,
+		modelRoutes:   modelRoutes,
+		errs:          msgs,
+		version:       version,
 	})
 	return true, nil
 }
@@ -340,6 +348,64 @@ func (s *Set) Rules() []rules.Rule {
 		return cur.defaults
 	}
 	return []rules.Rule{}
+}
+
+// Shadow reports whether the default rule set is in shadow mode.
+func (s *Set) Shadow() bool {
+	cur := s.cur.Load()
+	return cur != nil && cur.defaultShadow
+}
+
+// ShadowFor reports whether the rule set assigned to client (or default) is in shadow mode.
+func (s *Set) ShadowFor(client string) bool {
+	cur := s.cur.Load()
+	if cur == nil {
+		return false
+	}
+	if client != "" {
+		if id, ok := cur.clients[client]; ok {
+			if _, ok := cur.sets[id]; ok {
+				return cur.shadow[id]
+			}
+		}
+	}
+	return cur.defaultShadow
+}
+
+// ShadowForRoute reports whether the route's rule set (or default) is in shadow mode.
+func (s *Set) ShadowForRoute(rt store.RelayRoute) bool {
+	cur := s.cur.Load()
+	if cur == nil {
+		return false
+	}
+	if rt.RuleSetID != nil {
+		if _, ok := cur.sets[*rt.RuleSetID]; ok {
+			return cur.shadow[*rt.RuleSetID]
+		}
+	}
+	return cur.defaultShadow
+}
+
+// ShadowForRouteClient reports whether the rule set chosen for a route with use_client_set and a keyed client
+// (same precedence as RulesForRouteClient) is in shadow mode.
+func (s *Set) ShadowForRouteClient(rt store.RelayRoute, client string) bool {
+	cur := s.cur.Load()
+	if cur == nil {
+		return false
+	}
+	if client != "" {
+		if id, ok := cur.clients[client]; ok {
+			if _, ok := cur.sets[id]; ok {
+				return cur.shadow[id]
+			}
+		}
+	}
+	if rt.RuleSetID != nil {
+		if _, ok := cur.sets[*rt.RuleSetID]; ok {
+			return cur.shadow[*rt.RuleSetID]
+		}
+	}
+	return cur.defaultShadow
 }
 
 // RulesFor returns the rules for one client: its assigned rule set when it has one and the set exists,

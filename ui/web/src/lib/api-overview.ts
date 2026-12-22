@@ -24,6 +24,23 @@ export interface LabelStat {
   hits: number;
 }
 
+export interface ShadowClientStat {
+  client: string;
+  shadow_requests: number;
+  would_hush: number;
+}
+
+export interface ShadowSummary {
+  window_hours: number;
+  events: number;
+  hushed: number;
+  would_hush: number;
+  by_rule: { rule_name: string; label: string; would_hush: number; events: number; context_rejected: number }[];
+  by_client: { client: string; rule_set: string; events: number; would_hush: number }[];
+  context_rejected: { rule_name: string; rejected: number; events: number }[];
+  top_rules: { rule_name: string; label: string; would_hush: number; events: number }[];
+}
+
 // Totals of the window before the one asked for (same length, directly before it).
 export interface PreviousTotals {
   events: number;
@@ -36,6 +53,11 @@ export interface OverviewStats extends DashboardStats {
   by_client: ClientStat[];
   by_upstream: UpstreamStat[];
   by_label: LabelStat[];
+  shadow_events_window?: number;
+  would_hush_total?: number;
+  would_hush_window?: number;
+  would_hush_by_label?: LabelStat[];
+  would_hush_by_client?: ShadowClientStat[];
   previous: PreviousTotals;
   // Rule build errors reported by the proxy; 0 when it does not answer.
   rule_errors: number;
@@ -51,6 +73,11 @@ export function withOverviewDefaults(raw: Partial<OverviewStats> & DashboardStat
     by_client: raw.by_client ?? [],
     by_upstream: raw.by_upstream ?? [],
     by_label: raw.by_label ?? [],
+    shadow_events_window: raw.shadow_events_window ?? 0,
+    would_hush_total: raw.would_hush_total ?? 0,
+    would_hush_window: raw.would_hush_window ?? 0,
+    would_hush_by_label: raw.would_hush_by_label ?? [],
+    would_hush_by_client: raw.would_hush_by_client ?? [],
     previous: {
       events: raw.previous?.events ?? 0,
       hits: raw.previous?.hits ?? 0,
@@ -63,3 +90,6 @@ export function withOverviewDefaults(raw: Partial<OverviewStats> & DashboardStat
 
 export const getOverviewStats = (hours: number) =>
   api<OverviewStats>("GET", `/stats?hours=${hours}`).then(withOverviewDefaults);
+
+export const getShadowSummary = (hours = 24) =>
+  api<ShadowSummary>("GET", `/shadow/summary?hours=${hours}`);

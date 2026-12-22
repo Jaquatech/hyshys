@@ -28,7 +28,7 @@ func (s *scrubber) escapedArguments(text string, seg Segment) string {
 	t2, protected, changed := s.cleanEscapedStrings(t1, seg)
 
 	var kept []rules.Match
-	for _, m := range rules.Find(t2, s.rules) {
+	for _, m := range s.find(t2) {
 		if overlapsAny(m, protected) {
 			continue
 		}
@@ -40,6 +40,10 @@ func (s *scrubber) escapedArguments(text string, seg Segment) string {
 			}
 		}
 		kept = append(kept, m)
+	}
+	if s.shadow {
+		s.countOnly(kept)
+		return text
 	}
 	if len(kept) == 0 && !changed {
 		return text
@@ -90,8 +94,13 @@ func (s *scrubber) cleanEscapedStrings(text string, seg Segment) (string, [][2]i
 		if json.Unmarshal([]byte(lit), &decoded) != nil {
 			continue
 		}
-		matches := rules.Find(decoded, s.rules)
+		matches := s.find(decoded)
 		if len(matches) == 0 {
+			continue
+		}
+		if s.shadow {
+			s.countOnly(matches)
+			protected = append(protected, [2]int{start, j + 1})
 			continue
 		}
 		enc, err := encodeJSON(applyMatches(decoded, matches, s.sess))

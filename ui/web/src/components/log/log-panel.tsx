@@ -86,10 +86,25 @@ export function LogPanel({ row, onClose, className }: LogPanelProps) {
         <Field term="Error">{errorText(row)}</Field>
         <Field term="Duration">{row.duration_ms === null ? "—" : `${row.duration_ms} ms`}</Field>
         <Field term="Mode">
-          <Badge variant="outline" title={modeText(row)}>
-            {modeBadge(row)}
-          </Badge>{" "}
-          <span className="text-text-3">{modeText(row)}</span>
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <Badge variant="outline" title={modeText(row)}>
+              {modeBadge(row)}
+            </Badge>{" "}
+            {row.shadow && (
+              <>
+                <Badge
+                  variant="outline"
+                  className="border-warning/40 bg-warning/10 text-warning"
+                  title="Shadow mode: rules evaluated, original request forwarded unchanged"
+                >
+                  Shadow
+                </Badge>{" "}
+              </>
+            )}
+            <span className="text-text-3">
+              {row.shadow ? "Shadow: reports only, request forwarded unchanged" : modeText(row)}
+            </span>
+          </span>
         </Field>
         {row.mode === "relay" && <Field term="Route">{row.route_id ?? row.model ?? "—"}</Field>}
         <Field term="Rule set">{row.rule_set ?? "—"}</Field>
@@ -98,8 +113,13 @@ export function LogPanel({ row, onClose, className }: LogPanelProps) {
         </Field>
       </dl>
 
-      <section aria-label="Hushed in this request" className="flex flex-col gap-2">
-        <h3 className="text-[13.5px] font-semibold">Hushed in this request</h3>
+      <section
+        aria-label={row.shadow ? "Would hush in this request (shadow)" : "Hushed in this request"}
+        className="flex flex-col gap-2"
+      >
+        <h3 className="text-[13.5px] font-semibold">
+          {row.shadow ? "Would hush in this request (shadow)" : "Hushed in this request"}
+        </h3>
         {tokens.length === 0 ? (
           <p className="text-[12.5px] text-text-3">Nothing matched. The prompt went out unchanged.</p>
         ) : (

@@ -15,6 +15,7 @@ type RuleSetRow struct {
 	AllRules    bool
 	Sensitivity string // "strict", "balanced" (default), or "quiet"
 	LabelMode   string // "", "category", or "specific"
+	Mode        string // "enforce" (default) or "shadow"
 	RuleIDs     []int64
 	Allowlist   []string
 }
@@ -34,7 +35,7 @@ func seedDefaultRuleSet(conn *sql.DB) error {
 
 // ListRuleSets returns all rule sets in id order, each with its member rule ids and allowlist entries.
 func (s *Store) ListRuleSets() ([]RuleSetRow, error) {
-	rows, err := s.db.Query(`SELECT id, name, all_rules, sensitivity, label_mode FROM rule_sets ORDER BY id`)
+	rows, err := s.db.Query(`SELECT id, name, all_rules, sensitivity, label_mode, mode FROM rule_sets ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: list rule sets: %w", err)
 	}
@@ -43,13 +44,16 @@ func (s *Store) ListRuleSets() ([]RuleSetRow, error) {
 	for rows.Next() {
 		var r RuleSetRow
 		var all int
-		if err := rows.Scan(&r.ID, &r.Name, &all, &r.Sensitivity, &r.LabelMode); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &all, &r.Sensitivity, &r.LabelMode, &r.Mode); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("store: scan rule set: %w", err)
 		}
 		r.AllRules = all != 0
 		if r.Sensitivity == "" {
 			r.Sensitivity = "balanced"
+		}
+		if r.Mode == "" {
+			r.Mode = "enforce"
 		}
 		index[r.ID] = len(out)
 		out = append(out, r)

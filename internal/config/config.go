@@ -37,6 +37,8 @@ type Config struct {
 	RelayAddr string
 	// MasterKey (HYSHYS_MASTER_KEY) is the 32-byte AES-256-GCM key used to decrypt upstream API keys stored in SQLite.
 	MasterKey []byte
+	// ShadowAll (HYSHYS_SHADOW_ALL) forces shadow mode for every client and rule set (emergency switch).
+	ShadowAll bool
 }
 
 // errAllowedHosts never echoes the variable's value.
@@ -110,6 +112,15 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("HYSHYS_ON_RULE_ERROR must be warn or block")
 	}
 
+	shadowAll := false
+	switch strings.ToLower(strings.TrimSpace(getenv("HYSHYS_SHADOW_ALL"))) {
+	case "", "off", "false", "0":
+	case "on", "true", "1":
+		shadowAll = true
+	default:
+		return Config{}, errors.New("HYSHYS_SHADOW_ALL must be on or off")
+	}
+
 	clientKeys, err := parseClientKeys(getenv("HYSHYS_CLIENT_KEYS"))
 	if err != nil {
 		return Config{}, err
@@ -140,6 +151,7 @@ func Load(getenv func(string) string) (Config, error) {
 		EventRetention:  time.Duration(days) * 24 * time.Hour,
 		PlaceholderHint: hint,
 		OnRuleError:     onRuleError,
+		ShadowAll:       shadowAll,
 		PackDir:         strings.TrimSpace(getenv("HYSHYS_PACK_DIR")),
 		RelayAddr:       relayAddr,
 		ClientKeys:      clientKeys,

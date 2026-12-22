@@ -17,6 +17,7 @@ interface EventRow {
   mode: string;
   route_id: string | null;
   rule_set: string | null;
+  shadow: boolean;
   hit_rules?: HitRule[];
 }
 
@@ -67,7 +68,7 @@ export function likeEscape(text: string): string {
 
 // The filters shared by the event list and the histogram: client, model, session, upstream, status, errors and
 // the text search. Paging and the time range are added by each route. Values are bound parameters.
-function eventFilters(query: unknown, hasErrorDetail: boolean): SqlWhere {
+function eventFilters(query: unknown, hasErrorDetail: boolean, hasShadow: boolean): SqlWhere {
   const where = new SqlWhere();
   const client = readString(query, "client");
   if (client !== undefined) where.add("client = ?", client);
@@ -89,6 +90,14 @@ function eventFilters(query: unknown, hasErrorDetail: boolean): SqlWhere {
     where.add(`(${clauses.join(" OR ")})`);
   }
   if (readFlag(query, "errors")) where.add("error IS NOT NULL");
+  const shadowParam = readString(query, "shadow", 1);
+  if (shadowParam !== undefined) {
+    if (shadowParam !== "0" && shadowParam !== "1") {
+      throw badRequest("shadow must be 0 or 1");
+    }
+    if (hasShadow) where.add("shadow = ?", Number(shadowParam));
+    else if (shadowParam === "1") where.add("1 = 0");
+  }
   const q = readString(query, "q", SEARCH_MAX);
   if (q !== undefined) {
     // error_detail is missing on databases from an older proxy; the search then covers the other columns.
@@ -111,11 +120,12 @@ export function registerEvents(app: FastifyInstance, db: DatabaseSync): void {
   );
   // The same for mode, route_id and rule_set: an old file reads as llm, NULL, NULL.
   const columnNames = (db.prepare("PRAGMA table_info(events)").all() as { name: string }[]).map((c) => c.name);
+  const hasShadow = columnNames.includes("shadow");
   const optional = (name: string, fallback: string): string =>
     columnNames.includes(name) ? name : `${fallback} AS ${name}`;
   const cols =
     "id, session_id, ts, client, model, hits, status, duration_ms, upstream, error, " +
-    `${optional("error_detail", "NULL")}, ${optional("mode", "'llm'")}, ${optional("route_id", "NULL")}, ${optional("rule_set", "NULL")}`;
+    `${optional("error_detail", "NULL")}, ${optional("mode", "'llm'")}, ${optional("route_id", "NULL")}, ${optional("rule_set", "NULL")}, ${optional("shadow", "0")}`;
   // One query per page: the rule hits of every event id in the JSON array.
   const hitRules = db.prepare(
     "SELECT event_id, rule_name, label, hits FROM event_rules WHERE event_id IN (SELECT value FROM json_each(?)) " +
@@ -125,7 +135,7 @@ export function registerEvents(app: FastifyInstance, db: DatabaseSync): void {
   app.get("/api/events", async (req) => {
     const q = req.query;
     const { limit, before } = readPaging(q);
-    const where = eventFilters(q, hasErrorDetail);
+    const where = eventFilters(q, hasErrorDetail, hasShadow);
     const since = readTime(q, "since");
     if (since !== undefined) where.add("ts >= ?", since);
     // `until` is exclusive: an event at exactly that second is not included.
@@ -147,7 +157,10 @@ export function registerEvents(app: FastifyInstance, db: DatabaseSync): void {
         byEvent.set(hit.event_id, list);
       }
     }
-    for (const row of page.items) row.hit_rules = byEvent.get(row.id) ?? [];
+    for (const row of page.items) {
+      row.shadow = Number(row.shadow) !== 0;
+      row.hit_rules = byEvent.get(row.id) ?? [];
+    }
     return page;
   });
 
@@ -177,7 +190,7 @@ export function registerEvents(app: FastifyInstance, db: DatabaseSync): void {
 
     const counts = new Map<string, Record<HistogramClass, number>>();
     if (starts.length > 0) {
-      const where = eventFilters(q, hasErrorDetail);
+      const where = eventFilters(q, hasErrorDetail, hasShadow);
       where.add("ts >= ?", sqlTime(since));
       where.add("ts < ?", sqlTime(until));
       const rows = db

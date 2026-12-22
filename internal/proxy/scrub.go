@@ -42,6 +42,7 @@ type chatRequest struct {
 	fields   map[string]json.RawMessage
 	messages []map[string]json.RawMessage
 	raw      json.RawMessage // the messages array as received
+	rawBody  []byte          // the entire request body as received (forwarded unchanged in shadow mode)
 	model    string
 	stream   bool
 }
@@ -96,7 +97,7 @@ func parseChat(w http.ResponseWriter, r *http.Request, defaultStream bool) (*cha
 		}
 	}
 
-	req := &chatRequest{fields: fields, messages: messages, raw: raw, stream: defaultStream}
+	req := &chatRequest{fields: fields, messages: messages, raw: raw, rawBody: body, stream: defaultStream}
 	_ = json.Unmarshal(fields["model"], &req.model) // missing or non-string: stays empty
 	var stream *bool
 	if json.Unmarshal(fields["stream"], &stream) == nil && stream != nil {
@@ -120,16 +121,53 @@ type matchRecord struct {
 }
 
 // scrubber anonymizes the texts of one request and collects what it found.
+// In shadow mode it only counts matches and context-rejected candidates without modifying text or touching a session.
 type scrubber struct {
-	rules   []rules.Rule
-	sess    *session.Session
-	hits    int                      // total matches
-	perRule map[string]store.RuleHit // matches per rule name
-	records []matchRecord            // debug payload only; the live path never stores them
+	rules    []rules.Rule
+	sess     *session.Session
+	shadow   bool
+	hits     int                      // total matches
+	perRule  map[string]store.RuleHit // matches per rule name
+	rejected map[string]int           // shadow mode: context-rejected candidate counts per rule name
+	records  []matchRecord            // debug payload only; the live path never stores them
 }
 
 func newScrubber(rs []rules.Rule, sess *session.Session) *scrubber {
 	return &scrubber{rules: rs, sess: sess, perRule: make(map[string]store.RuleHit), records: make([]matchRecord, 0)}
+}
+
+func newShadowScrubber(rs []rules.Rule) *scrubber {
+	return &scrubber{
+		rules:    rs,
+		shadow:   true,
+		perRule:  make(map[string]store.RuleHit),
+		rejected: make(map[string]int),
+	}
+}
+
+// find runs the detector rules on text. In shadow mode it also records per-rule context-rejected counts.
+func (s *scrubber) find(text string) []rules.Match {
+	if !s.shadow {
+		return rules.Find(text, s.rules)
+	}
+	matches, stats := rules.FindDetailed(text, s.rules)
+	for _, st := range stats {
+		if st.ContextRejected > 0 {
+			s.rejected[st.Name] += st.ContextRejected
+		}
+	}
+	return matches
+}
+
+// countOnly records match counts per rule without creating placeholders or debug records.
+func (s *scrubber) countOnly(matches []rules.Match) {
+	s.hits += len(matches)
+	for _, m := range matches {
+		h := s.perRule[m.Rule]
+		h.Name, h.Label = m.Rule, m.Label
+		h.Hits++
+		s.perRule[m.Rule] = h
+	}
 }
 
 // ruleHits returns the hits per rule, sorted by rule name.
@@ -228,11 +266,16 @@ func (s *scrubber) field(text string, seg Segment) string {
 	if isArgumentsField(seg.Field) && strings.Contains(text, `\`) && json.Valid([]byte(text)) {
 		return s.escapedArguments(text, seg)
 	}
-	return s.apply(text, seg, rules.Find(text, s.rules))
+	return s.apply(text, seg, s.find(text))
 }
 
 // apply replaces the matches in text with placeholders and records them.
+// In shadow mode it only counts matches and returns text unchanged.
 func (s *scrubber) apply(text string, seg Segment, matches []rules.Match) string {
+	if s.shadow {
+		s.countOnly(matches)
+		return text
+	}
 	out := text
 	if len(matches) > 0 {
 		if seg.Field == FieldName {

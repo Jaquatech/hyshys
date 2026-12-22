@@ -290,6 +290,7 @@ export type TrafficEvent = LogEvent & {
   mode?: string | null;
   route_id?: string | null; // relay events: the route
   rule_set?: string | null;
+  shadow?: boolean;
 };
 
 // "AI" for llm, "Relay" for relay. A row without a mode is an llm row (the proxy writes llm for all chat events).

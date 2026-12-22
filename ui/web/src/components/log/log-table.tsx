@@ -101,7 +101,18 @@ export function LogTable({ rows, selectedId, onOpen, grouped }: LogTableProps) {
                     {row.duration_ms === null ? "—" : `${row.duration_ms} ms`}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{modeBadge(row)}</Badge>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Badge variant="outline">{modeBadge(row)}</Badge>
+                      {row.shadow && (
+                        <Badge
+                          variant="outline"
+                          className="border-warning/40 bg-warning/10 text-warning"
+                          title="Shadow mode: rules evaluated, original request forwarded unchanged"
+                        >
+                          Shadow
+                        </Badge>
+                      )}
+                    </span>
                   </TableCell>
                   <TableCell className="min-w-[10rem] max-w-[18rem]">
                     {row.error === null ? (
