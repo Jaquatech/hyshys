@@ -17,6 +17,7 @@ interface RuleRow {
   display_name: string | null; // pack rule: list name from the spec; '' or NULL when none
   title: string | null; // pack rule: the spec's English title
   category: string | null; // pack rule: the spec's category (NATIONAL_ID, VAT ...)
+  confidence: string | null; // pack rule: high, medium, or low
   stage: string; // "pre" or "post"
 }
 
@@ -37,6 +38,7 @@ const toRule = (r: RuleRow) => ({
   display_name: r.display_name || null,
   title: r.title || null,
   category: r.category || null,
+  confidence: r.confidence || null,
   stage: r.stage === "post" ? "post" : "pre",
 });
 

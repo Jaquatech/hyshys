@@ -102,10 +102,14 @@ type testResponse struct {
 
 // builtinRule describes one built-in detector for GET /rules/builtin.
 type builtinRule struct {
-	Name      string `json:"name"`
-	Label     string `json:"label"`
-	Pattern   string `json:"pattern"`
-	Validated bool   `json:"validated"` // the rule has a Keep check
+	Name       string `json:"name"`
+	Label      string `json:"label"`
+	Pattern    string `json:"pattern"`
+	Validated  bool   `json:"validated"` // the rule has a Keep check
+	Pack       string `json:"pack,omitempty"`
+	Country    string `json:"country,omitempty"`
+	Category   string `json:"category,omitempty"`
+	Confidence string `json:"confidence,omitempty"`
 }
 
 // rulesBuiltin answers GET /rules/builtin with the built-in detectors in priority order.
@@ -116,12 +120,18 @@ func (h *handler) rulesBuiltin(w http.ResponseWriter, r *http.Request) {
 		if rule.Desc != "" {
 			pattern = rule.Desc // a word-list rule: its regex holds the whole name list
 		}
-		list = append(list, builtinRule{
+		br := builtinRule{
 			Name:      rule.Name,
 			Label:     rule.Label,
 			Pattern:   pattern,
 			Validated: rule.Keep != nil,
-		})
+		}
+		if rule.Spec != nil {
+			br.Country = rule.Spec.Country
+			br.Category = rule.Spec.Category
+			br.Confidence = rule.Spec.Confidence
+		}
+		list = append(list, br)
 	}
 	body, err := encodeJSON(list)
 	if err != nil {

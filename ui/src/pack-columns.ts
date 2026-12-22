@@ -23,7 +23,7 @@ export function ruleColumns(db: DatabaseSync): { select: string; from: string } 
   const have = ruleTableColumns(db);
   const extra = (col: string) => (have.has(col) ? `r.${col} AS ${col}` : `NULL AS ${col}`);
   const stage = have.has("stage") ? "r.stage AS stage" : "'pre' AS stage";
-  const tail = `, ${extra("display_name")}, ${extra("title")}, ${extra("category")}, ${stage}`;
+  const tail = `, ${extra("display_name")}, ${extra("title")}, ${extra("category")}, ${extra("confidence")}, ${stage}`;
   if (have.has("pack_id")) {
     return {
       select:

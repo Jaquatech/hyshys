@@ -26,7 +26,10 @@ func Apply(st *store.Store, prof Profile, actor string, force bool) (store.Profi
 	if err != nil {
 		return store.ProfileRow{}, Resolution{}, err
 	}
-	parents := make(map[string]Profile, len(saved))
+	parents := make(map[string]Profile, len(saved)+len(packs))
+	for _, tpl := range Templates(packs) {
+		parents[tpl.Name] = tpl
+	}
 	for _, row := range saved {
 		var p Profile
 		if err := json.Unmarshal([]byte(row.JSON), &p); err == nil {
