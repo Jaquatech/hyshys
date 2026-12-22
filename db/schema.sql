@@ -56,7 +56,8 @@ CREATE TABLE IF NOT EXISTS events (
   error_detail TEXT,  -- NULL when none; short reason, at most 200 characters, metadata only (never request or reply content)
   mode       TEXT NOT NULL DEFAULT 'llm', -- which listener kind handled the request: llm (chat proxy) or relay (future)
   route_id   TEXT,    -- NULL for llm events; the route of a relay event (future)
-  rule_set   TEXT     -- name of the rule set applied to the request; NULL when unknown (old rows, refusals before scrubbing)
+  rule_set   TEXT,    -- name of the rule set applied to the request; NULL when unknown (old rows, refusals before scrubbing)
+  shadow     INTEGER NOT NULL DEFAULT 0 -- 1: evaluated in shadow mode (counts only, request forwarded unchanged)
 );
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
 
@@ -69,6 +70,15 @@ CREATE TABLE IF NOT EXISTS event_rules (
   PRIMARY KEY (event_id, rule_name)
 );
 CREATE INDEX IF NOT EXISTS idx_event_rules_name ON event_rules(rule_name);
+
+-- Per-rule context-rejected candidate counts for shadow-mode events (eu06). Counts only, never values.
+CREATE TABLE IF NOT EXISTS shadow_rejections (
+  event_id  INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  rule_name TEXT NOT NULL,
+  rejected  INTEGER NOT NULL,
+  PRIMARY KEY (event_id, rule_name)
+);
+CREATE INDEX IF NOT EXISTS idx_shadow_rejections_rule ON shadow_rejections(rule_name);
 
 -- Debug dry-runs. Holds prompt text, so it is purged by retention (HYSHYS_DEBUG_RETENTION_HOURS).
 -- Never store request headers or API keys here: payload and match data only.
@@ -92,6 +102,7 @@ CREATE TABLE IF NOT EXISTS rule_sets (
   all_rules   INTEGER NOT NULL DEFAULT 0,
   sensitivity TEXT NOT NULL DEFAULT 'balanced', -- strict, balanced (default), or quiet
   label_mode  TEXT NOT NULL DEFAULT '',         -- '', 'category', or 'specific'
+  mode        TEXT NOT NULL DEFAULT 'enforce' CHECK (mode IN ('enforce','shadow')),
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -243,32 +254,3 @@ CREATE TABLE IF NOT EXISTS model_routes (
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
--- Per-rule-set allowlist entries (eu05a2). Applied in addition to the global settings allowlist.
-CREATE TABLE IF NOT EXISTS rule_set_allowlist (
-  rule_set_id INTEGER NOT NULL REFERENCES rule_sets(id) ON DELETE CASCADE,
-  entry       TEXT NOT NULL,
-  PRIMARY KEY (rule_set_id, entry)
-);
-
--- Profiles (eu05a2): declarative country/domain/sensitivity policies that resolve into ordinary rule sets.
-CREATE TABLE IF NOT EXISTS profiles (
-  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-  name                TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  json                TEXT NOT NULL,
-  applied_rule_set_id INTEGER REFERENCES rule_sets(id) ON DELETE SET NULL,
-  modified            INTEGER NOT NULL DEFAULT 0,
-  created_at          TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
--- Configuration audit log (eu05a2): metadata only, never prompt text or secrets.
-CREATE TABLE IF NOT EXISTS audit_log (
-  id     INTEGER PRIMARY KEY AUTOINCREMENT,
-  at     TEXT NOT NULL DEFAULT (datetime('now')),
-  user   TEXT NOT NULL DEFAULT '',
-  action TEXT NOT NULL,
-  object TEXT NOT NULL DEFAULT '',
-  detail TEXT NOT NULL DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS idx_audit_log_at ON audit_log(at);

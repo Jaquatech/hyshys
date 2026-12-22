@@ -26,6 +26,7 @@ type ResolvedUpstream struct {
 	QueueTimeout  time.Duration
 	Rules         []rules.Rule
 	RuleSetName   string
+	Shadow        bool
 	HasRuleSet    bool
 }
 
@@ -174,6 +175,7 @@ func (s *Set) ResolveModel(model, client string) ResolvedUpstream {
 			res.HasRuleSet = true
 			res.Rules = picked
 			res.RuleSetName = cur.names[*matched.RuleSetID]
+			res.Shadow = cur.shadow[*matched.RuleSetID]
 			return res
 		}
 	}
@@ -182,11 +184,13 @@ func (s *Set) ResolveModel(model, client string) ResolvedUpstream {
 			if picked, ok := cur.sets[id]; ok {
 				res.Rules = picked
 				res.RuleSetName = cur.names[id]
+				res.Shadow = cur.shadow[id]
 				return res
 			}
 		}
 	}
 	res.Rules = cur.defaults
 	res.RuleSetName = store.DefaultRuleSet
+	res.Shadow = cur.defaultShadow
 	return res
 }

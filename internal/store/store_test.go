@@ -193,3 +193,74 @@ func TestClosedStoreReturnsError(t *testing.T) {
 		t.Error("LogDebug after Close: want error, got nil")
 	}
 }
+
+func TestShadowEventAndMigration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	raw := rawDB(t, path)
+	// Minimal pre-eu06 schema without events.shadow or rule_sets.mode.
+	_, err := raw.Exec(`
+		CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, ts TEXT NOT NULL DEFAULT (datetime('now')), client TEXT, model TEXT, hits INTEGER NOT NULL DEFAULT 0, status INTEGER, duration_ms INTEGER);
+		CREATE TABLE rule_sets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, all_rules INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+		INSERT INTO rule_sets (name, all_rules) VALUES ('legacy', 0);
+	`)
+	if err != nil {
+		t.Fatalf("seed old db: %v", err)
+	}
+	raw.Close()
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open migrated db: %v", err)
+	}
+	defer s.Close()
+
+	sets, err := s.ListRuleSets()
+	if err != nil {
+		t.Fatalf("ListRuleSets: %v", err)
+	}
+	if len(sets) < 2 || sets[0].Mode != "enforce" {
+		t.Fatalf("migrated rule sets = %+v, want legacy with mode enforce", sets)
+	}
+
+	ts := time.Now().UTC().Add(-48 * time.Hour)
+	if err := s.LogEvent(Event{
+		TS:              ts,
+		Client:          "pilot",
+		Model:           "gpt-4o",
+		Hits:            2,
+		Status:          200,
+		Shadow:          true,
+		RuleHits:        []RuleHit{{Name: "email", Label: "EMAIL", Hits: 2}},
+		ContextRejected: map[string]int{"fr.nir": 3, "zero": 0},
+	}); err != nil {
+		t.Fatalf("LogEvent shadow: %v", err)
+	}
+
+	db := rawDB(t, path)
+	var shadow int
+	if err := db.QueryRow(`SELECT shadow FROM events WHERE client = 'pilot'`).Scan(&shadow); err != nil {
+		t.Fatal(err)
+	}
+	if shadow != 1 {
+		t.Fatalf("shadow = %d, want 1", shadow)
+	}
+	var rejRule string
+	var rejCount int
+	if err := db.QueryRow(`SELECT rule_name, rejected FROM shadow_rejections`).Scan(&rejRule, &rejCount); err != nil {
+		t.Fatal(err)
+	}
+	if rejRule != "fr.nir" || rejCount != 3 {
+		t.Fatalf("shadow_rejections = (%q, %d), want (fr.nir, 3)", rejRule, rejCount)
+	}
+
+	if _, err := s.PurgeEvents(time.Now().UTC().Add(-24 * time.Hour)); err != nil {
+		t.Fatalf("PurgeEvents: %v", err)
+	}
+	var left int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM shadow_rejections`).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != 0 {
+		t.Fatalf("shadow_rejections after purge = %d, want 0", left)
+	}
+}

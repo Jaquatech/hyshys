@@ -5,6 +5,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -84,20 +85,22 @@ func (s *Store) Close() error {
 
 // Event is one proxied request. It holds metadata only: no prompt text, headers or keys.
 type Event struct {
-	TS          time.Time // when the request happened; zero value means now (UTC)
-	SessionID   string    // may be empty
-	Client      string
-	Model       string
-	Hits        int
-	Status      int
-	DurationMS  int64
-	Upstream    string    // host of the upstream; empty -> NULL
-	Error       string    // empty -> NULL (ok), else upstream_unreachable, upstream_timeout, upstream_4xx, upstream_5xx, rejected or not_implemented
-	ErrorDetail string    // empty -> NULL; a short reason, cut by TruncateDetail when stored
-	RuleHits    []RuleHit // hits per rule; stored in event_rules
-	Mode        string    // "llm" (default when empty) or "relay"
-	RouteID     string    // relay route id; empty -> NULL
-	RuleSet     string    // name of the rule set applied; empty -> NULL
+	TS              time.Time // when the request happened; zero value means now (UTC)
+	SessionID       string    // may be empty
+	Client          string
+	Model           string
+	Hits            int
+	Status          int
+	DurationMS      int64
+	Upstream        string         // host of the upstream; empty -> NULL
+	Error           string         // empty -> NULL (ok), else upstream_unreachable, upstream_timeout, upstream_4xx, upstream_5xx, rejected or not_implemented
+	ErrorDetail     string         // empty -> NULL; a short reason, cut by TruncateDetail when stored
+	RuleHits        []RuleHit      // hits per rule; stored in event_rules
+	Mode            string         // "llm" (default when empty) or "relay"
+	RouteID         string         // relay route id; empty -> NULL
+	RuleSet         string         // name of the rule set applied; empty -> NULL
+	Shadow          bool           // true when evaluated in shadow mode (counts only, request unchanged)
+	ContextRejected map[string]int // shadow mode only: per-rule context-rejected candidate counts
 }
 
 // MaxDetailRunes is the longest stored error detail, in characters.
@@ -177,10 +180,14 @@ func insertEvent(tx *sql.Tx, e Event) error {
 	if mode == "" {
 		mode = "llm"
 	}
+	shadow := 0
+	if e.Shadow {
+		shadow = 1
+	}
 	res, err := tx.Exec(
-		`INSERT INTO events(ts, session_id, client, model, hits, status, duration_ms, upstream, error, error_detail, mode, route_id, rule_set) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO events(ts, session_id, client, model, hits, status, duration_ms, upstream, error, error_detail, mode, route_id, rule_set, shadow) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		ts.UTC().Format(timeLayout), sessionID, e.Client, e.Model, e.Hits, e.Status, e.DurationMS, nullIfEmpty(e.Upstream), nullIfEmpty(e.Error),
-		nullIfEmpty(TruncateDetail(e.ErrorDetail)), mode, nullIfEmpty(e.RouteID), nullIfEmpty(e.RuleSet),
+		nullIfEmpty(TruncateDetail(e.ErrorDetail)), mode, nullIfEmpty(e.RouteID), nullIfEmpty(e.RuleSet), shadow,
 	)
 	if err != nil {
 		return fmt.Errorf("store: insert event: %w", err)
@@ -195,6 +202,23 @@ func insertEvent(tx *sql.Tx, e Event) error {
 			eventID, rh.Name, rh.Label, rh.Hits,
 		); err != nil {
 			return fmt.Errorf("store: insert rule hits: %w", err)
+		}
+	}
+	if e.Shadow && len(e.ContextRejected) > 0 {
+		names := make([]string, 0, len(e.ContextRejected))
+		for name, count := range e.ContextRejected {
+			if count > 0 {
+				names = append(names, name)
+			}
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if _, err := tx.Exec(
+				`INSERT INTO shadow_rejections(event_id, rule_name, rejected) VALUES (?,?,?)`,
+				eventID, name, e.ContextRejected[name],
+			); err != nil {
+				return fmt.Errorf("store: insert shadow rejections: %w", err)
+			}
 		}
 	}
 	return nil

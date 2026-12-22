@@ -336,3 +336,21 @@ func TestLoadMasterKey(t *testing.T) {
 		t.Fatalf("error echoed HYSHYS_MASTER_KEY value: %v", err)
 	}
 }
+
+func TestLoadShadowAll(t *testing.T) {
+	for _, v := range []string{"", "0", "off", "false", "OFF"} {
+		cfg, err := Load(envFrom(map[string]string{"HYSHYS_SHADOW_ALL": v}))
+		if err != nil || cfg.ShadowAll {
+			t.Fatalf("HYSHYS_SHADOW_ALL=%q: got ShadowAll=%v err=%v, want false", v, cfg.ShadowAll, err)
+		}
+	}
+	for _, v := range []string{"1", "on", "true", "TRUE"} {
+		cfg, err := Load(envFrom(map[string]string{"HYSHYS_SHADOW_ALL": v}))
+		if err != nil || !cfg.ShadowAll {
+			t.Fatalf("HYSHYS_SHADOW_ALL=%q: got ShadowAll=%v err=%v, want true", v, cfg.ShadowAll, err)
+		}
+	}
+	if _, err := Load(envFrom(map[string]string{"HYSHYS_SHADOW_ALL": "maybe"})); err == nil {
+		t.Fatal("expected error for invalid HYSHYS_SHADOW_ALL")
+	}
+}

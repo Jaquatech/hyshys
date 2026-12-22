@@ -9,6 +9,10 @@ export interface RuleSet {
   id: number | null;
   name: string;
   all_rules: boolean;
+  sensitivity?: "strict" | "balanced" | "quiet";
+  label_mode?: "" | "category" | "specific";
+  mode?: "enforce" | "shadow";
+  allowlist?: string[];
   rule_ids: number[];
   clients: string[];
   created_at: string | null;
@@ -24,6 +28,11 @@ export interface RuleSetWrite {
   name?: string;
   rule_ids?: number[];
   clients: string[];
+  sensitivity?: "strict" | "balanced" | "quiet";
+  label_mode?: "" | "category" | "specific";
+  mode?: "enforce" | "shadow";
+  confirm?: boolean;
+  allowlist?: string[];
 }
 
 export type RuleSetSaved = RuleSet & { moved: MovedClient[] };

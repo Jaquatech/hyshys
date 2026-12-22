@@ -115,7 +115,45 @@ func (h *handler) streamChat(w http.ResponseWriter, r *http.Request, wr wire, wh
 	if contentType == "" {
 		contentType = "text/event-stream"
 	}
+	if sess == nil {
+		return relayStreamPassthrough(w, resp, contentType, r.Context(), iw)
+	}
 	return relayEvents(w, resp, wr.events(w, sess), contentType, r.Context(), iw)
+}
+
+// relayStreamPassthrough copies a 2xx stream byte-for-byte without parsing or restoring placeholders (shadow mode).
+func relayStreamPassthrough(w http.ResponseWriter, resp *http.Response, fallbackCT string, client context.Context, iw *idleWatch) (int, string, string) {
+	defer resp.Body.Close()
+	ct := resp.Header.Get("Content-Type")
+	if ct == "" {
+		ct = fallbackCT
+	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(resp.StatusCode)
+	fl, _ := w.(http.Flusher)
+	if fl != nil {
+		fl.Flush()
+	}
+	buf := make([]byte, 32<<10)
+	for {
+		n, err := resp.Body.Read(buf)
+		if n > 0 {
+			if _, werr := w.Write(buf[:n]); werr != nil {
+				return resp.StatusCode, "", clientGoneDetail
+			}
+			if fl != nil {
+				fl.Flush()
+			}
+		}
+		if err == io.EOF {
+			return resp.StatusCode, "", ""
+		}
+		if err != nil {
+			class, detail := streamFailure(err, client, iw)
+			return resp.StatusCode, class, detail
+		}
+	}
 }
 
 // isEventStream reports whether the upstream answered with an event stream.

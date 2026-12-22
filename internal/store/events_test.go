@@ -103,7 +103,7 @@ func TestOpenMigratesOldDatabaseWithoutDataLoss(t *testing.T) {
 	db := rawDB(t, path)
 	if got := columnNames(t, db, "events"); !reflect.DeepEqual(got, []string{
 		"id", "session_id", "ts", "client", "model", "hits", "status", "duration_ms", "upstream", "error", "error_detail",
-		"mode", "route_id", "rule_set",
+		"mode", "route_id", "rule_set", "shadow",
 	}) {
 		t.Errorf("events columns = %v", got)
 	}

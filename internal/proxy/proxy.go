@@ -40,6 +40,7 @@ const (
 	rulesBuiltinPath = "/rules/builtin"
 	rulesTestPath    = "/rules/test"
 	hintHeader       = "X-HysHys-Hint"
+	modeHeader       = "X-HysHys-Mode"
 	// keyTouchInterval is the least time between two last_used_at writes for the same database key.
 	keyTouchInterval = time.Minute
 )
@@ -129,6 +130,10 @@ type Options struct {
 	// RuleSetNameFor returns the name of the rule set RuleSourceFor picks for the client; it is logged in the
 	// event. nil -> `default`.
 	RuleSetNameFor func(client string) string
+	// ShadowAll forces shadow mode for every live request (HYSHYS_SHADOW_ALL).
+	ShadowAll bool
+	// ShadowFor reports whether the rule set selected for client is in shadow mode. nil -> false.
+	ShadowFor func(client string) bool
 	// RuleSourceForSet returns the rules of one rule set by id (false when unknown). Used by POST /rules/test
 	// with rule_set_id; nil -> a rule_set_id is answered with 400.
 	RuleSourceForSet func(id int64) ([]rules.Rule, bool)
@@ -178,6 +183,7 @@ type forwardTarget struct {
 	queueWait   time.Duration
 	rules       []rules.Rule
 	ruleSetName string
+	shadow      bool
 }
 
 func (h *handler) targetFor(model, client string) forwardTarget {
@@ -186,9 +192,11 @@ func (h *handler) targetFor(model, client string) forwardTarget {
 		if res.Routed {
 			rs := res.Rules
 			rsName := res.RuleSetName
+			shadow := res.Shadow
 			if rs == nil {
 				rs = h.rulesFor(client)
 				rsName = h.ruleSetNameFor(client)
+				shadow = h.shadowFor(client)
 			}
 			return forwardTarget{
 				routed:      true,
@@ -203,6 +211,7 @@ func (h *handler) targetFor(model, client string) forwardTarget {
 				queueWait:   res.QueueTimeout,
 				rules:       rs,
 				ruleSetName: rsName,
+				shadow:      shadow,
 			}
 		}
 	}
@@ -213,6 +222,7 @@ func (h *handler) targetFor(model, client string) forwardTarget {
 		apiKey:      h.o.UpstreamKey,
 		rules:       h.rulesFor(client),
 		ruleSetName: h.ruleSetNameFor(client),
+		shadow:      h.shadowFor(client),
 	}
 }
 
@@ -245,6 +255,10 @@ func (h *handler) ruleSetNameFor(client string) string {
 		return h.o.RuleSetNameFor(client)
 	}
 	return store.DefaultRuleSet
+}
+
+func (h *handler) shadowFor(client string) bool {
+	return h.o.ShadowFor != nil && h.o.ShadowFor(client)
 }
 
 type handler struct {
@@ -403,6 +417,50 @@ func (h *handler) live(w http.ResponseWriter, r *http.Request, wr wire) {
 		defer release()
 	}
 	id := sessionID(r)
+	if h.o.ShadowAll || target.shadow {
+		sc := newShadowScrubber(target.rules)
+		doc, err := wr.open(h, req).Open(req.messages)
+		if err == nil {
+			err = sc.scrub(doc)
+		}
+		if err == nil {
+			err = wr.top(sc, req.fields)
+		}
+		if err != nil {
+			h.rejectWith(w, wr, start, who, model, rejectProcessing)
+			return
+		}
+		w.Header().Set(modeHeader, "shadow")
+		var status int
+		var class, detail string
+		if req.stream {
+			status, class, detail = h.streamChat(w, r, wr, who, target, nil, req.rawBody)
+		} else {
+			resp, err := h.forwardTo(h.o.Client, r, who, target, http.MethodPost, wr.path, req.rawBody)
+			if err != nil {
+				status = writeUnreachable(w, wr)
+				class, detail = transportFailure(err)
+			} else {
+				status, class, detail = relay(w, resp, nil, wr)
+			}
+		}
+		h.logEvent(store.Event{
+			SessionID:       id,
+			Client:          who.Client,
+			Model:           req.model,
+			Hits:            sc.hits,
+			Status:          status,
+			DurationMS:      h.o.Now().Sub(start).Milliseconds(),
+			Upstream:        target.host,
+			Error:           class,
+			ErrorDetail:     detail,
+			RuleHits:        sc.ruleHits(),
+			RuleSet:         target.ruleSetName,
+			Shadow:          true,
+			ContextRejected: sc.rejected,
+		})
+		return
+	}
 
 	// Without a usable session header the request gets a throw-away map: a chat request carries its whole
 	// history, and a shared per-address map would mix conversations.

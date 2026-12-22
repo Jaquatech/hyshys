@@ -17,6 +17,7 @@ import {
   validateAllowlistEntries,
   validateClients,
   validateLabelMode,
+  validateRuleSetMode,
   validateSensitivity,
   validateSetName,
 } from "./rule-sets.js";
@@ -73,6 +74,7 @@ export interface ProfileDoc {
   domains?: string[];
   sensitivity?: "strict" | "balanced" | "quiet";
   label_mode?: "" | "category" | "specific";
+  mode?: "enforce" | "shadow";
   include?: string[];
   overrides?: Record<string, ProfileOverride>;
   allowlist?: string[];
@@ -379,6 +381,10 @@ function validateProfileDoc(body: Record<string, unknown>, requireName = true): 
     body.label_mode === undefined || body.label_mode === ""
       ? undefined
       : validateLabelMode(body.label_mode);
+  const mode =
+    body.mode === undefined || body.mode === ""
+      ? undefined
+      : validateRuleSetMode(body.mode);
   let include: string[] | undefined;
   if (body.include !== undefined) {
     if (!Array.isArray(body.include) || body.include.some((x) => typeof x !== "string" || x === "")) {
@@ -419,6 +425,7 @@ function validateProfileDoc(body: Record<string, unknown>, requireName = true): 
     ...(domains !== undefined ? { domains } : {}),
     ...(sensitivity !== undefined ? { sensitivity } : {}),
     ...(labelMode !== undefined ? { label_mode: labelMode } : {}),
+    ...(mode !== undefined ? { mode } : {}),
     ...(include !== undefined ? { include } : {}),
     ...(overrides !== undefined ? { overrides } : {}),
     ...(allowlist !== undefined ? { allowlist } : {}),
@@ -741,6 +748,7 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
   const relay = createRelay(deps);
   const withSens = hasCol(db, "rule_sets", "sensitivity");
   const withLabel = hasCol(db, "rule_sets", "label_mode");
+  const withMode = hasCol(db, "rule_sets", "mode");
 
   const listProfileRows = db.prepare(`
     SELECT p.id, p.name, p.json, p.applied_rule_set_id, s.name AS applied_rule_set_name,
@@ -770,6 +778,9 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
     existingRow: ProfileDbRow | undefined,
     force: boolean,
     clients: string[] | undefined,
+    requestedMode: "enforce" | "shadow" | undefined,
+    confirmEnforce: boolean,
+    actor: string,
   ): number => {
     let setId: number | undefined;
     if (existingRow?.applied_rule_set_id) {
@@ -787,7 +798,15 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
         setId = byName.id;
       }
     }
+    let curMode: "enforce" | "shadow" | undefined;
     if (setId !== undefined) {
+      if (withMode) {
+        const mRow = db.prepare("SELECT mode FROM rule_sets WHERE id = ?").get(setId) as { mode: string } | undefined;
+        curMode = mRow?.mode === "shadow" ? "shadow" : "enforce";
+      }
+      if (requestedMode === "enforce" && curMode === "shadow" && !confirmEnforce) {
+        throw badRequest("turning a rule set from shadow to enforce requires confirm: true");
+      }
       db.prepare("UPDATE rule_sets SET name = ?, all_rules = 0 WHERE id = ?").run(profileDoc.name, setId);
     } else {
       setId = Number(
@@ -799,6 +818,20 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
     }
     if (withLabel) {
       db.prepare("UPDATE rule_sets SET label_mode = ? WHERE id = ?").run(resolution.label_mode, setId);
+    }
+    if (withMode && requestedMode !== undefined) {
+      db.prepare("UPDATE rule_sets SET mode = ? WHERE id = ?").run(requestedMode, setId);
+      if (curMode !== undefined && curMode !== requestedMode) {
+        appendAudit(
+          db,
+          actor,
+          requestedMode === "enforce" ? "rule_set.enforce" : "rule_set.shadow",
+          profileDoc.name,
+          `rule_set_id=${setId} mode=${curMode}->${requestedMode}`,
+        );
+      } else if (curMode === undefined && requestedMode === "shadow") {
+        appendAudit(db, actor, "rule_set.shadow", profileDoc.name, `rule_set_id=${setId} mode=shadow`);
+      }
     }
     db.prepare("DELETE FROM rule_set_rules WHERE rule_set_id = ?").run(setId);
     const insMember = db.prepare("INSERT INTO rule_set_rules (rule_set_id, rule_id) VALUES (?, ?)");
@@ -871,7 +904,16 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
         throw conflict("a profile with this name already exists");
       }
       const resolution = resolveProfile(db, doc);
-      const setId = applyToRuleSet(doc, resolution, undefined, force, clients);
+      const setId = applyToRuleSet(
+        doc,
+        resolution,
+        undefined,
+        force,
+        clients,
+        doc.mode,
+        body.confirm === true,
+        req.user?.username ?? "",
+      );
       const id = Number(
         db
           .prepare("INSERT INTO profiles (name, json, applied_rule_set_id, modified) VALUES (?, ?, ?, 0)")
@@ -908,7 +950,16 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
       const dup = db.prepare("SELECT id FROM profiles WHERE lower(name) = lower(?) AND id <> ?").get(doc.name, id);
       if (dup) throw conflict("a profile with this name already exists");
       const resolution = resolveProfile(db, doc);
-      const setId = applyToRuleSet(doc, resolution, existing, force, clients);
+      const setId = applyToRuleSet(
+        doc,
+        resolution,
+        existing,
+        force,
+        clients,
+        doc.mode,
+        body.confirm === true,
+        req.user?.username ?? "",
+      );
       db.prepare(
         "UPDATE profiles SET name = ?, json = ?, applied_rule_set_id = ?, modified = 0, updated_at = datetime('now') WHERE id = ?",
       ).run(doc.name, JSON.stringify(doc), setId, id);
@@ -938,8 +989,18 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
         throw conflict("the applied rule set was modified by hand; pass force: true to overwrite");
       }
       const doc = JSON.parse(existing.json) as ProfileDoc;
+      const requestedMode = body.mode === undefined ? doc.mode : validateRuleSetMode(body.mode);
       const res = resolveProfile(db, doc);
-      const setId = applyToRuleSet(doc, res, existing, force, undefined);
+      const setId = applyToRuleSet(
+        doc,
+        res,
+        existing,
+        force,
+        undefined,
+        requestedMode,
+        body.confirm === true,
+        req.user?.username ?? "",
+      );
       db.prepare(
         "UPDATE profiles SET applied_rule_set_id = ?, modified = 0, updated_at = datetime('now') WHERE id = ?",
       ).run(setId, id);

@@ -15,6 +15,7 @@ var eventColumns = []struct{ name, typ string }{
 	{"mode", "TEXT NOT NULL DEFAULT 'llm'"},
 	{"route_id", "TEXT"},
 	{"rule_set", "TEXT"},
+	{"shadow", "INTEGER NOT NULL DEFAULT 0"},
 }
 
 // ruleColumns are the pack columns added to rules after the first schema (same rule as eventColumns).
@@ -44,6 +45,7 @@ var rulePackColumns = []struct{ name, typ string }{
 var ruleSetColumns = []struct{ name, typ string }{
 	{"sensitivity", "TEXT NOT NULL DEFAULT 'balanced'"},
 	{"label_mode", "TEXT NOT NULL DEFAULT ''"},
+	{"mode", "TEXT NOT NULL DEFAULT 'enforce'"},
 }
 
 // migrateRules adds the missing pack columns to rules and the unique index on spec_id. Existing rows are kept

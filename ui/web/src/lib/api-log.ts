@@ -16,6 +16,7 @@ export interface LogEvent extends EventRecord {
   upstream: string | null;
   error: string | null;
   error_detail: string | null;
+  shadow?: boolean;
   hit_rules: HitRule[];
 }
 

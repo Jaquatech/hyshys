@@ -286,4 +286,23 @@ describe("empty and older answers", () => {
     expect(screen.getByText("No client sent a request in this window.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("shows Shadow badges and would_hush breakdown when shadow traffic is present", async () => {
+    stubApi({
+      "/api/stats": {
+        status: 200,
+        body: {
+          ...stats,
+          shadow_events_window: 3,
+          would_hush_window: 4,
+          would_hush_by_label: [{ label: "EMAIL", hits: 4 }],
+          would_hush_by_client: [{ client: "claude-code", shadow_requests: 3, would_hush: 4 }],
+        },
+      },
+    });
+    renderPage();
+
+    expect(await screen.findByText("Would hush (shadow)")).toBeInTheDocument();
+    expect(screen.getAllByText("Shadow").length).toBeGreaterThanOrEqual(2);
+  });
 });

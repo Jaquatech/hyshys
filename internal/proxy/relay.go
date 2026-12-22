@@ -32,6 +32,12 @@ type RelayOptions struct {
 	// RulesForRouteClient (rl05) returns the rules and the rule set name for a route with use_client_set and a
 	// keyed client: the client's set when it has one that exists, else the route's own. nil -> the route's set.
 	RulesForRouteClient func(rt store.RelayRoute, client string) ([]rules.Rule, string)
+	// ShadowAll forces shadow mode for every relay request (HYSHYS_SHADOW_ALL).
+	ShadowAll bool
+	// ShadowForRoute reports whether the route's rule set is in shadow mode. nil -> false.
+	ShadowForRoute func(store.RelayRoute) bool
+	// ShadowForRouteClient reports whether the rule set picked for a keyed client on a use_client_set route is in shadow mode.
+	ShadowForRouteClient func(rt store.RelayRoute, client string) bool
 	// KeyFor looks up a database proxy key by the lowercase hex SHA-256 of its token. nil -> no key is valid.
 	KeyFor func(tokenHash string) (ruleset.KeyRef, bool)
 	// TouchKey sets last_used_at of a database key (see Options.TouchKey).
@@ -109,6 +115,16 @@ func (rh *relayHandler) pickRules(rt store.RelayRoute, client string, keyed bool
 	return rh.o.RulesForRoute(rt), name
 }
 
+func (rh *relayHandler) pickShadow(rt store.RelayRoute, client string, keyed bool) bool {
+	if rh.o.ShadowAll {
+		return true
+	}
+	if rt.UseClientSet && keyed && rh.o.ShadowForRouteClient != nil {
+		return rh.o.ShadowForRouteClient(rt, client)
+	}
+	return rh.o.ShadowForRoute != nil && rh.o.ShadowForRoute(rt)
+}
+
 func (rh *relayHandler) refuse(w http.ResponseWriter, start time.Time, rt store.RelayRoute, client string, rej relayReject) {
 	writeError(w, rej.status, rej.message, rej.typ)
 	rh.h.logEvent(store.Event{
@@ -172,6 +188,7 @@ func (rh *relayHandler) serve(w http.ResponseWriter, r *http.Request) {
 
 	var sc *scrubber
 	var setName string
+	shadow := !rt.DryRun && rh.pickShadow(rt, client, keyed)
 	if hasBody {
 		if rh.o.RulesBroken != nil && rh.o.RulesBroken() {
 			rh.refuse(w, start, rt, client, relayRulesBroken)
@@ -179,7 +196,11 @@ func (rh *relayHandler) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		var picked []rules.Rule
 		picked, setName = rh.pickRules(rt, client, keyed)
-		sc = newScrubber(picked, rh.o.Sessions.Detached())
+		if shadow {
+			sc = newShadowScrubber(picked)
+		} else {
+			sc = newScrubber(picked, rh.o.Sessions.Detached())
+		}
 		cleaned, err := cleanJSONBody(body, sc)
 		if err != nil {
 			rh.refuse(w, start, rt, client, relayInvalidJSON)
@@ -189,7 +210,9 @@ func (rh *relayHandler) serve(w http.ResponseWriter, r *http.Request) {
 			rh.dryRun(w, start, rt, client, body, cleaned, sc, setName)
 			return
 		}
-		body = cleaned
+		if !shadow {
+			body = cleaned
+		}
 	} else if rt.DryRun {
 		_, setName = rh.pickRules(rt, client, keyed)
 		rh.dryRun(w, start, rt, client, nil, nil, newScrubber(nil, rh.o.Sessions.Detached()), setName)
@@ -204,11 +227,14 @@ func (rh *relayHandler) serve(w http.ResponseWriter, r *http.Request) {
 		rh.refuse(w, start, rt, client, relayNotFound)
 		return
 	}
+	if shadow {
+		w.Header().Set(modeHeader, "shadow")
+	}
 	status, class, detail := rh.forward(w, r, rt, target, body, hasBody)
 	rh.h.logEvent(store.Event{
 		Mode: relayMode, RouteID: rt.ID, Client: client, Model: rt.ID, Hits: sc.hits, Status: status,
 		DurationMS: rh.o.Now().Sub(start).Milliseconds(), Upstream: target.Host, Error: class, ErrorDetail: detail,
-		RuleHits: sc.ruleHits(), RuleSet: setName,
+		RuleHits: sc.ruleHits(), RuleSet: setName, Shadow: shadow, ContextRejected: sc.rejected,
 	})
 }
 
