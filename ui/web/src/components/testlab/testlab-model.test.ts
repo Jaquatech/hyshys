@@ -65,7 +65,7 @@ describe("templates", () => {
       for (const f of t.fields) expect(paths).toContain(f.path);
       expect(t.fields.find((f) => /_id$/.test(f.path))?.type).toBe("sequence");
       expect(t.fields.some((f) => f.type === "list")).toBe(true);
-      const draft = draftFromTemplate(t, ["orders", "tickets", "cdr"], []);
+      const draft = draftFromTemplate(t, ["sales", "tickets", "mobile"], []);
       expect(buildInput(draft).ok).toBe(true);
     }
   });

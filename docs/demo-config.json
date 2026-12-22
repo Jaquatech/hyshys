@@ -1,0 +1,912 @@
+{
+  "format": "hyshys-config",
+  "version": 1,
+  "exported_at": "2026-12-22T12:00:00.000Z",
+  "app_version": "0.8.0",
+  "rules": [
+    {
+      "key": "Email",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "IPv4",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "Private key",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "JWT",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "API key",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "AWS key",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "Password / secret",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "IBAN",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "Payment card",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "Personal ID (FI)",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "Business ID (FI)",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "Phone",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "Person name",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "Organization",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "Unknown secret (key word)",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "Unknown secret (any)",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "de.vat",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "de.idnr",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "de.rvnr",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "de.handelsregister",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "de.stnr",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "de.leitweg",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "de.id_card",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "de.passport",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "es.dni",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "es.nie",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "es.nif",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "es.cif",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "es.nuss",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "es.ccc",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "es.passport",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fi.hetu",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fi.ytunnus",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fi.alv",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fi.veronumero",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fr.nir",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fr.tva",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fr.rcs",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fr.siret",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fr.siren",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "fr.nif",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "it.codicefiscale",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "it.iva",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "it.codicefiscale_company",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "nl.bsn",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "nl.btw",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "nl.kvk",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "nl.passport",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "nl.postcode",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "pl.pesel",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "pl.nip",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "pl.regon",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "pl.krs",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "pl.id_card",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "pl.passport",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "se.personnummer",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "se.orgnr",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "se.vat",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "se.postnummer",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.at",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.be",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.bg",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.cy",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.cz",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.de",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.dk",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.ee",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.el",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.es",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.fi",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.fr",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.hr",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.hu",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.ie",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.it",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.lt",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.lu",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.lv",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.mt",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.nl",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.pl",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.pt",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.ro",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.se",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.si",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.sk",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.vat.xi",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.eori",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.lei",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.sepa_creditor_id",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.rf_reference",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.bic",
+      "kind": "builtin",
+      "enabled": false
+    },
+    {
+      "key": "eu.imei",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "eu.imsi",
+      "kind": "builtin",
+      "enabled": true
+    },
+    {
+      "key": "eu.msisdn",
+      "kind": "builtin",
+      "enabled": true
+    }
+  ],
+  "rule_sets": [
+    {
+      "name": "default",
+      "all_rules": true,
+      "rules": []
+    },
+    {
+      "name": "nordveil-ingest",
+      "all_rules": false,
+      "rules": [
+        "API key",
+        "AWS key",
+        "Business ID (FI)",
+        "Email",
+        "IBAN",
+        "IPv4",
+        "JWT",
+        "Password / secret",
+        "Payment card",
+        "Person name",
+        "Personal ID (FI)",
+        "Phone",
+        "Private key",
+        "eu.imei",
+        "eu.imsi",
+        "eu.msisdn"
+      ]
+    },
+    {
+      "name": "office-fi-shadow",
+      "all_rules": false,
+      "mode": "shadow",
+      "rules": [
+        "API key",
+        "AWS key",
+        "Business ID (FI)",
+        "Email",
+        "IBAN",
+        "IPv4",
+        "JWT",
+        "Password / secret",
+        "Payment card",
+        "Person name",
+        "Personal ID (FI)",
+        "Phone",
+        "Private key",
+        "eu.bic",
+        "eu.eori",
+        "eu.imei",
+        "eu.imsi",
+        "eu.lei",
+        "eu.msisdn",
+        "eu.rf_reference",
+        "eu.sepa_creditor_id",
+        "eu.vat.fi",
+        "eu.vat.se",
+        "fi.alv",
+        "fi.veronumero",
+        "se.orgnr",
+        "se.personnummer"
+      ]
+    }
+  ],
+  "client_rule_sets": [
+    {
+      "client": "pilot-office-fi",
+      "rule_set": "office-fi-shadow"
+    }
+  ],
+  "upstreams": [
+    {
+      "id": "ollama-local",
+      "name": "Local Ollama (host)",
+      "base_url": "http://host.docker.internal:11434",
+      "max_concurrent": 2,
+      "max_queue": 16,
+      "queue_timeout_s": 60,
+      "enabled": true
+    }
+  ],
+  "model_routes": [
+    {
+      "pattern": "llama*",
+      "upstream_id": "ollama-local",
+      "rule_set": null,
+      "enabled": false
+    },
+    {
+      "pattern": "qwen*",
+      "upstream_id": "ollama-local",
+      "rule_set": null,
+      "enabled": false
+    }
+  ],
+  "relay_routes": [
+    {
+      "id": "sales",
+      "name": "Sales data API (Nordveil)",
+      "target_url": "http://host.docker.internal:6101/v1/ingest/sales-data-api",
+      "methods": [
+        "POST"
+      ],
+      "rule_set": "nordveil-ingest",
+      "require_key": false,
+      "use_client_set": true,
+      "dry_run": false,
+      "enabled": true,
+      "max_body_kb": 2048,
+      "timeout_s": 30
+    },
+    {
+      "id": "tickets",
+      "name": "Ticket data API (Nordveil)",
+      "target_url": "http://host.docker.internal:6101/v1/ingest/ticket-data-api",
+      "methods": [
+        "POST"
+      ],
+      "rule_set": "nordveil-ingest",
+      "require_key": false,
+      "use_client_set": true,
+      "dry_run": false,
+      "enabled": true,
+      "max_body_kb": 2048,
+      "timeout_s": 30
+    },
+    {
+      "id": "mobile",
+      "name": "Mobile connection data API (Nordveil)",
+      "target_url": "http://host.docker.internal:6101/v1/ingest/mobile-connection-data-api",
+      "methods": [
+        "POST"
+      ],
+      "rule_set": "nordveil-ingest",
+      "require_key": false,
+      "use_client_set": true,
+      "dry_run": false,
+      "enabled": true,
+      "max_body_kb": 2048,
+      "timeout_s": 30
+    }
+  ],
+  "settings": {
+    "require_api_key": false,
+    "allowlist": []
+  },
+  "testlab_cases": [
+    {
+      "name": "Sales",
+      "route_id": "sales",
+      "message": {
+        "order_id": "SO-10001",
+        "order_date": "2026-12-07T10:15:00+02:00",
+        "office": "Helsinki",
+        "product": "Gateway",
+        "quantity": 3,
+        "amount": 1249.5,
+        "channel": "web",
+        "customer_name": "Matti Esimerkki",
+        "customer_email": "matti@example.com",
+        "customer_phone": "+358401234567",
+        "iban": "FI2112345600000785"
+      },
+      "fields": [
+        {
+          "path": "order_id",
+          "type": "sequence",
+          "prefix": "SO-"
+        },
+        {
+          "path": "order_date",
+          "type": "timestamp",
+          "from": "2026-11-20T00:00:00Z",
+          "to": "2026-12-21T23:59:59Z"
+        },
+        {
+          "path": "office",
+          "type": "list",
+          "values": [
+            "Helsinki",
+            "Oulu",
+            "Tampere"
+          ]
+        },
+        {
+          "path": "product",
+          "type": "list",
+          "values": [
+            "Gateway",
+            "License",
+            "Router X2",
+            "Sensor"
+          ]
+        },
+        {
+          "path": "quantity",
+          "type": "int",
+          "min": 1,
+          "max": 20
+        },
+        {
+          "path": "amount",
+          "type": "decimal",
+          "min": 25,
+          "max": 2500,
+          "decimals": 2
+        },
+        {
+          "path": "channel",
+          "type": "list",
+          "values": [
+            "web",
+            "phone",
+            "partner"
+          ]
+        },
+        {
+          "path": "customer_name",
+          "type": "name"
+        },
+        {
+          "path": "customer_email",
+          "type": "email"
+        },
+        {
+          "path": "customer_phone",
+          "type": "phone"
+        },
+        {
+          "path": "iban",
+          "type": "iban"
+        }
+      ],
+      "id_field": "",
+      "per_minute": 120,
+      "total": 60,
+      "seed": 1
+    },
+    {
+      "name": "Ticket",
+      "route_id": "tickets",
+      "message": {
+        "ticket_id": "INC-20001",
+        "created_at": "2026-12-07T09:02:00+02:00",
+        "priority": "P2",
+        "status": "Resolved",
+        "category": "Network",
+        "team": "Service Desk",
+        "resolution_minutes": 95,
+        "sla_met": true,
+        "requester_name": "Liisa Testaaja",
+        "requester_email": "liisa@example.com",
+        "description": "VPN fails from 192.0.2.10, call me on +358501234567"
+      },
+      "fields": [
+        {
+          "path": "ticket_id",
+          "type": "sequence",
+          "prefix": "INC-"
+        },
+        {
+          "path": "created_at",
+          "type": "timestamp",
+          "from": "2026-11-20T00:00:00Z",
+          "to": "2026-12-21T23:59:59Z"
+        },
+        {
+          "path": "priority",
+          "type": "list",
+          "values": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        {
+          "path": "status",
+          "type": "list",
+          "values": [
+            "New",
+            "In progress",
+            "Resolved",
+            "Closed"
+          ]
+        },
+        {
+          "path": "category",
+          "type": "list",
+          "values": [
+            "Network",
+            "Hardware",
+            "Software",
+            "Access"
+          ]
+        },
+        {
+          "path": "team",
+          "type": "list",
+          "values": [
+            "Service Desk",
+            "Network team",
+            "Field service"
+          ]
+        },
+        {
+          "path": "resolution_minutes",
+          "type": "int",
+          "min": 5,
+          "max": 480
+        },
+        {
+          "path": "sla_met",
+          "type": "bool"
+        },
+        {
+          "path": "requester_name",
+          "type": "name"
+        },
+        {
+          "path": "requester_email",
+          "type": "email"
+        },
+        {
+          "path": "description",
+          "type": "template",
+          "template": "VPN fails from {ipv4}, call me on {phone}"
+        }
+      ],
+      "id_field": "",
+      "per_minute": 120,
+      "total": 60,
+      "seed": 1
+    },
+    {
+      "name": "Mobile connection",
+      "route_id": "mobile",
+      "message": {
+        "event_id": "CDR-30001",
+        "start_time": "2026-12-07T08:45:12+02:00",
+        "connection_type": "data",
+        "network": "5G",
+        "region": "Uusimaa",
+        "duration_seconds": 340,
+        "data_mb": 18.254,
+        "dropped": false,
+        "msisdn": "+358441234567",
+        "imsi": "244120000000001",
+        "imei": "490154203237518",
+        "ip_address": "198.51.100.23"
+      },
+      "fields": [
+        {
+          "path": "event_id",
+          "type": "sequence",
+          "prefix": "CDR-"
+        },
+        {
+          "path": "start_time",
+          "type": "timestamp",
+          "from": "2026-11-20T00:00:00Z",
+          "to": "2026-12-21T23:59:59Z"
+        },
+        {
+          "path": "connection_type",
+          "type": "list",
+          "values": [
+            "data",
+            "voice",
+            "sms"
+          ]
+        },
+        {
+          "path": "network",
+          "type": "list",
+          "values": [
+            "4G",
+            "5G"
+          ]
+        },
+        {
+          "path": "region",
+          "type": "list",
+          "values": [
+            "Uusimaa",
+            "Pirkanmaa",
+            "Varsinais-Suomi",
+            "Pohjois-Pohjanmaa"
+          ]
+        },
+        {
+          "path": "duration_seconds",
+          "type": "int",
+          "min": 5,
+          "max": 3600
+        },
+        {
+          "path": "data_mb",
+          "type": "decimal",
+          "min": 1,
+          "max": 500,
+          "decimals": 3
+        },
+        {
+          "path": "dropped",
+          "type": "bool"
+        },
+        {
+          "path": "msisdn",
+          "type": "msisdn"
+        },
+        {
+          "path": "imsi",
+          "type": "imsi"
+        },
+        {
+          "path": "imei",
+          "type": "imei"
+        },
+        {
+          "path": "ip_address",
+          "type": "ipv4"
+        }
+      ],
+      "id_field": "",
+      "per_minute": 180,
+      "total": 100,
+      "seed": 1
+    }
+  ]
+}

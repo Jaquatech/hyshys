@@ -347,11 +347,15 @@ test("a viewer gets 403 on export, preview and apply", () =>
     assert.equal((await call(app, "POST", "/api/config/import/preview", file, admin)).statusCode, 200);
   }));
 
-test("Nordveil demo hyshys-config.json parses with no warnings", () =>
+test("Nordveil demo config files are identical and parse with no warnings", () =>
   withEnv(async ({ db }) => {
-    const raw = readFileSync(new URL("../../docs/demo/nordveil/hyshys-config.json", import.meta.url), "utf8");
+    const raw = readFileSync(new URL("../../docs/demo-config.json", import.meta.url), "utf8");
+    const copy = readFileSync(new URL("../../docs/demo/nordveil/hyshys-config.json", import.meta.url), "utf8");
+    assert.equal(copy, raw);
     const parsed = parseConfig(db, JSON.parse(raw));
     assert.deepEqual(parsed.warnings, []);
+    assert.equal(parsed.upstreams?.length, 1);
+    assert.equal(parsed.model_routes?.length, 2);
     assert.equal(parsed.relay_routes?.length, 3);
     assert.equal(parsed.testlab_cases?.length, 3);
   }));
