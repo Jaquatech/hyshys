@@ -11,6 +11,7 @@ Every task that changes behaviour adds a line under `[Unreleased]`.
 - npm: `jsdom` 25 → 31 in `ui/web` (test-only) to clear the high-severity `parse5` advisory GHSA-wp8c-jm64-5g84, and `minimatch` patched in `ui` (GHSA-3924-r96c-gp9w). `npm audit` now reports 0 vulnerabilities in both packages.
 
 ### Changed
+- Docs: added [`docs/PLANNED-UPGRADES.md`](docs/PLANNED-UPGRADES.md) listing the deliberately deferred major-version upgrades (React 19, Vite 8, TypeScript 7, lucide-react 1.x, react-markdown 10, @fastify/static 11) and the optional landing page HSTS header.
 - Dependency updates: `modernc.org/sqlite` 1.34.5 → 1.64.0, `github.com/tiktoken-go/tokenizer` 0.7.0 → 0.10.0, `golang.org/x/sys` 0.22.0 → 0.51.0 and other indirect Go modules; in-range npm patch updates (`fastify` 5.12.10, Radix UI, `react-router-dom` 7.18.8, `tailwind-merge`, `geist`).
 
 ### Added
