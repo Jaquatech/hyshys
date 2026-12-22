@@ -200,14 +200,24 @@ describe("input and output", () => {
     expect(await screen.findByText("1 values hushed · 1 distinct · 1.23 ms", undefined, { timeout: 5000 })).toBeInTheDocument();
   });
 
-  it("Load sample replaces the text with the sample", async () => {
+  it("Samples… dialog lets the user pick a built-in sample or save a custom sample", async () => {
+    localStorage.clear();
     installFetch();
     await renderPage();
 
     typeText("something else");
     expect(screen.getByLabelText("Text to test")).toHaveValue("something else");
-    fireEvent.click(screen.getByRole("button", { name: "Load sample" }));
+    fireEvent.click(screen.getByRole("button", { name: "Samples…" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Finnish invoice & contact/ }));
     expect(screen.getByLabelText("Text to test")).toHaveValue(SAMPLE_TEXT);
+
+    fireEvent.click(screen.getByRole("button", { name: "Samples…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add custom sample" }));
+    fireEvent.change(screen.getByLabelText("Sample name"), { target: { value: "My test" } });
+    fireEvent.change(screen.getByLabelText("Sample text"), { target: { value: "custom@example.eu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save sample" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^My test/ }));
+    expect(screen.getByLabelText("Text to test")).toHaveValue("custom@example.eu");
   });
 });
 

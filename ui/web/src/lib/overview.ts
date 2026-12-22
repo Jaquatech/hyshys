@@ -4,6 +4,7 @@ import type { ClientStat, OverviewStats, UpstreamStat } from "@/lib/api-overview
 import type { VersionInfo } from "@/lib/api-docs";
 import { DEFAULT_LOG_FILTERS, logFiltersToParams } from "@/lib/log";
 import { versionsDiffer } from "@/lib/use-version";
+import type { TimeWindow } from "@/lib/use-window";
 
 // ---- Flow map ----
 
@@ -145,12 +146,14 @@ export interface AttentionInput {
   requireKey: boolean | undefined;
   // undefined while the version call did not load.
   version: VersionInfo | undefined;
+  // Active Overview time window, forwarded to /traffic links when not the default 24h.
+  window?: TimeWindow;
 }
 
 const clientName = (c: ClientStat) => c.client || "unknown client";
 
 // The attention list, from data only (spec section 4). Order: what changes what leaves this machine first.
-export function buildAttention({ stats, requireKey, version }: AttentionInput): AttentionItem[] {
+export function buildAttention({ stats, requireKey, version, window }: AttentionInput): AttentionItem[] {
   const items: AttentionItem[] = [];
   const clients = stats.by_client;
 
@@ -180,6 +183,7 @@ export function buildAttention({ stats, requireKey, version }: AttentionInput): 
   for (const c of clients) {
     if (c.requests > 0 && c.errors / c.requests >= ERROR_SHARE_LIMIT) {
       const params = logFiltersToParams({ ...DEFAULT_LOG_FILTERS, client: c.client, errors: true });
+      if (window && window !== "24h") params.set("range", window);
       items.push({
         id: `errors:${c.client}`,
         tone: "warn",

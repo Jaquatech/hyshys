@@ -206,20 +206,20 @@ export function TestLabPage() {
 
       {cases !== null && (
         <div className="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-          <Card>
-            <CardContent className="grid gap-1 p-2">
+          <Card className="min-w-0 overflow-hidden">
+            <CardContent className="grid min-w-0 gap-1 p-2">
               {cases.length === 0 && (
                 <p className="p-3 text-sm text-muted-foreground">
                   No saved cases yet.{canWrite ? " Use New case and pick a template." : ""}
                 </p>
               )}
-              <ul aria-label="Saved cases" className="grid gap-1">
+              <ul aria-label="Saved cases" className="grid min-w-0 gap-1">
                 {cases.map((c) => {
                   const selected = draft?.id === c.id;
                   return (
                     <li
                       key={c.id}
-                      className={cn("flex items-center gap-1 rounded-md", selected && "bg-accent")}
+                      className={cn("flex min-w-0 items-center gap-1 rounded-md", selected && "bg-accent")}
                     >
                       <button
                         type="button"
@@ -237,6 +237,7 @@ export function TestLabPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            className="size-8 shrink-0"
                             aria-label={`Duplicate ${c.name}`}
                             title="Duplicate"
                             onClick={() => void duplicate(c)}
@@ -246,6 +247,7 @@ export function TestLabPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            className="size-8 shrink-0"
                             aria-label={`Delete ${c.name}`}
                             title="Delete"
                             onClick={() => {

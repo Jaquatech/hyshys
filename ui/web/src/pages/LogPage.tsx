@@ -157,9 +157,16 @@ export function LogPage() {
       {empty && filters.q === "" && otherFilters && (
         <Panel className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <p className="text-text-2">No events match these filters.</p>
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            Reset filters
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {!(range.kind === "preset" && range.preset === "30d") && (
+              <Button variant="ghost" size="sm" onClick={() => changeRange({ kind: "preset", preset: "30d" })}>
+                Show the last 30 d
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              Reset filters
+            </Button>
+          </div>
         </Panel>
       )}
       {empty && filters.q === "" && !otherFilters && (

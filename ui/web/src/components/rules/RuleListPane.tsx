@@ -270,7 +270,20 @@ export function RuleListPane({
                       </div>
                     </div>
                     {/* Text, not a switch: the list only shows the state; the detail pane and the bulk bar change it. */}
-                    <span className={cn("w-12 shrink-0 text-right text-xs font-medium", status.className)}>{status.text}</span>
+                    <span
+                      title={
+                        status.text === "In sets"
+                          ? "Active in specific rule sets that include it (off in default)"
+                          : status.text === "On"
+                            ? "Enabled globally (active in default)"
+                            : status.text === "Retired"
+                              ? "No longer in any pack"
+                              : "Disabled"
+                      }
+                      className={cn("w-14 shrink-0 text-right text-xs font-medium", status.className)}
+                    >
+                      {status.text}
+                    </span>
                   </div>
                 );
               })}

@@ -7,6 +7,7 @@ import { buttonVariants, Button } from "@/components/ui/button";
 import { Token } from "@/components/ui/token";
 import {
   errorText,
+  explainTrafficError,
   hushedTokens,
   modeBadge,
   modeText,
@@ -49,6 +50,7 @@ export function LogPanel({ row, onClose, className }: LogPanelProps) {
   // The title: the client and the model when there are any (no empty parts, no stray separators).
   const parts = [row.client ?? "unknown client", row.model].filter((p): p is string => p !== null && p !== "");
   const tokens = hushedTokens(row.hit_rules);
+  const explanation = explainTrafficError(row);
 
   return (
     <aside aria-label="Event details" className={cn("glass-panel flex flex-col gap-4 rounded-xl p-4 text-sm", className)}>
@@ -72,6 +74,26 @@ export function LogPanel({ row, onClose, className }: LogPanelProps) {
           <span className="block min-w-0 break-words whitespace-pre-wrap">{row.error_detail}</span>
           <CopyButton text={row.error_detail} label="Copy error detail" />
         </div>
+      )}
+
+      {explanation && (
+        <section
+          aria-label="What happened and what to check"
+          className="grid gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs"
+        >
+          <h3 className="font-semibold text-foreground">What happened &amp; what to check</h3>
+          <p className="text-text-2">{explanation.summary}</p>
+          <ul className="list-disc space-y-1 pl-4 text-text-2">
+            {explanation.checks.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          {explanation.link && (
+            <Link to={explanation.link.to} className="w-fit font-medium text-hush hover:underline">
+              {explanation.link.label} →
+            </Link>
+          )}
+        </section>
       )}
 
       <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-4 gap-y-3">
@@ -121,7 +143,11 @@ export function LogPanel({ row, onClose, className }: LogPanelProps) {
           {row.shadow ? "Would hush in this request (shadow)" : "Hushed in this request"}
         </h3>
         {tokens.length === 0 ? (
-          <p className="text-[12.5px] text-text-3">Nothing matched. The prompt went out unchanged.</p>
+          <p className="text-[12.5px] text-text-3">
+            {row.error === "rejected"
+              ? "Refused before forwarding. Nothing was sent upstream."
+              : "Nothing matched. The prompt went out unchanged."}
+          </p>
         ) : (
           <ul className="flex flex-wrap gap-1.5">
             {tokens.map((token) => (

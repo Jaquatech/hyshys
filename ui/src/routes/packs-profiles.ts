@@ -1041,8 +1041,10 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
     const allRules = readAllRules(db);
     const packReviewed = new Map(packs.map((p) => [p.id, p.reviewed !== 0]));
     const packRules = allRules.filter((r) => r.spec_id && r.retired === 0);
+    const builtinRules = allRules.filter((r) => r.kind === "builtin" && !r.spec_id && r.retired === 0);
 
     let activeIds: Set<string>;
+    let activeBuiltinNames: Set<string>;
     if (profileName !== undefined) {
       const saved = db
         .prepare("SELECT json FROM profiles WHERE lower(name) = lower(?)")
@@ -1053,6 +1055,7 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
       if (!doc) throw notFound("profile not found");
       const res = resolveProfile(db, doc, packs, allRules);
       activeIds = new Set(res.rules.filter((r) => r.kind === "pack").map((r) => r.key));
+      activeBuiltinNames = new Set(res.rules.filter((r) => r.kind === "builtin").map((r) => r.key));
     } else if (ruleSetParam !== undefined) {
       const setId = parseId(ruleSetParam, "rule_set_id");
       const set = db.prepare("SELECT id, all_rules FROM rule_sets WHERE id = ?").get(setId) as
@@ -1061,6 +1064,7 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
       if (!set) throw notFound("rule set not found");
       if (set.all_rules !== 0) {
         activeIds = new Set(packRules.filter((r) => r.enabled !== 0).map((r) => r.spec_id!));
+        activeBuiltinNames = new Set(builtinRules.filter((r) => r.enabled !== 0).map((r) => r.pattern));
       } else {
         const memberIds = new Set(
           (db.prepare("SELECT rule_id FROM rule_set_rules WHERE rule_set_id = ?").all(setId) as { rule_id: number }[]).map(
@@ -1068,10 +1072,34 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
           ),
         );
         activeIds = new Set(packRules.filter((r) => memberIds.has(r.id)).map((r) => r.spec_id!));
+        activeBuiltinNames = new Set(builtinRules.filter((r) => memberIds.has(r.id)).map((r) => r.pattern));
       }
     } else {
       activeIds = new Set(packRules.map((r) => r.spec_id!));
+      activeBuiltinNames = new Set(builtinRules.map((r) => r.pattern));
     }
+
+    // Treat pack twins of built-in detectors (e.g. fi.hetu / fi.ytunnus) as active when the built-in is active.
+    const twinAlias: Record<string, string> = { "fi.hetu": "hetu", "fi.ytunnus": "ytunnus" };
+    const isSpecActive = (specId: string) =>
+      activeIds.has(specId) || (twinAlias[specId] !== undefined && activeBuiltinNames.has(twinAlias[specId]));
+
+    // Countries that have full national packs (not just a single EU VAT spec).
+    const packCountrySet = new Set<string>(["EU"]);
+    for (const p of packs) {
+      if (p.kind !== "country") continue;
+      const doc = parsePackJson(p.pack_json);
+      if (doc?.countries && doc.countries.length > 0) {
+        for (const cc of doc.countries) packCountrySet.add(cc);
+      } else {
+        for (const r of packRules) {
+          if (r.pack_id === p.id && r.country) packCountrySet.add(r.country);
+        }
+      }
+    }
+    const packCountries = [...packCountrySet].sort((a, b) =>
+      a === "EU" ? -1 : b === "EU" ? 1 : a.localeCompare(b),
+    );
 
     const countrySet = new Set<string>();
     const categorySet = new Set<string>();
@@ -1098,7 +1126,7 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
         cell = { country, category, total: 0, active: 0, reviewed: true, rules: [] };
         cellMap.set(key, cell);
       }
-      const active = activeIds.has(r.spec_id!);
+      const active = isSpecActive(r.spec_id!);
       cell.total++;
       if (active) cell.active++;
       if (r.pack_id !== null && !packReviewed.get(r.pack_id)) cell.reviewed = false;
@@ -1118,7 +1146,65 @@ export function registerPacksAndProfiles(app: FastifyInstance, db: DatabaseSync,
       status: c.active === 0 ? "none" : c.reviewed ? "covered" : "experimental",
     }));
 
-    return { countries, categories, cells };
+    const universalGroups: { id: string; title: string; items: { key: string; name: string; active: boolean; source: string }[] }[] = [
+      { id: "contact", title: "Contact & people", items: [] },
+      { id: "banking", title: "Banking & payment", items: [] },
+      { id: "secrets", title: "Secrets & credentials", items: [] },
+      { id: "network", title: "Network & telecom", items: [] },
+      { id: "trade", title: "Company & trade", items: [] },
+    ];
+    const groupById = new Map(universalGroups.map((g) => [g.id, g]));
+    const builtinGroup: Record<string, string> = {
+      email: "contact",
+      phone: "contact",
+      name: "contact",
+      org: "contact",
+      iban: "banking",
+      card: "banking",
+      api_key: "secrets",
+      aws_key: "secrets",
+      jwt: "secrets",
+      private_key: "secrets",
+      secret_assign: "secrets",
+      secret_unknown: "secrets",
+      secret_unknown_any: "secrets",
+      ipv4: "network",
+    };
+    for (const b of builtinRules) {
+      const gid = builtinGroup[b.pattern];
+      if (!gid) continue;
+      groupById.get(gid)!.items.push({
+        key: b.pattern,
+        name: b.display_name || b.name,
+        active: activeBuiltinNames.has(b.pattern),
+        source: "built-in",
+      });
+    }
+    for (const r of packRules) {
+      if ((r.country || "EU") !== "EU") continue;
+      if (r.category === "TAX_ID") continue; // VAT specs live in the matrix rows.
+      const gid =
+        r.category === "BANK"
+          ? "banking"
+          : r.category === "OTHER" && (r.pack_name === "eu-telecom" || r.spec_id?.startsWith("eu.im") || r.spec_id?.startsWith("eu.msisdn"))
+            ? "network"
+            : "trade";
+      groupById.get(gid)!.items.push({
+        key: r.spec_id!,
+        name: r.display_name || r.spec_id!,
+        active: isSpecActive(r.spec_id!),
+        source: r.pack_name || "eu",
+      });
+    }
+    const universal = universalGroups.filter((g) => g.items.length > 0);
+
+    const inherited_by_category: Record<string, { label: string; rules: string[] }> = {
+      BANK: { label: "IBAN, card, SEPA, RF ref (built-in / EU)", rules: ["iban", "card", "eu.sepa_creditor_id", "eu.rf_reference", "eu.bic"] },
+      COMPANY_ID: { label: "EORI, LEI (EU-wide)", rules: ["eu.eori", "eu.lei"] },
+      PHONE: { label: "Phone (built-in E.164)", rules: ["phone"] },
+    };
+
+    return { countries, pack_countries: packCountries, categories, cells, universal, inherited_by_category };
   });
 
   // ---- Audit log ----

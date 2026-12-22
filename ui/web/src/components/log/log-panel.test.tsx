@@ -40,4 +40,17 @@ describe("LogPanel mode", () => {
     expect(screen.getByText("AI")).toBeTruthy();
     expect(screen.queryByText("Route")).toBeNull();
   });
+
+  it("explains rejected requests and does not claim they went out unchanged", () => {
+    show(row({ mode: "relay", status: 401, error: "rejected", error_detail: "api key required", hit_rules: [] }));
+    expect(screen.getByText("What happened & what to check")).toBeTruthy();
+    expect(screen.getByText("Refused before forwarding. Nothing was sent upstream.")).toBeTruthy();
+    expect(screen.queryByText("Nothing matched. The prompt went out unchanged.")).toBeNull();
+  });
+
+  it("explains upstream 400 schema errors with a link to Inspector", () => {
+    show(row({ mode: "relay", status: 400, error: "upstream_4xx", error_detail: "target answered 400" }));
+    expect(screen.getByText(/rejected its schema or values/i)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Open Inspector/ })).toHaveAttribute("href", "/inspector");
+  });
 });

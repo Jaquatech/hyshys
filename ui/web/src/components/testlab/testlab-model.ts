@@ -70,6 +70,20 @@ export interface Row {
   params: string; // JSON object text without path and type; "" for none
 }
 
+// Suggests both a generator type and sensible starter parameters (prefix/decimals) from a JSON leaf.
+export function suggestRow(leaf: Leaf): Row {
+  const type = suggestGenerator(leaf.name, leaf.kind, leaf.value);
+  if (type === "sequence" && typeof leaf.value === "string") {
+    const match = /^([A-Za-z]+[-_])/.exec(leaf.value);
+    if (match) return { type, params: JSON.stringify({ prefix: match[1] }) };
+  }
+  if (type === "decimal" && typeof leaf.value === "number" && !Number.isInteger(leaf.value)) {
+    const dec = String(leaf.value).split(".")[1]?.length ?? 2;
+    return { type, params: JSON.stringify({ decimals: Math.min(Math.max(dec, 1), 6) }) };
+  }
+  return { type, params: "" };
+}
+
 // What the editor holds. Numbers stay text until saved, so a half-typed value is not lost.
 export interface Draft {
   id: number | null; // null: not saved yet

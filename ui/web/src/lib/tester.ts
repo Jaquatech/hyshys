@@ -13,6 +13,118 @@ export const SAMPLE_TEXT = `Hei, I am Jan Virtanen. Please write to jan.virtanen
 Invoice payment goes to IBAN FI21 1234 5600 0007 85, reference 2024-118.
 `;
 
+export interface PlaygroundSample {
+  id: string;
+  name: string;
+  description?: string;
+  text: string;
+  builtin: boolean;
+}
+
+export const BUILTIN_SAMPLES: readonly PlaygroundSample[] = [
+  {
+    id: "builtin-fi-invoice",
+    name: "Finnish invoice & contact",
+    description: "Name, email, internal IP, IBAN, and invoice reference.",
+    text: SAMPLE_TEXT,
+    builtin: true,
+  },
+  {
+    id: "builtin-fi-hr",
+    name: "Nordic HR note (FI / SE)",
+    description: "Finnish HETU, Swedish personnummer, phone, and business ID.",
+    text: `HR onboarding note (fictional):
+Employee: Matti Meikäläinen, HETU 131052-308T, phone +358 40 123 4567.
+Contractor in Sweden: Anna Lindberg, personnummer 19850709-9805, company Y-tunnus 1572860-0.
+`,
+    builtin: true,
+  },
+  {
+    id: "builtin-eu-tax",
+    name: "EU VAT & bank transfer",
+    description: "German, French, and Spanish VAT IDs with IBAN and BIC.",
+    text: `Vendor settlement (fictional):
+Germany GmbH VAT DE123456789, France SAS VAT FR40303265045, Spain SL VAT ESA12345674.
+Please pay to IBAN DE89 3704 0044 0532 0130 00 (BIC COBADEFFXXX).
+`,
+    builtin: true,
+  },
+  {
+    id: "builtin-secrets",
+    name: "Developer secrets & keys",
+    description: "API key, AWS key, JWT, and password assignment.",
+    text: `Debug snippet (fictional):
+export OPENAI_API_KEY="sk-fictional0123456789abcdef0123456789"
+AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U
+password = "correct-horse-battery-staple"
+`,
+    builtin: true,
+  },
+  {
+    id: "builtin-telecom",
+    name: "Telecom identifiers",
+    description: "IMEI, IMSI, MSISDN, and support ticket email.",
+    text: `SIM provisioning ticket (fictional):
+Subscriber email: support.test@example.eu, MSISDN +358401234567.
+Device IMEI: 490154203237518, IMSI: 244051234567890.
+`,
+    builtin: true,
+  },
+  {
+    id: "builtin-nordveil-sales",
+    name: "Nordveil sales JSON",
+    description: "Relay-style JSON payload with customer PII and order amounts.",
+    text: JSON.stringify(
+      {
+        order_id: "ORD-2026-0412",
+        customer: "Aino Korhonen",
+        email: "aino.korhonen@example.fi",
+        phone: "+358 50 987 6543",
+        iban: "FI21 1234 5600 0007 85",
+        country: "FI",
+        amount_eur: 1490.5,
+      },
+      null,
+      2,
+    ),
+    builtin: true,
+  },
+];
+
+export const CUSTOM_SAMPLES_KEY = "hyshys:playground-samples";
+
+export function loadCustomSamples(): PlaygroundSample[] {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CUSTOM_SAMPLES_KEY) : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (x): x is { id: string; name: string; text: string; description?: string } =>
+          typeof x === "object" &&
+          x !== null &&
+          typeof (x as { id?: unknown }).id === "string" &&
+          typeof (x as { name?: unknown }).name === "string" &&
+          typeof (x as { text?: unknown }).text === "string",
+      )
+      .map((x) => ({ id: x.id, name: x.name, description: x.description, text: x.text, builtin: false }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomSamples(samples: readonly PlaygroundSample[]): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const data = samples.filter((s) => !s.builtin).map(({ id, name, description, text }) => ({ id, name, description, text }));
+    localStorage.setItem(CUSTOM_SAMPLES_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota or privacy-mode errors.
+  }
+}
+
 export function byteLength(text: string): number {
   return new TextEncoder().encode(text).length;
 }

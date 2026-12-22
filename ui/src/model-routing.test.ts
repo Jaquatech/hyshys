@@ -149,9 +149,64 @@ test("saving an API key requires HYSHYS_MASTER_KEY; keyless local upstream still
 
 test("invalid model patterns rejected", () =>
   withEnv(undefined, async (app) => {
-    await call(app, "POST", "/api/upstreams", { id: "ollama", name: "Ollama", base_url: "http://127.0.0.1:11434" });
+    await call(app, "POST", "/api/upstreams", { id: "ollama", name: "Ollama", base_url: "http://127.0.0.1:11434/v1/" });
+    const list = (await call(app, "GET", "/api/upstreams")).json() as { upstreams: { base_url: string }[] };
+    assert.equal(list.upstreams[0].base_url, "http://127.0.0.1:11434");
     for (const bad of ["", "llama 3", "*llama", "a*b*"]) {
       const res = await call(app, "POST", "/api/model-routes", { pattern: bad, upstream_id: "ollama" });
       assert.equal(res.statusCode, 400, `expected 400 for pattern ${JSON.stringify(bad)}`);
     }
   }));
+
+test("POST /api/upstreams/test probes ollama and openai endpoints and normalizes /v1", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "hyshys-model-routing-probe-"));
+  const db = new DatabaseSync(join(dir, "test.db"));
+  db.exec(SCHEMA);
+  db.exec("INSERT INTO rule_sets (name, all_rules) VALUES ('default', 1)");
+  const seen: { url: string; headers: Record<string, string> }[] = [];
+  const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    const u = String(url);
+    seen.push({ url: u, headers: (init?.headers as Record<string, string>) ?? {} });
+    if (u.endsWith("/api/tags")) {
+      return new Response(JSON.stringify({ models: [{ name: "qwen2.5:7b" }, { name: "llama3.2" }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ data: [{ id: "gpt-4o-mini" }] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }) as typeof globalThis.fetch;
+
+  const Fastify = (await import("fastify")).default;
+  const { registerModelRouting } = await import("./routes/model-routing.js");
+  const app = Fastify();
+  registerModelRouting(app, db, { masterKeyRaw: TEST_MASTER_KEY, fetch: fakeFetch });
+  try {
+    const ollamaRes = await app.inject({
+      method: "POST",
+      url: "/api/upstreams/test",
+      payload: { base_url: "http://127.0.0.1:11434/v1/", type: "ollama" },
+    });
+    assert.equal(ollamaRes.statusCode, 200);
+    assert.equal(ollamaRes.json().ok, true);
+    assert.deepEqual(ollamaRes.json().models, ["llama3.2", "qwen2.5:7b"]);
+    assert.equal(seen[0].url, "http://127.0.0.1:11434/api/tags");
+
+    const openaiRes = await app.inject({
+      method: "POST",
+      url: "/api/upstreams/test",
+      payload: { base_url: "https://api.openai.com/v1", type: "openai", api_key: "fictional-key-01" },
+    });
+    assert.equal(openaiRes.statusCode, 200);
+    assert.equal(openaiRes.json().ok, true);
+    assert.deepEqual(openaiRes.json().models, ["gpt-4o-mini"]);
+    assert.equal(seen[1].url, "https://api.openai.com/v1/models");
+    assert.equal(seen[1].headers.authorization, "Bearer fictional-key-01");
+  } finally {
+    await app.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

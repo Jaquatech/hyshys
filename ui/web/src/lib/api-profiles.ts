@@ -129,10 +129,31 @@ export interface CoverageCell {
   rules: CoverageRuleItem[];
 }
 
+export interface CoverageUniversalItem {
+  key: string;
+  name: string;
+  active: boolean;
+  source: string;
+}
+
+export interface CoverageUniversalGroup {
+  id: string;
+  title: string;
+  items: CoverageUniversalItem[];
+}
+
+export interface CoverageInherited {
+  label: string;
+  rules: string[];
+}
+
 export interface CoverageResponse {
   countries: string[];
+  pack_countries?: string[];
   categories: string[];
   cells: CoverageCell[];
+  universal?: CoverageUniversalGroup[];
+  inherited_by_category?: Record<string, CoverageInherited>;
 }
 
 export const listPacks = () => api<PackSummary[]>("GET", "/packs");

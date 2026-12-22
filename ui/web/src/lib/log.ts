@@ -347,3 +347,176 @@ export function retentionText(hours: number): string {
   if (hours >= 48 && hours % 24 === 0) return `${hours / 24} days`;
   return `${hours} ${hours === 1 ? "hour" : "hours"}`;
 }
+
+export interface TrafficErrorExplanation {
+  summary: string;
+  checks: string[];
+  link?: { to: string; label: string };
+}
+
+// Plain-language explanation and troubleshooting steps for failed Traffic rows.
+export function explainTrafficError(
+  row: Pick<TrafficEvent, "error" | "error_detail" | "status" | "mode" | "upstream">,
+): TrafficErrorExplanation | null {
+  if (!row.error && (row.status === null || row.status < 400)) return null;
+  const detail = (row.error_detail ?? "").toLowerCase();
+  const isRelay = row.mode === "relay";
+
+  if (row.error === "rejected") {
+    if (detail.includes("api key required") || row.status === 401) {
+      return {
+        summary: isRelay
+          ? "HysHys refused the Relay request because no valid client API key was provided."
+          : "HysHys refused the request because \"Require API key\" is enabled and no valid client key matched.",
+        checks: [
+          "Verify the client sends Authorization: Bearer <key> or x-api-key matching an active key.",
+          "Check whether the key was rotated, disabled, or assigned to the wrong client.",
+        ],
+        link: { to: "/clients", label: "Open Clients" },
+      };
+    }
+    if (detail.includes("queue full") || detail.includes("queue timeout")) {
+      return {
+        summary: "The local upstream concurrency queue was full or timed out. HysHys failed closed with 503 instead of overflowing to cloud.",
+        checks: [
+          "Increase Max concurrent, Max queue, or Queue timeout on the upstream if the hardware can handle more load.",
+          "Check whether the local model server (e.g. Ollama) is stalled or loading a large model.",
+        ],
+        link: { to: "/model-routing", label: "Open Model routing" },
+      };
+    }
+    if (detail.includes("rule build error")) {
+      return {
+        summary: "One or more rules failed to compile, so HysHys refused the request rather than sending unmasked data.",
+        checks: [
+          "Open Rules and inspect any invalid regex or pack rule errors.",
+          "Fix or disable the broken rule, then retry.",
+        ],
+        link: { to: "/rules", label: "Open Rules" },
+      };
+    }
+    if (detail.includes("disabled") || detail.includes("key")) {
+      return {
+        summary: "The selected upstream or route is disabled, or its encrypted API key could not be decrypted.",
+        checks: [
+          "Ensure the upstream is enabled and HYSHYS_MASTER_KEY matches the key used to encrypt saved credentials.",
+          "Re-save the API key in Model routing if the master key changed.",
+        ],
+        link: { to: "/model-routing", label: "Open Model routing" },
+      };
+    }
+    if (isRelay && row.status === 404) {
+      return {
+        summary: "No enabled Relay route matched the request path.",
+        checks: [
+          "Confirm the Relay route ID matches /relay/<route-id> and that the route is enabled.",
+        ],
+        link: { to: "/relay", label: "Open Relay routes" },
+      };
+    }
+    if (isRelay && row.status === 405) {
+      return {
+        summary: "The HTTP method is not allowed on this Relay route.",
+        checks: ["Enable the required method (e.g. POST) in Relay routes."],
+        link: { to: "/relay", label: "Open Relay routes" },
+      };
+    }
+    if (row.status === 413) {
+      return {
+        summary: "The request body exceeded the route or proxy size limit.",
+        checks: ["Reduce the payload size or increase Max body KB on the Relay route."],
+        link: isRelay ? { to: "/relay", label: "Open Relay routes" } : undefined,
+      };
+    }
+    if (row.status === 415 || row.status === 422) {
+      return {
+        summary: "HysHys could not parse the request body (unsupported content type or malformed JSON).",
+        checks: ["Send valid UTF-8 JSON with Content-Type: application/json."],
+      };
+    }
+    return {
+      summary: "HysHys refused this request before forwarding it upstream.",
+      checks: [
+        "Inspect the error detail above for the exact reason.",
+        isRelay ? "Verify the Relay route configuration and client key." : "Verify the client key, rule set, and upstream configuration.",
+      ],
+      link: isRelay ? { to: "/relay", label: "Open Relay routes" } : { to: "/clients", label: "Open Clients" },
+    };
+  }
+
+  if (row.error === "upstream_unreachable") {
+    return {
+      summary: `HysHys could not connect to ${row.upstream ?? "the upstream server"}.`,
+      checks: [
+        "Verify the upstream URL, port, and that the service is running.",
+        "From Docker on Windows/macOS, use http://host.docker.internal:<port> instead of 127.0.0.1.",
+      ],
+      link: isRelay ? { to: "/relay", label: "Open Relay routes" } : { to: "/model-routing", label: "Open Model routing" },
+    };
+  }
+
+  if (row.error === "upstream_timeout") {
+    return {
+      summary: `${row.upstream ?? "The upstream server"} did not reply before the timeout elapsed.`,
+      checks: [
+        "Check upstream latency, CPU/GPU load, or whether a large model is still loading.",
+        isRelay ? "Increase the Relay route timeout if the target legitimately takes longer." : "Increase the upstream queue timeout if needed.",
+      ],
+      link: isRelay ? { to: "/relay", label: "Open Relay routes" } : { to: "/model-routing", label: "Open Model routing" },
+    };
+  }
+
+  if (row.error === "upstream_4xx" || (row.status !== null && row.status >= 400 && row.status < 500)) {
+    if (row.status === 401 || row.status === 403) {
+      return {
+        summary: `The ${isRelay ? "target API" : "AI provider"} rejected the credentials (HTTP ${row.status}).`,
+        checks: [
+          isRelay
+            ? "Check the target API token sent by the client or Test lab (tokens are not stored by HysHys)."
+            : "Verify the API key stored in Model routing or sent by the client.",
+          "Confirm the token has permission for this endpoint or model.",
+        ],
+        link: isRelay ? { to: "/test-lab", label: "Open Test lab" } : { to: "/model-routing", label: "Open Model routing" },
+      };
+    }
+    if (row.status === 400 || row.status === 422) {
+      return {
+        summary: `HysHys masked and forwarded the request, and the ${isRelay ? "target" : "provider"} rejected its schema or values (HTTP ${row.status}).`,
+        checks: [
+          isRelay
+            ? "If a placeholder like <EMAIL_1> or <PHONE_1> broke strict validation on the target, switch the route's rule set or label mode."
+            : "Check the model name, request parameters, and whether placeholders caused a format mismatch.",
+          "Open Inspector on a dry run to compare the raw and masked payloads.",
+        ],
+        link: { to: "/inspector", label: "Open Inspector" },
+      };
+    }
+    if (row.status === 404) {
+      return {
+        summary: `The ${isRelay ? "target endpoint" : "provider model or path"} returned 404 Not Found.`,
+        checks: [
+          isRelay
+            ? "Verify the target URL path in Relay routes."
+            : "Verify the upstream base URL (do not duplicate /v1) and that the requested model exists.",
+        ],
+        link: isRelay ? { to: "/relay", label: "Open Relay routes" } : { to: "/model-routing", label: "Open Model routing" },
+      };
+    }
+    return {
+      summary: `The ${isRelay ? "target" : "provider"} returned HTTP ${row.status}.`,
+      checks: ["Check the error detail above and the target service logs."],
+    };
+  }
+
+  if (row.error === "upstream_5xx" || (row.status !== null && row.status >= 500)) {
+    return {
+      summary: `${row.upstream ?? "The upstream server"} returned a server error (HTTP ${row.status ?? "5xx"}).`,
+      checks: [
+        "Check the upstream service health and logs.",
+        "Retry after the upstream recovers.",
+      ],
+    };
+  }
+
+  return null;
+}

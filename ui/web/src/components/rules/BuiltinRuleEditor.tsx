@@ -10,6 +10,7 @@ import {
   SAME_AS_BUILTIN_TEXT,
   sameAsBuiltin,
 } from "@/components/rules/rule-inbox";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { BuiltinRule } from "@/lib/api-rules";
@@ -23,6 +24,8 @@ interface BuiltinRuleEditorProps {
   allRules: Rule[];
   // The pack id of this built-in rule's twin (country-fi), else null.
   twinPack?: string | null;
+  // Names of non-default rule sets that include this rule.
+  usedBySets?: string[];
   // null while the list is loading.
   builtins: BuiltinRule[] | null;
   builtinsError: string | null;
@@ -35,6 +38,7 @@ export function BuiltinRuleEditor({
   rule,
   allRules,
   twinPack = null,
+  usedBySets = [],
   builtins,
   builtinsError,
   onToggle,
@@ -93,6 +97,16 @@ export function BuiltinRuleEditor({
             <span className="text-muted-foreground">{retired ? "Retired" : rule.enabled ? "Enabled" : "Disabled"}</span>
           </div>
         </div>
+        {!retired && !rule.enabled && usedBySets.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Badge variant="warning">
+              Active in {usedBySets.length} {usedBySets.length === 1 ? "set" : "sets"} (off in default)
+            </Badge>
+            <span className="text-xs text-muted-foreground">
+              Used by: {usedBySets.join(", ")}
+            </span>
+          </div>
+        )}
         {pack && rule.title && <p className="text-sm text-muted-foreground">{rule.title}</p>}
         {pack && (
           <p className="text-xs text-muted-foreground">
