@@ -152,6 +152,40 @@ func installPacks(dir string, st *store.Store, set *ruleset.Set) error {
 	if err != nil {
 		return fmt.Errorf("rule packs: %w", err)
 	}
+	// Preserve custom packs previously imported via POST /api/packs/import (stored in rule_packs.pack_json).
+	existing, err := st.InstalledPacks()
+	if err != nil {
+		return fmt.Errorf("rule packs: read installed: %w", err)
+	}
+	seenPack := make(map[string]bool, len(loaded))
+	seenSpec := make(map[string]bool)
+	for _, p := range loaded {
+		seenPack[p.Pack] = true
+		for _, sp := range p.Specs {
+			seenSpec[sp.ID] = true
+		}
+	}
+	for _, p := range existing {
+		if seenPack[p.Pack] {
+			continue
+		}
+		collides := false
+		for _, sp := range p.Specs {
+			if seenSpec[sp.ID] {
+				collides = true
+				break
+			}
+		}
+		if collides {
+			log.Printf("rule packs: skipping stored pack %s because a spec id now belongs to a loaded pack", p.Pack)
+			continue
+		}
+		loaded = append(loaded, p)
+		seenPack[p.Pack] = true
+		for _, sp := range p.Specs {
+			seenSpec[sp.ID] = true
+		}
+	}
 	rep, err := st.InstallPacks(loaded)
 	if err != nil {
 		return fmt.Errorf("rule packs: %w", err)
@@ -218,6 +252,7 @@ func buildHandlers(cfg config.Config, st *store.Store, events proxy.EventLogger,
 	lab := testlab.NewRunner(testlab.RelayBase(cfg.RelayAddr))
 	debugMux := http.NewServeMux()
 	debugMux.Handle("/testlab/", lab.Handler())
+	debugMux.Handle("/packs/", proxy.NewPacksHandler(proxy.PackOptions{Store: st, Set: set}))
 	debugMux.Handle("/", withRoutes("hyshys-debug", proxy.NewDebug(opts), true))
 	debug = guard.Wrap(debugMux)
 	return live, debug

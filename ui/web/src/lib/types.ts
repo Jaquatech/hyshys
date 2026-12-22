@@ -31,6 +31,7 @@ export interface Rule {
   display_name?: string | null;
   title?: string | null;
   category?: string | null;
+  confidence?: string | null;
   // The spec is gone from every pack: the rule is never used and cannot be switched on or added to a set.
   retired?: boolean;
   // st02b: when the rule runs. Missing means pre.

@@ -59,11 +59,11 @@ test("GET /api/rules returns display_name, title and category (null for other ro
   withEnv(async ({ app }) => {
     const list = (await app.inject({ method: "GET", url: "/api/rules" })).json() as Record<string, unknown>[];
     const email = list.find((r) => r.name === "Email address")!;
-    assert.deepEqual([email.display_name, email.title, email.category], [null, null, null]);
+    assert.deepEqual([email.display_name, email.title, email.category, email.confidence], [null, null, null, null]);
     const alv = list.find((r) => r.name === "fi.alv")!;
-    assert.deepEqual([alv.display_name, alv.title, alv.category], ["VAT (FI)", "Finnish VAT number (ALV)", "VAT"]);
+    assert.deepEqual([alv.display_name, alv.title, alv.category, alv.confidence], ["VAT (FI)", "Finnish VAT number (ALV)", "VAT", "high"]);
     const old = list.find((r) => r.name === "fi.old")!;
-    assert.deepEqual([old.display_name, old.title, old.category], [null, null, "VAT"]);
+    assert.deepEqual([old.display_name, old.title, old.category, old.confidence], [null, null, "VAT", "high"]);
   }, withPackRows));
 
 test("display_name and title are null against a database without those columns", () =>
@@ -88,7 +88,7 @@ test("the admin API works on a database the proxy has not migrated yet", () =>
       const list = res.json() as Record<string, unknown>[];
       assert.equal(list.length, 3);
       assert.deepEqual([list[0].pack, list[0].country, list[0].retired], [null, null, false]);
-      assert.deepEqual([list[0].display_name, list[0].title, list[0].category], [null, null, null]);
+      assert.deepEqual([list[0].display_name, list[0].title, list[0].category, list[0].confidence], [null, null, null, null]);
       const put = await app.inject({ method: "PUT", url: "/api/rules/1", payload: { enabled: false } });
       assert.equal(put.statusCode, 200);
       assert.equal((await createSet(app, { name: "small", rule_ids: [1] })).statusCode, 201);
