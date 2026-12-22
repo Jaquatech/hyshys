@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
 import { MAX_LICENSE_ENTRIES, copyrightLine, parseGoMod } from "./routes/licenses.js";
 
@@ -183,4 +184,20 @@ test("GET /api/licenses gives a null copyright when LICENSE is missing or has no
     rmSync(missing, { recursive: true, force: true });
     rmSync(noLine, { recursive: true, force: true });
   }
+});
+
+test("Dockerfile ui target includes lockfiles, go.mod, and LICENSE for /api/licenses", async () => {
+  const dockerfile = readFileSync(new URL("../../Dockerfile", import.meta.url), "utf8");
+  const uiStage = dockerfile.split(/^FROM\s+\S+\s+AS\s+ui\s*$/im)[1] ?? "";
+  assert.ok(uiStage.includes("ui/package-lock.json"), "ui stage must copy ui/package-lock.json");
+  assert.ok(uiStage.includes("ui/web/package-lock.json"), "ui stage must copy ui/web/package-lock.json");
+  assert.ok(uiStage.includes("LICENSE"), "ui stage must copy LICENSE");
+  assert.ok(uiStage.includes("go.mod"), "ui stage must copy go.mod");
+
+  const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const { status, body } = await getLicenses(repoRoot);
+  assert.equal(status, 200);
+  assert.ok((body.npm as unknown[]).length > 0, "expected real repo npm packages");
+  assert.ok((body.go as unknown[]).length > 0, "expected real repo Go modules");
+  assert.ok(body.copyright !== null, "expected real repo LICENSE copyright line");
 });
